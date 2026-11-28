@@ -1,7 +1,7 @@
 {
   "name": "mygamesite",
   "private": true,
-  "version": "0.0.104",
+  "version": "0.0.106",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -23,5 +23,7 @@
     "vite": "^8.3.6"
   }
 }
+
+
 
 

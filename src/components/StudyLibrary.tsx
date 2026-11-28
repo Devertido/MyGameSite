@@ -4,6 +4,7 @@ import { bookCategories, bookCovers, type Study, type StudyBook } from '../domai
 import { CreationDialog } from './CreationDialog'
 import { StudyIcon } from './StudyIcon'
 import { studyImage } from '../studyAssets'
+import { downloadBookDocument } from '../domain/bookDocument'
 
 export function BookCover({ book, small = false }: { book: StudyBook; small?: boolean }) {
   return <div className={`study-book-cover${small ? ' study-book-cover-small' : ''}`} style={{ backgroundImage: `url("${studyImage(book.cover)}")` }}>
@@ -57,6 +58,7 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
       category: String(fields.get('category')), cover: String(fields.get('cover')), body: '', updated: new Date().toISOString() }
     onChange({ ...study, books: [...study.books, book] })
     setSelectedId(book.id); setQuery(''); setCategory('Все книги'); setCreating(false)
+    if (reading) { setOpened(true); setEditing(true); downloadBookDocument(book.title, book.body) }
   }
   function saveBook(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -71,6 +73,7 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
       <aside className="study-library-sidebar">
         <h2><StudyIcon name="library" /> {reading ? 'Моя книга' : 'Библиотека'}</h2>{!reading && <p>Мои книги о мире</p>}
         <label className="study-search"><span className="sr-only">Поиск по библиотеке</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="⌕  Поиск по библиотеке…" /></label>
+        {reading && <button className="study-write-book" type="button" onClick={() => { setCreating(true); setError('') }}>＋ Написать книгу</button>}
         {!reading && <><nav aria-label="Разделы библиотеки">{['Все книги', ...bookCategories].map((name, index) => <button key={name} type="button" aria-pressed={category === name}
           className={category === name ? 'study-category-active' : ''} onClick={() => { setCategory(name); setOpened(false) }}><span aria-hidden="true">{['▤', '♜', '⚑', '♧', '✎'][index]}</span>{name}</button>)}</nav>
         <div className="study-sidebar-rule" />
@@ -87,8 +90,9 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
         <button className="study-subtle-button" onClick={() => { setOpened(false); setEditing(false) }}>‹ К библиотеке</button>
         <h1>{selected.title}</h1><p className="study-reader-description">{selected.description}</p>
         {!selected.source && !editing && <button onClick={() => setEditing(true)}>Редактировать</button>}
+        {!selected.source && !editing && <button type="button" onClick={() => downloadBookDocument(selected.title, selected.body)}>Скачать Word (.docx)</button>}
         {editing ? <form onSubmit={saveBook} className="study-book-edit"><label>Текст книги<textarea name="body" defaultValue={selected.body} rows={18} /></label>
-          <button type="submit">Сохранить</button> <button type="button" onClick={() => setEditing(false)}>Отмена</button></form> : <>
+          <button type="submit">Сохранить</button> <button type="button" onClick={event => { const form = event.currentTarget.form; if (form) downloadBookDocument(selected.title, String(new FormData(form).get('body') ?? '')) }}>Скачать Word (.docx)</button><button type="button" onClick={() => setEditing(false)}>Отмена</button></form> : <>
           {selected.body && <div className="study-reader-body">{selected.body}</div>}
           {selected.source && !chapters.length && <div className="study-empty-message"><StudyIcon name="book" /><p>В этом разделе пока нет записей{timeline ? ` мира «${timeline.name}»` : ''}.</p>
             <a href={archiveLink(selected.source === 'bestiary' ? 'lore?section=bestiary' : selected.source)}>Открыть раздел в архиве →</a></div>}

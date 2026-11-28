@@ -244,3 +244,39 @@
 .chronicle-event-preview { border: 4px double #b59a69; background: #f4e4c144; padding: 22px; margin-top: 20px; }
 .chronicle-event-preview h2 { font: bold 34px Georgia,serif; color: #78351f; margin-top: 0; }
 .chronicle-event-preview > p:last-child { white-space: pre-wrap; line-height: 1.6; }
+.study-write-book { display: block; width: calc(100% - 1rem); margin: 1rem .5rem; padding: .9rem .5rem; border: 3px double #bba06b; background: linear-gradient(#a75b33,#78371f); color: #ffefca; font: 1.1rem Georgia,serif; }
+.study-write-book:hover { background: #a35c36; }
+/* Library framing for the reference and its two facing parchment panels. */
+.atlas-reference-library-style { grid-template-columns: 240px minmax(0,1fr); gap: 1rem; padding: 1.2rem 1rem 5.5rem; box-sizing: border-box; background: var(--study-wood-image) center / cover, #382416; }
+.atlas-reference-library-style .atlas-reference-sidebar { padding: 1.3rem .6rem; background: radial-gradient(ellipse at 20% 10%,#24402a,#0e2419 85%); border: 1px solid #9c8254; box-shadow: inset 0 0 0 3px #172217,inset 0 0 0 4px #8b7247; }
+.atlas-reference-library-style .atlas-reference-sidebar h2 { font-size: 1.7rem; margin: .5rem .6rem; color: #eee0ba; }
+.atlas-reference-library-style .atlas-reference-sidebar > p { margin: .2rem 1rem 1.5rem; }
+.atlas-reference-library-style .atlas-reference-sidebar > a { margin: .4rem 0; padding: .8rem; font-size: 1.15rem; border: 1px solid transparent; }
+.atlas-reference-library-style .atlas-reference-sidebar > a.active { outline: none; border-color: #c59e62; border-radius: 0; clip-path: polygon(0 0,94% 0,100% 50%,94% 100%,0 100%); }
+.atlas-reference-library-style .atlas-reference-paper { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.atlas-reference-library-style .atlas-reference-paper > header { padding: 1.2rem 1.5rem; }
+.atlas-reference-library-style .atlas-reference-paper > header h1 { font-size: 2.5rem; }
+.atlas-reference-library-style .atlas-reference-paper > header p { max-width: none; }
+.atlas-reference-library-style .atlas-reference-search, .atlas-reference-library-style .atlas-reference-tabs { display: none; }
+.atlas-reference-library-style .atlas-reference-cards { padding: 1.5rem; border: 6px ridge #75512d; background: linear-gradient(#0006,#0000 35%,#0005),var(--study-wood-image) center / cover; }
+.atlas-reference-library-style .atlas-reference-cards > a { background: radial-gradient(ellipse at 30% 40%,#fff0d0,#dfc495); }
+.atlas-reference-open .section-page { padding: 0; background: transparent; }
+.atlas-reference-open .lore-page > h1, .atlas-reference-open .lore-sections { display: none; }
+.atlas-reference-open .directory-layout { grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: 1rem; align-items: stretch; }
+.atlas-reference-open .directory-layout > div:first-child, .atlas-reference-open .directory-layout > .directory-table { box-sizing: border-box; min-width: 0; min-height: 650px; padding: 1.4rem; color: #302515; background: radial-gradient(ellipse at 20% 35%,#fff2d7aa,transparent 70%),repeating-radial-gradient(ellipse at 25% 35%,#ffffff03 0 1px,#65422106 2px 3px),linear-gradient(110deg,#dfc395,#f3e3c2 25%,#eddbb8 75%,#d8bb8d); border: 5px double #ad8e59; border-radius: 14px 5px; box-shadow: inset 0 0 22px #8b622733,0 4px 12px #0006; }
+.atlas-reference-open .directory-layout .directory-card, .atlas-reference-open .directory-layout .archive-card, .atlas-reference-open .bestiary-page { width: 100%; max-width: none; box-sizing: border-box; padding: 0; color: #302515; background: transparent; border: 0; box-shadow: none; }
+.atlas-reference-open .directory-table th { background: #c6a67344; color: #302515; }
+.atlas-reference-open .directory-table th, .atlas-reference-open .directory-table td { border-color: #bca376; padding: .8rem .55rem; }
+.atlas-reference-open .directory-table tr[data-selected='true'] { background: #c7875d55; }
+.atlas-reference-open .directory-select { color: #63321f; background: transparent; text-decoration: underline; padding: .3rem; text-align: left; }
+.atlas-reference-open .directory-table .directory-actions button { background: linear-gradient(#a85b34,#793a22); color: #fff0cc; border: 1px solid #ab8450; }
+.atlas-reference-back { color: #f1dcaf; }
+/* Shared parchment treatment for creation and editing windows. */
+.creation-dialog, .cabinet-home dialog:not(.cabinet-settings) { color: #332515; font-family: Georgia,serif; background: radial-gradient(ellipse at 30% 35%,#fff3d8aa,transparent 70%),repeating-radial-gradient(ellipse at 25% 35%,#ffffff04 0 1px,#65422106 2px 3px),linear-gradient(110deg,#ddbf91,#f5e7c9 28%,#ebd6b0 78%,#d7b98b); border: 6px double #a88650; border-radius: 16px 5px; box-shadow: inset 0 0 28px #92652c44,0 15px 60px #0008; padding: 1.5rem; }
+.creation-dialog::backdrop { background: #151d1380; backdrop-filter: blur(2px); }
+.creation-dialog h2, .creation-dialog label, .creation-dialog legend { color: #332515; }
+.creation-dialog fieldset { border: 1px solid #af9567; border-radius: 5px; }
+.creation-dialog input:not([type='radio']):not([type='checkbox']), .creation-dialog textarea, .creation-dialog select { background: #fff5dfb3; color: #332515; border: 1px solid #ac8c59; }
+.creation-dialog button { background: linear-gradient(#31533a,#193522); border: 1px solid #a68b56; color: #fff0cb; }
+@media(max-width:1100px) { .atlas-reference-library-style { grid-template-columns: 210px minmax(0,1fr); } .atlas-reference-open .directory-layout { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: .7rem; } .atlas-reference-open .directory-layout > div:first-child, .atlas-reference-open .directory-layout > .directory-table { padding: 1rem; } }
+@media(max-width:760px) { .atlas-reference-library-style { display: block; padding: 1rem .6rem 5rem; } .atlas-reference-library-style .atlas-reference-sidebar { display: block; margin-bottom: 1rem; } .atlas-reference-library-style .atlas-reference-sidebar > a { display: inline-flex; padding: .5rem; font-size: .95rem; } .atlas-reference-library-style .study-library-decoration { display: none; } .atlas-reference-open .directory-layout { grid-template-columns: 1fr; } .atlas-reference-open .directory-layout > div:first-child, .atlas-reference-open .directory-layout > .directory-table { min-height: 300px; } }
