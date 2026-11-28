@@ -7,7 +7,8 @@ import { defaultOrganizationColor, type Timeline, type TimelineCalendar } from '
 const zoomLevels = [1, 2, 4, 8, 16, 32, 64, 128]
 const baseIntervals = 4
 
-export function TimelineScale({ timeline, calendar }: { timeline: Timeline; calendar: TimelineCalendar }) {
+export function TimelineScale({ timeline, calendar, chronicle = false }: { timeline: Timeline; calendar: TimelineCalendar; chronicle?: boolean }) {
+  const [eventId, setEventId] = useState('')
   const [zoomIndex, setZoomIndex] = useState(0)
   const scrollRef = useRef<HTMLDivElement>(null)
   const axisRef = useRef<HTMLOListElement>(null)
@@ -113,6 +114,7 @@ export function TimelineScale({ timeline, calendar }: { timeline: Timeline; cale
   })
   const organizationPeriods = (timeline.organizations ?? []).filter((organization) => organization.onTimeline && matchesStatus(organization))
   const highlightedYear = markerYear ?? target?.year
+  const selectedEvent = visibleEvents.find(event => event.id === eventId)
 
   return (
     <section className="timeline-view" aria-labelledby="timeline-title">
@@ -160,8 +162,10 @@ export function TimelineScale({ timeline, calendar }: { timeline: Timeline; cale
       </div>
 
       <div className="timeline-year-selection">
+        {chronicle && <button type="button" aria-label="Предыдущий год" onClick={() => chooseYear(Math.max(timeline.startYear, selectedYear - 1))}>‹</button>}
         <span>{t('Выбранный год')}</span>
         <output aria-label={t('Выбранный год')} aria-live="off">{selectedYear}</output>
+        {chronicle && <button type="button" aria-label="Следующий год" onClick={() => chooseYear(Math.min(scaleEnd, selectedYear + 1))}>›</button>}
       </div>
       <div ref={scrollRef} className="timeline-scroll" tabIndex={0} role="region" aria-label={t("Шкала системных лет")}>
         <div className="timeline-track" style={{ width: `${100 * zoom}%`, minWidth: `${36 * zoom}rem` }}>
@@ -170,6 +174,7 @@ export function TimelineScale({ timeline, calendar }: { timeline: Timeline; cale
               {markers.map(({ id, year, title, position, width, row, end, color }) => (
                 <li key={id} className={end ? "timeline-period" : undefined} style={{ width: end ? `${width}%` : undefined, left: `${position}%`, bottom: `${row * 2.5 + 0.4}rem` }}>
                   <a href={`#events?event=${encodeURIComponent(id)}`} data-highlighted={year === highlightedYear}
+                    onClick={chronicle ? event => { event.preventDefault(); setEventId(id); chooseYear(year) } : undefined}
                     style={color ? { backgroundColor: color, color: markerTextColor(color) } : undefined}
                     aria-label={`${title}${t(", системный год ")}${year}`} title={`${title} · ${year}`}>
                     {title}
@@ -222,6 +227,10 @@ export function TimelineScale({ timeline, calendar }: { timeline: Timeline; cale
           )}
         </div>
       </div>
+      {chronicle && <>
+        <details className="chronicle-characters" open><summary>Персонажи</summary><div>{(timeline.characters ?? []).filter(matchesStatus).map(character => <article key={character.id}>{character.portrait && <img src={character.portrait} alt="" />}<strong>{character.name} {character.surname}</strong><p>{character.description}</p></article>)}{!timeline.characters?.length && <p>Персонажи пока не добавлены.</p>}</div></details>
+        {selectedEvent && <article className="chronicle-event-preview"><h2>{selectedEvent.title}</h2><p className="chronicle-event-year">Год {selectedEvent.year}</p><p>{selectedEvent.description}</p></article>}
+      </>}
     </section>
   )
 }

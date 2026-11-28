@@ -1,0 +1,8 @@
+@media (pointer: fine) {
+  html.atlas-cursors, html.atlas-cursors * { cursor: var(--atlas-pointer) !important; }
+  html.atlas-cursors :is(textarea, input:not([type]), input[type='text'], input[type='search'], input[type='number'], input[type='email'], input[type='url'], input[type='password'], [contenteditable='true'], [data-atlas-edit]),
+  html.atlas-cursors [data-atlas-edit] * { cursor: var(--atlas-quill) !important; }
+  html.atlas-cursors :is(.study-desk-card, .study-desk-card *, .study-desk-mode-pan, .study-desk-mode-pan *, [draggable='true'], .timeline-year-marker, [style*='cursor: grab'], [style*='cursor: move']) { cursor: var(--atlas-grab) !important; }
+  html.atlas-cursors[data-atlas-dragging='true'], html.atlas-cursors[data-atlas-dragging='true'] * { cursor: var(--atlas-grabbing) !important; }
+  html.atlas-cursors :disabled { cursor: not-allowed !important; }
+}

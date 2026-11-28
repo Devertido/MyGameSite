@@ -1,0 +1,2 @@
+Created with built-in image generation using world-portal.png and constellation.png as references, one call per page.
+Prompt: Standalone portrait antique parchment book leaf, straight-on, fine faded double-line border, subtle paper grain and curved inner edge. Hand-painted detailed illustration occupying 85% of leaf. Preserve referenced landscape and palette. Valley: castle, waterfalls, green river valley, snow mountains. Celestial: pale blue mountains, distant castles, dragons, gold constellation arcs, complete landscape. No room, cover, UI, text or watermark.

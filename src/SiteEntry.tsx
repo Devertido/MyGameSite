@@ -1,5 +1,6 @@
 import SiteNavigation from './SiteNavigation'
-import App from './App'
+import { StudyReference } from './components/StudyReference'
+import { StudySettings } from './components/StudySettings'
 import { version } from '../package.json'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { emptyStudy, parseStudy, removeStudyExamples, studyStorageKey, type Study } from './domain/study'
@@ -63,7 +64,7 @@ export default function SiteEntry() {
       </div>
     </header>
     {storageError && <p className="study-storage-error" role="alert">{storageError}</p>}
-    {page === 'reference' ? <section className="study-reference"><App backupTools={null} english={false} page="lore" loreSection={new URLSearchParams(window.location.hash.split('?')[1]).get('section') ?? (window.location.hash.startsWith('#items') ? 'items' : window.location.hash.startsWith('#locations') ? 'locations' : undefined)} entryId={new URLSearchParams(window.location.hash.split('?')[1]).get('entry') ?? undefined} /></section> : <>
+    {page === 'reference' ? <StudyReference /> : <>
     {page === 'book' || page === 'reader' ? <StudyLibrary key={page} reading={page === 'reader'} study={study} onChange={saveStudy} archiveLink={archiveLink} /> : page === 'desk' ? <StudyDesk study={study} onChange={saveStudy} /> : <div className="cabinet-room">
       <CabinetLivingBook />
       <a className="cabinet-entry cabinet-entry-library" href="#book">
@@ -85,8 +86,7 @@ export default function SiteEntry() {
     </>}
     <a className="cabinet-archive" href={archiveLink('timeline')}><StudyIcon name="archive" /> Архив</a>
     <dialog className="home-settings-dialog cabinet-settings" ref={settings} aria-labelledby="cabinet-settings-title">
-      <h2 id="cabinet-settings-title">Настройки</h2>
-      <button type="button" onClick={() => settings.current?.close()}>Закрыть</button>
+      <StudySettings close={() => settings.current?.close()} />
     </dialog>
   </main>
 }

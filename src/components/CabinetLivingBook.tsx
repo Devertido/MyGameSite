@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-const landscapes = ['world-portal', 'autumn', 'constellation']
+const landscapes = ['world-portal', 'constellation']
 const storageKey = 'arena-atlas:cabinet-landscape:v1'
 
 export function CabinetLivingBook() {
@@ -11,6 +11,11 @@ export function CabinetLivingBook() {
   const [turning, setTurning] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => {
+    const change = (event: Event) => { const index = landscapes.indexOf((event as CustomEvent<string>).detail); if (index >= 0) { clearTimeout(timer.current); setTurning(false); setPage(index) } }
+    window.addEventListener('atlas-landscape', change)
+    return () => window.removeEventListener('atlas-landscape', change)
+  }, [])
   const scene = `${import.meta.env.BASE_URL}backgrounds/${landscapes[page]}.png`
   function turnPage() {
     if (turning) return
