@@ -1,0 +1,87 @@
+{
+  "tool": "Built-in image_gen",
+  "purpose": "Visual concepts only; not implemented UI",
+  "screens": [
+    [
+      "01 — Кабинет",
+      "Overall home, immersive fantasy librarian study front view, walnut bookshelves left and back with selectable books, arched window showing distant fantasy city, central old wood desk with a few parchment cards and map, large open book on reading stand right. Clear clickable room zones subtly labeled «Библиотека», «Книга», «Рабочий стол». Cozy scholarly room not crowded, premium painterly realistic."
+    ],
+    [
+      "02 — Библиотека",
+      "Personal library management screen, front facing walnut bookshelves containing neatly spaced selectable leather-bound books with illustrated covers and readable titles «История Арены», «Бестиарий», «Королевства», «Мои заметки». Some empty shelf slots, small «Добавить книгу» control. Left narrow navigation categories and search. Selected book preview on parchment at right with cover title and «Открыть книгу». Main emphasis user-curated books."
+    ],
+    [
+      "03 — Книга мира",
+      "Open encyclopedia book main overview, broad flat ivory parchment spread on desk. Left contents and search with categories «Персонажи», «Локации», «События», «Род», «Предметы», «Заклинания». Right overview illustrated fantasy world with clear recent article cards. One small ornate parchment hover preview with image and brief text near an inline link. Bookmark tabs around outer book edge, quiet legible interior."
+    ],
+    [
+      "04 — Рабочий стол",
+      "Full screen top down antique wood infinite board like Miro, practical slim tool palette left, zoom bottom left. Movable parchment notes, portrait cards, a location illustration, a small map, connected with labeled fine red threads and brass pins. Readable nonoverlapping arranged investigation. Right selected card inspector parchment with image title brief description. Clear «Добавить карточку» and «Связь» controls, focus on spacious board."
+    ],
+    [
+      "05 — Карта мира",
+      "Map screen central huge beautifully engraved fantasy world map parchment land navy water green forests snow mountains, fine location pins. Slim left map layers panel, right parchment selected city «Дорэн» with city illustration concise details «Персонажи», «События» and «Открыть статью». Bottom discreet zoom scale. Map laid on walnut desk, no bulky room furnishings blocking map."
+    ],
+    [
+      "06 — Хроника мира",
+      "Timeline screen on broad parchment workspace, clear horizontal time scale with negative dates, year 0, positive dates, draggable circular year marker, selected year window above. Colored restrained event markers and duration bars, small portrait lifespans, lower selected event parchment panel «Битва у перевала» with illustration and facts. Bottom compact world map preview. Legible well spaced actual chronology interface."
+    ],
+    [
+      "07 — Персонажи",
+      "Character directory and detail screen. Left large parchment character article with large illustrated portrait of a human fantasy scholar, name «Мариус Бендеруэльд», neatly framed facts race class house level life years speed. Six D&D stats small aligned boxes, collapsible Biography Equipment Spells Abilities sections. Right searchable table with small portraits names race level. One framed portrait tooltip for a hovered ability link. Two balanced columns, body text readable."
+    ],
+    [
+      "08 — Род",
+      "Genealogy screen on parchment, title «Род Каргоронов». Spacious centered tree with framed portraits, couples adjacent connected by short «Брак» line, children centered beneath parent couple. Purple lover relationship within rows, no confusing crossovers. Left compact family selection and «Редактировать род» button. Right narrow house facts years members holdings. Restrained green brass borders, simple orthogonal connector lines, 3 generations."
+    ],
+    [
+      "09 — События",
+      "Events screen split balanced halves: left illustrated parchment detail article «Битва Хрусталя» with date, type battle icon, description, participants, location and related links; right searchable table image name type year. Clearly selected row dark green tint, small «Добавить событие». Book-like flat parchment panels on walnut, comfortable visual hierarchy."
+    ],
+    [
+      "10 — Фракции и организации",
+      "Organizations screen balanced detail and directory. Left parchment faction article «Княжество Воргой́н» with heraldic crest, illustration, type state, years existence, ruler link, territories, members and gallery. Right clean searchable table columns name type years, small crest thumbnails. Rich readable encyclopedia treatment, restrained heraldic accents."
+    ],
+    [
+      "11 — Летописи и заметки",
+      "Markdown articles and chronicles screen, large open parchment notebook center with chapter title «Летопись Северных земель», clear heading hierarchy, readable paragraphs with a few highlighted wikilinks [[...]] represented as rendered names, quotation and collapsible sections. Left nested table of contents, right small backlinks panel titled «Ссылки сюда». Floating small image-and-text parchment preview on hovered city link. Reading-focused low ornament."
+    ],
+    [
+      "12 — Справочник",
+      "World reference directory overview on parchment. Compact category buttons «Фамилии», «Расы», «Род», «Классы», «Заклинания», «Культуры», «Верования», «Бестиарий», «Предметы», «Локации», «Способности». Organized grid of refined engraved category illustrations with short titles. Active green category with terracotta outline. Search top and a small recently opened list. Main content airy cream."
+    ],
+    [
+      "13 — Бестиарий",
+      "D&D style illustrated bestiary spread, left parchment creature article «Лесной грифон» with large majestic griffin illustration, type danger level and short lore. Below cream stat block with armor health speed, 6 aligned ability scores and neatly organized traits/actions. Right searchable bestiary table thumbnail name type danger level. Thin burgundy statblock rules and aged brass borders, no unreadable dense text."
+    ],
+    [
+      "14 — Предметы",
+      "Item page with WoW-inspired dark midnight inset tooltip panel on parchment, item «Меч судьбы» purple rarity title, square framed sword image, type weapon material steel italic weight and required skill, damage «6–13» and gray formula «(1d8 + 5)», green bonus text, short gold flavor text, owner link. Right searchable items table image name type rarity. Surrounding design consistent book/wood theme, not game screenshot."
+    ],
+    [
+      "15 — Заклинания и способности",
+      "Magic directory page with left parchment spell detail «Огненный шар», framed fire magic icon, school, mana blue and stamina pale green values, damage range and subdued formula, casting and cooldown number+unit. Separate bordered component badges «Слово», «Реагент», «Жест». Lower readable description and effects. Right searchable spell/ability table thumbnail name school cost, clear switch «Заклинания / Способности»."
+    ],
+    [
+      "16 — Расы и классы",
+      "Character origins and development page, left wide race article «Человек» with large full-body illustration, lifespan years height cm speed feet, green bonuses and red penalties, linked ability cards. Right class panel «Воин» with selected level 5 of 1–20, small clean level selector, skills abilities spells granted at this level. Book parchment with quiet technical clarity."
+    ],
+    [
+      "17 — Локации",
+      "Location detail and settlement map screen «Дорэн», large refined antique top-down city plan on parchment with navy river, bridge, roofs, walls, dense forests and clear labels. Right city article with illustration settlement type population geography and links. Small controls «Редактировать карту», «Открыть статью». Map content dominates while remaining legible and grounded, walnut margins."
+    ],
+    [
+      "18 — Редактор статьи",
+      "Full page article editor on flat parchment, title «Редактировать статью», wide name field and image upload preview, split central Markdown input left and rendered parchment preview right. Toolbar headings link image list collapse section. Compact metadata controls type status tags. Buttons «Сохранить», «Отмена». Right miniature example framed hover card. Comfortable editing workspace with modern usability, antique materials."
+    ],
+    [
+      "19 — Настройки",
+      "Settings screen cream parchment large centered sheet on subdued librarian study background. Left sections «Оформление», «Библиотека», «Данные», «Звук». Main appearance area shows three illustrated theme preview thumbnails day warm evening magic night with one checkmark, background selection, checkboxes reduced motion music, text size controls. Clear «Экспорт», «Импорт» lower data area. Spacious minimal practical settings."
+    ],
+    [
+      "20 — Карточка и поиск",
+      "Global search and reusable mini-card showcase as real application screen: search «Дорэн» top of broad parchment with clear grouped results «Локации», «Персонажи», «События». Main article partly behind showing linked name, one detailed compact floating parchment tooltip with castle thumbnail title «Дорэн», city type and two short facts plus «Открыть статью». A slim pinned card and breadcrumb illustrate navigation. Focus readable high quality cards not clutter."
+    ]
+  ],
+  "sharedStyle": "Antique walnut workspace, warm ivory parchment, forest green navigation, terracotta accents, aged brass thin borders. Russian Atlas UI. Cabinet / Book / Desk navigation. 16:10 desktop mockups."
+}
