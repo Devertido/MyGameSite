@@ -1,7 +1,7 @@
 import SiteNavigation from './SiteNavigation'
 import { version } from '../package.json'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { emptyStudy, parseStudy, studyStorageKey, type Study } from './domain/study'
+import { emptyStudy, parseStudy, removeStudyExamples, studyStorageKey, type Study } from './domain/study'
 import { StudyLibrary } from './components/StudyLibrary'
 import { StudyDesk } from './components/StudyDesk'
 import { StudyIcon } from './components/StudyIcon'
@@ -19,7 +19,7 @@ export default function SiteEntry() {
   const [loaded] = useState(() => {
     try {
       const json = localStorage.getItem(studyStorageKey)
-      return { study: json ? parseStudy(json) : emptyStudy(), error: '', unreadable: false }
+      return { study: json ? removeStudyExamples(parseStudy(json)) : emptyStudy(), error: '', unreadable: false }
     } catch { return { study: emptyStudy(), error: 'Не удалось прочитать сохранённый кабинет. Исходные данные не перезаписаны.', unreadable: true } }
   })
   const [study, setStudy] = useState(loaded.study)

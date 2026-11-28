@@ -18,6 +18,9 @@ export function removeDeskCard(study: Study, id: string): Study {
     links: study.links.filter(link => link.from !== id && link.to !== id) }
 }
 export function emptyStudy(): Study {
+  return { version: 1, books: [], cards: [], links: [] }
+}
+function legacyExamples(): Study {
   return { version: 1, books: [
     { id: 'history', title: 'История Арены', description: 'Летописи мира: великие эпохи, ключевые события, расцвет и падение держав.', category: 'История', cover: 'history', body: '', source: 'chronicles' },
     { id: 'bestiary', title: 'Бестиарий', description: 'Существа мира: от знакомых лесных обитателей до древних чудовищ.', category: 'Существа', cover: 'bestiary', body: '', source: 'bestiary' },
@@ -36,6 +39,16 @@ export function emptyStudy(): Study {
 }
 const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const text = (v: unknown): v is string => typeof v === 'string'
+export function removeStudyExamples(study: Study): Study {
+  const examples = legacyExamples()
+  const books = study.books.filter(book => !examples.books.some(example =>
+    example.id === book.id && example.title === book.title && example.description === book.description &&
+    example.category === book.category && example.cover === book.cover && example.body === book.body && example.source === book.source))
+  const cards = study.cards.filter(card => !examples.cards.some(example =>
+    example.id === card.id && example.title === card.title && example.text === card.text && example.image === card.image))
+  const ids = new Set(cards.map(card => card.id))
+  return { ...study, books, cards, links: study.links.filter(link => ids.has(link.from) && ids.has(link.to)) }
+}
 export function parseStudy(json: string): Study {
   const v: unknown = JSON.parse(json)
   if (!record(v) || v.version !== 1 || !Array.isArray(v.books) || !Array.isArray(v.cards) || !Array.isArray(v.links)) throw new Error('Некорректные данные кабинета.')
