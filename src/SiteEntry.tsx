@@ -13,7 +13,7 @@ import './Study.css'
 
 export default function SiteEntry() {
   const settings = useRef<HTMLDialogElement>(null)
-  const currentPage = () => window.location.hash === '#book' ? 'book' : window.location.hash === '#reader' ? 'reader' : window.location.hash === '#desk' ? 'desk' : /^#(?:reference|lore|items|locations)(?:\?|$)/.test(window.location.hash) ? 'reference' : 'cabinet'
+  const currentPage = () => window.location.hash === '#book' ? 'book' : window.location.hash === '#reader' ? 'reader' : window.location.hash === '#desk' ? 'desk' : /^#(?:reference|lore|items|locations|characters|events|organizations)(?:\?|$)/.test(window.location.hash) ? 'reference' : 'cabinet'
   const [page, setPage] = useState(currentPage)
   useEffect(() => {
     const sync = () => setPage(currentPage())

@@ -36,12 +36,32 @@ function zip(files: Record<string, string>) {
   return bytes
 }
 
-export function downloadBookDocument(title: string, body: string) {
+export function downloadBookDocument(title: string, body: string, html?: string) {
   const paragraph = (text: string, heading = false) => `<w:p>${heading ? '<w:pPr><w:spacing w:after="300"/></w:pPr>' : ''}<w:r>${heading ? '<w:rPr><w:b/><w:sz w:val="36"/></w:rPr>' : ''}<w:t xml:space="preserve">${xml(text)}</w:t></w:r></w:p>`
+  let bodyXml = body.split(/\r?\n/).map(line => paragraph(line)).join('')
+  if (html) {
+    const content = new DOMParser().parseFromString(html, 'text/html')
+    const run = (node: Node, properties = ''): string => {
+      if (node.nodeType === Node.TEXT_NODE) return (node.textContent ?? '').split('\n').map(part => `<w:r><w:rPr>${properties}</w:rPr><w:t xml:space="preserve">${xml(part)}</w:t></w:r>`).join('<w:r><w:br/></w:r>')
+      if (!(node instanceof HTMLElement)) return ''
+      if (node.tagName === 'BR') return '<w:r><w:br/></w:r>'
+      if (['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT'].includes(node.tagName)) return ''
+      const style = properties + (['B', 'STRONG'].includes(node.tagName) ? '<w:b/>' : '') + (['I', 'EM'].includes(node.tagName) ? '<w:i/>' : '') + (node.tagName === 'U' ? '<w:u w:val="single"/>' : '')
+      return Array.from(node.childNodes).map(child => run(child, style)).join('')
+    }
+    const blocks = Array.from(content.body.querySelectorAll('p,h1,h2,h3,li,div')).filter(element => !element.querySelector('p,h1,h2,h3,li,div'))
+    bodyXml = blocks.length ? blocks.map(element => {
+      const heading = /^H[123]$/.test(element.tagName)
+      const align = (element as HTMLElement).style.textAlign
+      const justification = ['left', 'center', 'right', 'justify'].includes(align) ? `<w:jc w:val="${align === 'justify' ? 'both' : align}"/>` : ''
+      const prefix = element.tagName === 'LI' ? `<w:r><w:t xml:space="preserve">${element.parentElement?.tagName === 'OL' ? `${Array.from(element.parentElement.children).indexOf(element) + 1}. ` : '• '}</w:t></w:r>` : ''
+      return `<w:p><w:pPr>${heading ? `<w:pStyle w:val="Heading${element.tagName.slice(1)}"/>` : ''}${justification}</w:pPr>${prefix}${run(element, heading ? '<w:b/><w:sz w:val="32"/>' : '')}</w:p>`
+    }).join('') : `<w:p>${run(content.body)}</w:p>`
+  }
   const data = zip({
     '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
     '_rels/.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraph(title, true)}${body.split(/\r?\n/).map(line => paragraph(line)).join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraph(title, true)}${bodyXml}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>`,
   })
   const url = URL.createObjectURL(new Blob([data.buffer], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }))
   const link = document.createElement('a')

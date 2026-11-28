@@ -15,12 +15,12 @@ import { WikiLinksProvider } from './components/WikiText'
 import { TimelineScale } from './components/TimelineScale'
 import { LorePage } from './components/LorePage'
 import { removeMissingLoreLinks, updateAbilityNames } from './domain/lore'
-import { WorldMap } from './components/WorldMap'
+import { hasReference, readReference, writeReference, referenceId } from './data/referenceStorage'
 import { validateCalendarEra } from './domain/calendarYear'
 import { calendarDay, validateEvent, validateTimelineBounds, type Timeline, type TimelineCalendar, type TimelineEvent, type TimelineCharacter } from './domain/timeline'
 import { deleteTimeline, exportAtlas, exportTimeline, previewBackup, saveTimelineCopies, loadTimelines, rememberSelection, restoreSelection, saveTimeline, timelineSnapshot } from './data/timelineStorage'
 
-function App({ backupTools, english, page, eventYear, eventId, characterId, organizationId, entryId, loreSection, familyOpen, chronicle = false }: { backupTools: HTMLDivElement | null; english: boolean; page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'; loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string; chronicle?: boolean }) {
+function App({ backupTools, english, page, eventYear, eventId, characterId, organizationId, entryId, loreSection, familyOpen, chronicle = false, independentReference = false }: { backupTools: HTMLDivElement | null; english: boolean; page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'; loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string; chronicle?: boolean; independentReference?: boolean }) {
   const [entryFilter, setEntryFilter] = useState<EntryStatus | 'all'>('all')
   const [backupMessage, setBackupMessage] = useState('')
   const [backupPreview, setBackupPreview] = useState<Timeline[] | null>(null)
@@ -41,6 +41,7 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
     try {
       const { entries, skipped } = loadTimelines()
       const warning = skipped ? `${t("Не удалось прочитать записей: ")}${skipped}.` : ''
+      if (independentReference && (!entries.length || hasReference())) return { entries: [{ id: referenceId, timeline: readReference() }], warning }
       return { entries, warning }
     } catch {
       return { entries: [], warning: t('Локальное хранилище недоступно.') }
@@ -169,7 +170,8 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
           return
         }
       }
-      saveTimeline(id, timeline)
+      if (id === referenceId) writeReference(timeline)
+      else saveTimeline(id, timeline)
     } catch {
       setMessage(t('Не удалось сохранить таймлайн. Проверьте доступ к локальному хранилищу браузера и повторите попытку.'))
       return
@@ -208,14 +210,15 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
   function saveSelectedContent(update: (timeline: Timeline) => Timeline) {
     if (!selected) throw new Error(t('Выберите таймлайн.'))
     const { id } = selected
-    const latest = loadTimelines().entries.find((item) => item.id === id)
+    const latest = id === referenceId ? { id, timeline: readReference() } : loadTimelines().entries.find((item) => item.id === id)
     if (!latest || timelineSnapshot(latest.timeline) !== timelineSnapshot(selected.timeline)) {
       throw new Error(t('Таймлайн изменился в другой вкладке. Обновите страницу.'))
     }
 
     const timeline = removeMissingLoreLinks(update(latest.timeline))
     try {
-      saveTimeline(id, timeline)
+      if (id === referenceId) writeReference(timeline)
+      else saveTimeline(id, timeline)
     } catch (error) {
       if (error instanceof DOMException) throw new Error(t('Не удалось записать изменения в хранилище браузера.'))
       throw error
@@ -507,10 +510,7 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
               calendar={selected.timeline.calendars[calendarIndex] ?? selected.timeline.calendars[0]}
             />
             <div className="timeline-maps">
-              <section className="timeline-map" aria-labelledby="world-map-title">
-                <h2 id="world-map-title">{t("Карта мира")}</h2>
-                <WorldMap />
-              </section>
+              
               <TimelineLocationMap key={selected.id} locations={selected.timeline.locations} />
             </div>
           </>
@@ -748,3 +748,4 @@ function BackupButton({ icon, label, onClick, disabled }: {
     </button>
   )
 }
+

@@ -280,3 +280,38 @@
 .creation-dialog button { background: linear-gradient(#31533a,#193522); border: 1px solid #a68b56; color: #fff0cb; }
 @media(max-width:1100px) { .atlas-reference-library-style { grid-template-columns: 210px minmax(0,1fr); } .atlas-reference-open .directory-layout { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap: .7rem; } .atlas-reference-open .directory-layout > div:first-child, .atlas-reference-open .directory-layout > .directory-table { padding: 1rem; } }
 @media(max-width:760px) { .atlas-reference-library-style { display: block; padding: 1rem .6rem 5rem; } .atlas-reference-library-style .atlas-reference-sidebar { display: block; margin-bottom: 1rem; } .atlas-reference-library-style .atlas-reference-sidebar > a { display: inline-flex; padding: .5rem; font-size: .95rem; } .atlas-reference-library-style .study-library-decoration { display: none; } .atlas-reference-open .directory-layout { grid-template-columns: 1fr; } .atlas-reference-open .directory-layout > div:first-child, .atlas-reference-open .directory-layout > .directory-table { min-height: 300px; } }
+/* Keep the chronicle on parchment; wood is reserved for the outer frame. */
+.atlas-reference-library-style .atlas-world-chronicle { padding: 1.5rem; background: radial-gradient(ellipse at 30% 40%,#fff2d7,#e3c89f); border: 5px double #a78650; border-radius: 12px 4px; box-shadow: inset 0 0 28px #956c3144; color: #342515; }
+.atlas-world-chronicle > header.study-library-intro { padding: 0 0 1.2rem; margin-bottom: .7rem; border: 0; box-shadow: none; background: transparent; }
+.atlas-world-chronicle > header h1 { color: #61331f; }
+.atlas-world-chronicle .timeline-view { display: flex; flex-direction: column; border: 0; padding: 1rem 0; margin: 0; background: transparent; }
+.atlas-world-chronicle .timeline-view > h1 { font: 20px Georgia,serif; margin: 0 0 .5rem; }
+.atlas-world-chronicle .timeline-navigation { order: 1; padding: 12px; border-block: 1px solid #bea171; color: #47321b; background: #d9bd8f33; }
+.atlas-world-chronicle .timeline-year-selection { order: 0; margin: .5rem auto 1.3rem; box-shadow: inset 0 0 10px #a67f3d22; border-radius: 8px 2px; }
+.atlas-world-chronicle .timeline-scroll { order: 2; border: 0; border-radius: 0; background: transparent; margin: 1.2rem 0; }
+.atlas-world-chronicle .chronicle-characters { order: 3; background: #d1bd8e22; }
+.atlas-world-chronicle .chronicle-event-preview { order: 4; }
+.atlas-world-chronicle .timeline-toolbar { background: #dcc49b55; color: #342515; }
+.atlas-world-chronicle .timeline-year-marker { width: 1.25rem; height: 1.25rem; background: #a84222; }
+.atlas-world-chronicle .entry-filter, .atlas-world-chronicle .entry-filter label { color: #342515; }
+.atlas-world-chronicle .timeline-maps { grid-template-columns: minmax(0,1fr); }
+.atlas-reference-open > .section-page > h1, .atlas-reference-open > .section-page > p { color: #f8e3bc; text-shadow: 0 1px 3px #211206; }
+.atlas-reference-open > .section-page > a { color: #ffe6aa; }
+.atlas-reference-open .directory-layout > .event-list { box-sizing: border-box; min-width: 0; margin: 0; min-height: 650px; padding: 1.4rem; color: #302515; background: radial-gradient(ellipse at 30% 35%,#fff2d7,#e2c69a); border: 5px double #ad8e59; border-radius: 14px 5px; box-shadow: inset 0 0 22px #8b622733,0 4px 12px #0006; list-style: none; }
+.atlas-reference-library-style .atlas-reference-paper > .entry-filter { color: #f4dfb6; }
+.study-shelf-volume { position: relative; min-width: 0; align-self: end; }
+.study-shelf-volume .study-shelf-book { width: 100%; }
+.study-shelf-delete { position: absolute; top: .5rem; right: .5rem; width: 2rem; height: 2rem; padding: 0; background: #8e3427; border: 1px solid #e8c583; border-radius: 50%; color: #ffe7b9; font: 25px Georgia,serif; z-index: 2; box-shadow: 0 2px 4px #0008; }
+.study-delete-book { background: #873a2c; margin: .4rem; }
+.book-word-toolbar { display: flex; flex-wrap: wrap; gap: 5px; padding: 9px; border: 1px solid #ac8a54; background: linear-gradient(#f4e2c0,#dfc291); border-radius: 6px 6px 0 0; }
+.book-word-toolbar button { min-width: 34px; padding: 7px 10px; color: #3a2918; background: #fff3d6; border: 1px solid #b59664; border-radius: 3px; }
+.book-word-toolbar button:hover { background: #d3b57b; }
+.book-word-toolbar select { width: auto; max-width: 190px; color: #3a2918; background: #fff3d6; border: 1px solid #b59664; }
+.book-word-editor { box-sizing: border-box; min-height: 480px; max-height: 65dvh; overflow: auto; padding: 30px 40px; color: #302515; background: #fff8e9; border: 1px solid #a58b60; font: 18px/1.7 Georgia,serif; outline-offset: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.book-word-editor:focus { outline: 2px solid #7f6032; }
+.book-word-editor h1, .study-reader-rich h1 { font-size: 2rem; }
+.book-word-editor h2, .study-reader-rich h2 { font-size: 1.65rem; }
+.book-word-editor h3, .study-reader-rich h3 { font-size: 1.35rem; }
+.book-editor-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.study-reader-rich { line-height: 1.7; font-size: 1.15rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+@media(max-width:760px) { .book-word-editor { padding: 20px; } .atlas-reference-library-style .atlas-world-chronicle { padding: .8rem; } }
