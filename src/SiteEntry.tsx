@@ -10,9 +10,10 @@ import './Study.css'
 
 export default function SiteEntry() {
   const settings = useRef<HTMLDialogElement>(null)
-  const [page, setPage] = useState(() => window.location.hash === '#book' ? 'book' : window.location.hash === '#desk' ? 'desk' : 'cabinet')
+  const currentPage = () => window.location.hash === '#book' ? 'book' : window.location.hash === '#reader' ? 'reader' : window.location.hash === '#desk' ? 'desk' : 'cabinet'
+  const [page, setPage] = useState(currentPage)
   useEffect(() => {
-    const sync = () => setPage(window.location.hash === '#book' ? 'book' : window.location.hash === '#desk' ? 'desk' : 'cabinet')
+    const sync = () => setPage(currentPage())
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
   }, [])
@@ -49,8 +50,10 @@ export default function SiteEntry() {
     <header className="cabinet-header">
       <nav aria-label="Пространства Атласа">
         <a className={page === 'cabinet' ? 'cabinet-nav-active' : ''} href="#cabinet" aria-current={page === 'cabinet' ? 'page' : undefined}>Кабинет</a>
-        <a className={page === 'book' ? 'cabinet-nav-active' : ''} href="#book" aria-current={page === 'book' ? 'page' : undefined}>Книга</a>
+        <a className={page === 'book' ? 'cabinet-nav-active' : ''} href="#book" aria-current={page === 'book' ? 'page' : undefined}>Библиотека</a>
         <a className={page === 'desk' ? 'cabinet-nav-active' : ''} href="#desk" aria-current={page === 'desk' ? 'page' : undefined}>Стол</a>
+        <a className={page === 'reader' ? 'cabinet-nav-active' : ''} href="#reader" aria-current={page === 'reader' ? 'page' : undefined}>Книга</a>
+        <a href={archiveLink('lore')}>Справочник</a>
       </nav>
       <div className="cabinet-brand"><StudyIcon name="castle" /><h1>Атлас</h1><p>— кабинет хранителя мира —</p></div>
       <div className="cabinet-tools"><span lang="en">Version {version}</span>
@@ -58,13 +61,13 @@ export default function SiteEntry() {
       </div>
     </header>
     {storageError && <p className="study-storage-error" role="alert">{storageError}</p>}
-    {page === 'book' ? <StudyLibrary study={study} onChange={saveStudy} archiveLink={archiveLink} /> : page === 'desk' ? <StudyDesk study={study} onChange={saveStudy} /> : <div className="cabinet-room" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}backgrounds/cabinet-room.png")` }}>
+    {page === 'book' || page === 'reader' ? <StudyLibrary key={page} reading={page === 'reader'} study={study} onChange={saveStudy} archiveLink={archiveLink} /> : page === 'desk' ? <StudyDesk study={study} onChange={saveStudy} /> : <div className="cabinet-room" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}backgrounds/cabinet-room-wide.png")` }}>
       <a className="cabinet-entry cabinet-entry-library" href="#book">
         <span className="cabinet-entry-icon"><StudyIcon name="book" /></span>
         <span><strong>Библиотека</strong><span>Собрание знаний о мире: народы,<br />земли, история, магия и многое другое.</span></span>
         <span className="cabinet-entry-arrow" aria-hidden="true">›</span>
       </a>
-      <a className="cabinet-entry cabinet-entry-book" href="#book">
+      <a className="cabinet-entry cabinet-entry-book" href="#reader">
         <span className="cabinet-entry-icon"><StudyIcon name="book" /></span>
         <span><strong>Книга</strong><span>Главная книга мира:<br />собранное описание,<br />связанное в единое целое.</span></span>
         <span className="cabinet-entry-arrow" aria-hidden="true">›</span>

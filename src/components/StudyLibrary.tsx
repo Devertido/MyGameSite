@@ -12,14 +12,14 @@ export function BookCover({ book, small = false }: { book: StudyBook; small?: bo
   </div>
 }
 
-export function StudyLibrary({ study, onChange, archiveLink }: {
-  study: Study; onChange: (next: Study) => void; archiveLink: (hash: string) => string
+export function StudyLibrary({ study, onChange, archiveLink, reading = false }: {
+  study: Study; onChange: (next: Study) => void; archiveLink: (hash: string) => string; reading?: boolean
 }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('Все книги')
   const [selectedId, setSelectedId] = useState(study.books[0]?.id ?? '')
   const [creating, setCreating] = useState(false)
-  const [opened, setOpened] = useState(false)
+  const [opened, setOpened] = useState(reading)
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
   const [catalog] = useState(() => {
@@ -82,7 +82,10 @@ export function StudyLibrary({ study, onChange, archiveLink }: {
         {catalog.error && <p role="status">{catalog.error}</p>}
         <div className="study-library-decoration" aria-hidden="true">✧<span>Знания обретают форму</span>❧</div>
       </aside>
-      {opened && selected ? <section className="study-book-reader study-parchment" aria-label="Открытая книга">
+      {opened && !selected ? <section className="study-book-reader study-parchment" aria-label="Книга">
+        <h1>Книга</h1><div className="study-empty-message"><StudyIcon name="book" /><p>В библиотеке пока нет книг. Добавьте первую книгу, чтобы открыть её здесь.</p>
+          <a href="#book">Перейти в библиотеку →</a></div>
+      </section> : opened && selected ? <section className="study-book-reader study-parchment" aria-label="Открытая книга">
         <button className="study-subtle-button" onClick={() => { setOpened(false); setEditing(false) }}>‹ К библиотеке</button>
         <h1>{selected.title}</h1><p className="study-reader-description">{selected.description}</p>
         {!selected.source && !editing && <button onClick={() => setEditing(true)}>Редактировать</button>}

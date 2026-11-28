@@ -18,8 +18,8 @@
 .cabinet-archive { display: inline-flex; align-items: center; gap: 0.6rem; }
 .cabinet-archive svg { width: 1.5rem; height: 1.5rem; }
 .study-storage-error { margin: 0; padding: 0.6rem 1rem; background: #ffe7c5; color: #702215; position: relative; z-index: 4; }
-.study-page-book, .study-page-desk { background-color: #3b2416; background-image: var(--study-wood-image), repeating-linear-gradient(2deg, #ffffff05 0 2px, #0003 3px 5px); background-size: cover; }
-.study-page-book .cabinet-header { background: linear-gradient(#2a180eaa, #402717aa), var(--study-wood-image), #372317; background-size: cover; }
+.study-page-book, .study-page-reader, .study-page-desk { background-color: #3b2416; background-image: var(--study-wood-image), repeating-linear-gradient(2deg, #ffffff05 0 2px, #0003 3px 5px); background-size: cover; }
+.study-page-book .cabinet-header, .study-page-reader .cabinet-header { background: linear-gradient(#2a180eaa, #402717aa), var(--study-wood-image), #372317; background-size: cover; }
 .study-parchment { color: var(--study-ink); background: radial-gradient(ellipse at 20% 50%, #ffffff40, transparent 70%), repeating-radial-gradient(ellipse at 25% 35%, #ffffff03 0 1px, #65422104 2px 3px), linear-gradient(110deg, #e1c798, #f2e2c2 25%, #eddbb8 75%, #dac094); border: 1px solid #a7824a; box-shadow: inset 0 0 0 4px #dfc397, inset 0 0 0 5px #b89a6a, 0 4px 10px #0005; }
 .study-library-layout { display: grid; grid-template-columns: 240px minmax(420px, 1fr) 320px; gap: 1rem; padding: 1.2rem 1rem 5.5rem; min-height: calc(100dvh - 4.25rem); box-sizing: border-box; }
 .study-library-sidebar { padding: 1.3rem 0.6rem; background: radial-gradient(ellipse at 20% 10%, #24402a, #0e2419 85%); border: 1px solid #9c8254; box-shadow: inset 0 0 0 3px #172217, inset 0 0 0 4px #8b7247; }
@@ -139,3 +139,23 @@
 @media (max-width: 1100px) { .study-library-layout { grid-template-columns: 180px minmax(0,1fr); } .study-library-inspector { grid-column: 2; min-height: 0; display: grid; grid-template-columns: 130px 1fr; gap: 0.5rem 1.2rem; } .study-library-inspector .study-book-cover { grid-row: span 3; width: 130px; } .study-library-inspector h2 { text-align: left; margin: 0; } .study-library-inspector p { margin: 0.3rem 0; } .study-inspector-facts { margin: 0; } .study-primary-button { grid-column: 2; } .study-shelves { min-height: 480px; } .study-library-sidebar { grid-row: span 2; } .study-library-sidebar h2 { font-size: 1.2rem; } .study-library-sidebar nav button { font-size: 1rem; padding-inline: 0.5rem; gap: 0.5rem; } .study-desk-layout { grid-template-columns: 90px minmax(0,1fr) 260px; } .study-desk-toolbar button { font-size: 0.75rem; } }
 @media (max-width: 760px) { .cabinet-header { grid-template-columns: 1fr 1fr; min-height: 8rem; height: auto; padding: 0.5rem 1rem; } .cabinet-brand { grid-column: 1; grid-row: 1; width: auto; padding: 0; margin: 0; clip-path: none; background: none; text-align: left; } .cabinet-brand::before, .cabinet-brand > svg { display: none; } .cabinet-brand h1 { font-size: 2.2rem; } .cabinet-brand p { font-size: 0.65rem; } .cabinet-tools { grid-column: 2; grid-row: 1; gap: 0.5rem; font-size: 0.8rem; } .cabinet-header nav { grid-column: 1/-1; grid-row: 2; justify-content: center; } .cabinet-room { min-height: calc(100dvh - 8rem); } .study-library-layout { display: block; padding: 1rem 0.6rem 5rem; } .study-library-sidebar { margin-bottom: 1rem; padding: 0.8rem; } .study-library-sidebar > p, .study-library-decoration, .study-library-sidebar .study-sidebar-rule { display: none; } .study-library-sidebar nav { display: flex; flex-wrap: wrap; gap: 0.2rem; } .study-library-sidebar nav button { padding: 0.5rem; font-size: 0.9rem; } .study-library-sidebar h2 { font-size: 1.5rem; } .study-search { margin: 0.8rem 0; } .study-world-picker { margin-top: 0.8rem; padding: 0; } .study-library-inspector { display: block; margin-top: 1.5rem; } .study-library-inspector .study-book-cover { width: 170px; margin: 0 auto; } .study-library-inspector h2 { text-align: center; margin: 1rem 0; } .study-inspector-facts { padding: 0.8rem 0; margin: 1rem 0; } .study-shelves { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2.5rem 1.3rem; } .study-book-cover strong { font-size: 1.5rem; } .study-library-intro h1 { font-size: 2rem; } .study-library-intro p { font-size: 1rem; } .study-cover-choices { grid-template-columns: repeat(2,1fr); } .study-book-reader { padding: 1.2rem; } .study-book-reader h1 { font-size: 2rem; } .study-desk-layout { height: auto; display: grid; grid-template-columns: 1fr; min-height: 0; padding: 1rem 0.5rem 5rem; } .study-desk-toolbar { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.6rem; } .study-desk-toolbar button { padding: 0.4rem 0.6rem; font-size: 0.85rem; } .study-desk-toolbar button b { font-size: 1rem; display: inline; } .study-desk-toolbar br { display: none; } .study-desk-toolbar .study-sidebar-rule { display: none; } .study-desk-viewport { height: 60dvh; min-height: 380px; } .study-desk-inspector { max-height: none; } .study-desk-zoom { position: static; width: max-content; grid-row: 3; } .study-desk-inspector { grid-row: 4; } .study-link-hint { position: fixed; left: 0.5rem; right: 0.5rem; bottom: 4.5rem; z-index: 5; } }
 @media (max-width: 760px) { .cabinet-header { grid-template-rows: auto auto; row-gap: 0.8rem; } }
+.cabinet-header nav { gap: 0.3rem; }
+.cabinet-header nav a { padding-inline: 0.65rem; font-size: 1.08rem; }
+.cabinet-room { background-color: #b7c6c8; }
+@media (max-width: 1450px) and (min-width: 761px) {
+  .cabinet-header { height: 8rem; grid-template-rows: 4.25rem 1fr; }
+  .cabinet-header nav { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
+  .cabinet-brand { grid-column: 2; grid-row: 1; padding: 0.4rem 0; margin: 0; background: none; clip-path: none; }
+  .cabinet-brand::before, .cabinet-brand > svg { display: none; }
+  .cabinet-brand h1 { font-size: 2.2rem; }
+  .cabinet-brand p { font-size: 0.8rem; }
+  .cabinet-tools { grid-column: 3; grid-row: 1; }
+  .cabinet-room { min-height: calc(100dvh - 8rem); }
+  .study-desk-layout { height: calc(100dvh - 8rem); }
+}
+@media (max-width: 760px) {
+  .cabinet-header { min-height: 9rem; }
+  .cabinet-header nav { flex-wrap: wrap; gap: 0.15rem; }
+  .cabinet-header nav a { font-size: 0.95rem; padding-inline: 0.55rem; }
+  .cabinet-room { min-height: calc(100dvh - 9rem); }
+}
