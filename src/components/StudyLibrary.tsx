@@ -130,7 +130,7 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
         </div>
       </section>}
       {(!reading || selected) && <aside className="study-library-inspector study-parchment">
-        {selected ? <><BookCover book={selected} small /><h2>{selected.title}</h2><p>{selected.description || 'Описание книги пока не добавлено.'}</p>
+        {selected ? <><div className="study-cover-delete-wrap"><BookCover book={selected} small /><button type="button" className="study-shelf-delete" aria-label={`Удалить книгу «${selected.title}»`} title="Удалить книгу" onClick={() => setDeleting(selected)}>×</button></div><h2>{selected.title}</h2><p>{selected.description || 'Описание книги пока не добавлено.'}</p>
           <div className="study-inspector-facts"><p>▤ Раздел: {selected.category}</p><p>▥ Записей: {selected.source ? chapters.length : selected.body ? 1 : 0}</p>
             {selected.updated && <p>◷ Обновлено: {new Date(selected.updated).toLocaleDateString('ru-RU')}</p>}</div>
           <button className="study-primary-button" onClick={() => { setOpened(true); setEditing(false) }}><StudyIcon name="book" /> Открыть книгу</button>

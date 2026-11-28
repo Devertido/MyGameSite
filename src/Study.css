@@ -315,3 +315,9 @@
 .book-editor-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .study-reader-rich { line-height: 1.7; font-size: 1.15rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 @media(max-width:760px) { .book-word-editor { padding: 20px; } .atlas-reference-library-style .atlas-world-chronicle { padding: .8rem; } }
+.study-cover-delete-wrap { position: relative; width: fit-content; max-width: 100%; margin-inline: auto; }
+.study-cover-delete-wrap .study-book-cover { width: 100%; }
+.cabinet-home .study-shelf-delete { background: #c52e32; color: #fff; border: 1px solid #ffd5b0; font-size: 28px; line-height: 1; }
+.cabinet-home .study-shelf-delete:hover { background: #ef3b40; }
+@media (min-width:761px) and (max-width:1100px) { .study-library-inspector .study-cover-delete-wrap { grid-row: span 3; width: 130px; } }
+.study-cover-delete-wrap { width: 100%; max-width: 240px; }
