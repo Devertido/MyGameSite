@@ -1,5 +1,6 @@
-import { useRef, useState, type FormEvent, type PointerEvent } from 'react'
-import { deskSize, moveDeskCard, removeDeskCard, type DeskCard, type Study } from '../domain/study'
+import { useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from 'react'
+import { deskSize, moveDeskCard, removeDeskCard, noteStyles, type DeskCard, type Study } from '../domain/study'
+import { NoteStylePicker } from './NoteStylePicker'
 import { CreationDialog } from './CreationDialog'
 import { prepareImage } from './prepareImage'
 import { studyImage } from '../studyAssets'
@@ -73,7 +74,8 @@ export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: 
     const fields = new FormData(event.currentTarget)
     const title = String(fields.get('title') ?? '').trim()
     if (!title) { setError('Введите название карточки.'); return }
-    const card = moveDeskCard({ id: crypto.randomUUID(), title, text: String(fields.get('text') ?? ''), x: 0, y: 0, image },
+    const noteStyle = noteStyles.find(style => style === fields.get('note-style')) ?? 'note'
+    const card = moveDeskCard({ id: crypto.randomUUID(), title, text: String(fields.get('text') ?? ''), x: 0, y: 0, image, noteStyle },
       (viewport.current?.scrollLeft ?? 0) / zoom + 80, (viewport.current?.scrollTop ?? 0) / zoom + 70)
     change({ ...study, cards: [...study.cards, card] }); setSelectedId(card.id); setCreating(false); setMode('select')
   }
@@ -81,7 +83,8 @@ export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: 
     event.preventDefault()
     if (!selected) return
     const fields = new FormData(event.currentTarget)
-    const updated = moveDeskCard({ ...selected, title: String(fields.get('title') ?? '').trim(), text: String(fields.get('text') ?? '') }, Number(fields.get('x')), Number(fields.get('y')))
+    const noteStyle = noteStyles.find(style => style === fields.get('note-style')) ?? 'note'
+    const updated = moveDeskCard({ ...selected, title: String(fields.get('title') ?? '').trim(), text: String(fields.get('text') ?? ''), noteStyle }, Number(fields.get('x')), Number(fields.get('y')))
     if (!updated.title) return
     change({ ...study, cards: study.cards.map(card => card.id === updated.id ? updated : card) })
   }
@@ -105,7 +108,7 @@ export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: 
     panRef.current = { x: event.clientX, y: event.clientY, left: viewport.current.scrollLeft, top: viewport.current.scrollTop }
   }
   return <>
-    <div className="study-desk-layout">
+    <div className="study-desk-layout" style={Object.fromEntries(noteStyles.map(style => [`--desk-${style}`, `url("${import.meta.env.BASE_URL}desk-elements/${style}.png")`])) as CSSProperties}>
       <aside className="study-desk-toolbar" aria-label="Инструменты стола">
         <button className="study-add-card" onClick={() => { setCreating(true); setImage(undefined); setError('') }}><b>＋</b>Добавить<br />карточку</button>
         <button className={mode === 'link' ? 'study-tool-active' : ''} aria-pressed={mode === 'link'} onClick={() => { setMode(mode === 'link' ? 'select' : 'link'); setLinkStart(null) }}><b>♧</b>Связь</button>
@@ -138,7 +141,7 @@ export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: 
                 </g>
               })}
             </svg>
-            {cards.map(card => <button type="button" key={card.id} className={`study-desk-card${card.id === selectedId ? ' study-desk-card-selected' : ''}${card.id === linkStart ? ' study-link-start' : ''}`}
+            {cards.map(card => <button type="button" key={card.id} data-note-style={card.noteStyle ?? 'note'} className={`study-desk-card${card.id === selectedId ? ' study-desk-card-selected' : ''}${card.id === linkStart ? ' study-link-start' : ''}`}
               style={{ left: card.x, top: card.y }} aria-label={`Карточка «${card.title}»`} onPointerDown={e => beginCard(e, card)} onPointerMove={moveCard}
               onPointerUp={finishCard} onPointerCancel={() => { dragRef.current = null; setDrag(null) }} onClick={event => { if (event.detail === 0) activateCard(card) }}>
               <span className="study-card-pin" aria-hidden="true" />
@@ -158,6 +161,7 @@ export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: 
           {selected.image && <img className="study-inspector-image" src={cardImage(selected.image)} alt="" />}
           <label>Название<input name="title" defaultValue={selected.title} required maxLength={100} /></label>
           <label>Описание<textarea name="text" defaultValue={selected.text} rows={6} maxLength={10000} /></label>
+          <NoteStylePicker initial={selected.noteStyle} />
           <details><summary>Положение на столе · 7680 × 4320</summary><div className="study-card-position"><label>X<input name="x" type="number" min={20} max={deskSize.width - 260} defaultValue={selected.x} required /></label><label>Y<input name="y" type="number" min={20} max={deskSize.height - 320} defaultValue={selected.y} required /></label></div></details>
           <button type="submit">Сохранить карточку</button>
           <h3>Связи</h3>{study.links.filter(link => link.from === selected.id || link.to === selected.id).map(link => <div key={link.id} className="study-card-link-row"><span>{link.label || 'Связь'} → {study.cards.find(card => card.id === (link.from === selected.id ? link.to : link.from))?.title}</span>
@@ -167,6 +171,7 @@ export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: 
     </div>
     {creating && <CreationDialog onCancel={() => setCreating(false)}><h2 id="creation-dialog-title">Добавить карточку</h2><form onSubmit={createCard} className="study-create-form">
       <label>Название<input name="title" autoFocus required maxLength={100} /></label><label>Описание<textarea name="text" rows={5} maxLength={10000} /></label>
+      <NoteStylePicker />
       <label>Изображение<input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp" disabled={imageBusy} onChange={async event => {
         const file = event.currentTarget.files?.[0]; if (!file) return
         setImageBusy(true); setError('')

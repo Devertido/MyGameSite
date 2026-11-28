@@ -4,7 +4,8 @@ export type StudyBook = {
   id: string; title: string; description: string; category: string; cover: string
   body: string; bodyHtml?: string; author?: string; collection?: string; kind?: 'document' | 'library'; source?: 'chronicles' | 'bestiary' | 'organizations'; updated?: string
 }
-export type DeskCard = { id: string; title: string; text: string; x: number; y: number; image?: string }
+export const noteStyles = ['note', 'inspector', 'portrait-frame', 'link-label'] as const
+export type DeskCard = { id: string; title: string; text: string; x: number; y: number; image?: string; noteStyle?: typeof noteStyles[number] }
 export type DeskLink = { id: string; from: string; to: string; label: string }
 export type Study = { version: 1; books: StudyBook[]; cards: DeskCard[]; links: DeskLink[] }
 export const studyStorageKey = 'arena-atlas:study:v1'
@@ -65,6 +66,7 @@ export function parseStudy(json: string): Study {
     if (!record(c) || !text(c.id) || !c.id || cardIds.has(c.id) || !text(c.title) || !text(c.text) ||
         typeof c.x !== 'number' || !Number.isFinite(c.x) || c.x < 0 || c.x > deskSize.width - 240 ||
         typeof c.y !== 'number' || !Number.isFinite(c.y) || c.y < 0 || c.y > deskSize.height - 300 ||
+        (c.noteStyle !== undefined && !noteStyles.includes(c.noteStyle as typeof noteStyles[number])) ||
         (c.image !== undefined && (!text(c.image) || (!bookCovers.includes(c.image as typeof bookCovers[number]) && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(c.image))))) throw new Error('Не удалось прочитать карточки стола.')
     cardIds.add(c.id)
   }

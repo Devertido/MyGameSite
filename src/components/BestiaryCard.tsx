@@ -25,6 +25,8 @@ export function BestiaryCard({ beast, controls, lore }: { beast: Beast; controls
         <div className="bestiary-lore">
           <h2>{beast.name}</h2>
           {beast.type && <p className="bestiary-type">{beast.type}</p>}
+          {beast.combat?.challenge && <p className="bestiary-danger">Опасность: {beast.combat.challenge}</p>}
+          {beast.combat?.level && <p className="bestiary-level">Уровень {beast.combat.level}</p>}
           {beast.description && <p className="archive-copy"><WikiText text={beast.description} /></p>}
         </div>
       </div>
@@ -34,10 +36,10 @@ export function BestiaryCard({ beast, controls, lore }: { beast: Beast; controls
             <h3 className="bestiary-stat-name">{beast.name}</h3>
             {beast.type && <p className="bestiary-type">{beast.type}</p>}
             {stats.length > 0 && <dl className="bestiary-stat-summary">
-              {stats.map(([key, label]) => <div key={key}><dt>{t(label)}</dt><dd>{key === 'armor' ? armorWithBonus : key === 'speed'
+              {stats.filter(([key]) => key !== 'challenge' && key !== 'level').map(([key, label]) => <div key={key}><dt>{t(label)}</dt><dd>{key === 'armor' ? armorWithBonus : key === 'speed'
                 ? <SpeedValue movement={beast} legacySpeed={beast.combat?.speed} /> : beast.combat?.[key]}</dd></div>)}
             </dl>}
-            <AbilityDetails scores={effects.scores} />
+            <AbilityDetails scores={effects.scores} compact />
             <AppliedAbilities effects={effects} />
           </div>
           {(beast.combat?.traits || beast.combat?.actions) && (

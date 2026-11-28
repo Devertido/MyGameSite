@@ -2,7 +2,7 @@ import { t } from '../i18n.ts'
 import { glossaryDescription, type GlossarySection } from './lore.ts'
 import type { Timeline } from './timeline.ts'
 
-type WikiTarget = { name: string; href: string; section: string; description?: string }
+export type WikiTarget = { name: string; href: string; section: string; description?: string; image?: string }
 
 const glossarySections = [
   ['surnames', 'Фамилии'], ['races', 'Расы'], ['dynasties', 'Род'],
@@ -29,7 +29,7 @@ export function wikiIndex(timeline?: Timeline) {
   if (!timeline) return targets
   for (const person of timeline.characters ?? []) {
     add({ name: [person.name, person.surname].filter(Boolean).join(' '), section: 'Персонажи',
-      href: '#characters?character=' + encodeURIComponent(person.id), description: person.description || person.biography }, [person.name])
+      href: '#characters?character=' + encodeURIComponent(person.id), image: person.portrait, description: person.description || person.biography }, [person.name])
   }
   for (const event of timeline.events ?? []) {
     add({ name: event.title, section: 'События', href: '#events?event=' + encodeURIComponent(event.id),
@@ -37,25 +37,25 @@ export function wikiIndex(timeline?: Timeline) {
   }
   for (const organization of timeline.organizations ?? []) {
     add({ name: organization.name, section: 'Фракции и организации',
-      href: '#organizations?organization=' + encodeURIComponent(organization.id), description: organization.description || organization.type })
+      href: '#organizations?organization=' + encodeURIComponent(organization.id), image: organization.emblem, description: organization.description || organization.type })
   }
   for (const [kind, section] of [['chronicles', 'Летописи'], ['items', 'Предметы'], ['locations', 'Локации']] as const) {
     for (const entry of timeline[kind] ?? []) {
       const route = kind === 'chronicles' ? '#chronicles?entry=' : '#lore?section=' + kind + '&entry='
-      add({ name: entry.title, section, href: route + encodeURIComponent(entry.id), description: entry.summary || entry.body || entry.type })
+      add({ name: entry.title, section, href: route + encodeURIComponent(entry.id), image: entry.image, description: entry.summary || entry.body || entry.type })
     }
   }
   const { lore } = timeline
   for (const [kind, section] of glossarySections) {
     for (const name of lore?.[kind] ?? []) {
       add({ name, section, href: '#lore?section=' + kind + '&entry=' + encodeURIComponent(name),
-        description: glossaryDescription(lore, kind, name) })
+        description: glossaryDescription(lore, kind, name), image: (kind === 'spells' ? lore?.spellDetails : kind === 'abilities' ? lore?.abilityDetails : kind === 'races' ? lore?.raceDetails : [])?.find(entry => entry.name === name)?.image })
     }
   }
   for (const [kind, section] of [['cultures', 'Культуры'], ['faiths', 'Верования'], ['bestiary', 'Бестиарий']] as const) {
     for (const entry of lore?.[kind] ?? []) {
       add({ name: entry.name, section, href: '#lore?section=' + kind + '&entry=' + encodeURIComponent(entry.id),
-        description: 'description' in entry ? entry.description || entry.type : entry.fields.filter(Boolean).join(' · ') })
+        image: 'image' in entry ? entry.image : undefined, description: 'description' in entry ? entry.description || entry.type : entry.fields.filter(Boolean).join(' · ') })
     }
   }
   return targets

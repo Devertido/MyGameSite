@@ -4,6 +4,7 @@ import { sameHouse } from '../domain/houseTree'
 import { AppliedAbilities, AbilityPicker } from './AbilityPicker'
 import { ClassProgressionDetails, ClassProgressionFields } from './ClassProgression'
 import { ClassIconPicker, ClassName } from './ClassIcon'
+import { MagicCard } from './MagicCard'
 import { validClassIcon } from '../domain/classIcons'
 import { ItemDamage } from './ItemDamage'
 import { parseDamageFormula } from '../domain/itemDamage'
@@ -278,6 +279,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
           const details = section === 'surnames' ? lore.surnameDetails?.find((item) => item.name === name) : undefined
           const location = timeline.locations?.find((item) => item.id === details?.locationId)
           const spell = spellSection ? spellDetails.get(name) : undefined
+          if (spellSection) return <MagicCard key={id} name={name} details={spell} description={glossaryDescription(lore, abilitySection ? 'abilities' : 'spells', name)} ability={abilitySection} controls={controls} />
           const race = section === 'races' ? lore.raceDetails?.find((item) => item.name === name) : undefined
           const raceEffects = race && appliedAbilityEffects(lore, undefined, undefined, race)
           const magic = section === 'races' || spellSection

@@ -2,6 +2,7 @@ import { createContext, Fragment, useContext, useMemo, type ReactNode } from 're
 import type { Timeline } from '../domain/timeline'
 import { shortWikiDescription, wikiIndex, wikiParts } from '../domain/wikiLinks'
 import { ClassIcon } from './ClassIcon'
+import { WikiCardPreview } from './WikiCardPreview'
 
 const WikiIndex = createContext({ index: wikiIndex(), descriptions: new Map<string, string>(), classBadges: new Map<string, string>() })
 
@@ -19,7 +20,8 @@ export function WikiLinksProvider({ timeline, children }: { timeline?: Timeline;
     const classBadges = new Map((timeline?.lore?.classBadges ?? []).map(entry => ['#lore?section=classes&entry=' + encodeURIComponent(entry.name), entry.icon]))
     return { index, descriptions, classBadges }
   }, [timeline])
-  return <WikiIndex.Provider value={wiki}>{children}</WikiIndex.Provider>
+  const entries = useMemo(() => new Map([...wiki.index.values()].flat().map(entry => [entry.href, entry])), [wiki.index])
+  return <WikiIndex.Provider value={wiki}><WikiCardPreview entries={entries}>{children}</WikiCardPreview></WikiIndex.Provider>
 }
 
 export function EntryLink({ href, children }: { href: string; children: ReactNode }) {
