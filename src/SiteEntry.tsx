@@ -48,7 +48,6 @@ export default function SiteEntry() {
     style={{ '--study-wood-image': `url("${import.meta.env.BASE_URL}study/walnut.png")` } as CSSProperties}>
     <header className="cabinet-header">
       <nav aria-label="Пространства Атласа">
-        <span className="cabinet-page-caption">{page === 'book' ? '02 — Библиотека' : page === 'desk' ? '04 — Рабочий стол' : '01 — Кабинет'}</span>
         <a className={page === 'cabinet' ? 'cabinet-nav-active' : ''} href="#cabinet" aria-current={page === 'cabinet' ? 'page' : undefined}>Кабинет</a>
         <a className={page === 'book' ? 'cabinet-nav-active' : ''} href="#book" aria-current={page === 'book' ? 'page' : undefined}>Книга</a>
         <a className={page === 'desk' ? 'cabinet-nav-active' : ''} href="#desk" aria-current={page === 'desk' ? 'page' : undefined}>Стол</a>

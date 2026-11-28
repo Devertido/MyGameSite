@@ -2,7 +2,6 @@
 .cabinet-home svg { width: 1.5rem; height: 1.5rem; vertical-align: middle; flex-shrink: 0; }
 .cabinet-header { height: 4.25rem; grid-template-columns: minmax(0, 1fr) 21rem minmax(0, 1fr); grid-template-rows: 100%; padding-inline: 1.6rem; border: 1px solid #665337; border-bottom: 2px solid #c0a36c; background: radial-gradient(ellipse at 50% 0, #23332499, transparent 65%), repeating-linear-gradient(35deg, #ffffff01 0 2px, #00000003 3px 4px), #112116; }
 .cabinet-header nav { gap: 1rem; min-width: 0; }
-.cabinet-page-caption { font-size: 1.1rem; white-space: nowrap; margin-right: 1rem; }
 .cabinet-header nav a { padding: 0.45rem 1rem; font-size: 1.2rem; }
 .cabinet-header nav .cabinet-nav-active { border: 1px solid #a67948; box-shadow: inset 0 0 0 3px #7e4327, inset 0 0 0 4px #bd8350; clip-path: polygon(7% 0, 93% 0, 100% 20%, 100% 80%, 93% 100%, 7% 100%, 0 80%, 0 20%); }
 .cabinet-brand { position: relative; z-index: 1; min-width: 0; width: 21rem; box-sizing: border-box; border: 0; border-radius: 0; padding: 1rem 1rem 0.8rem; margin-top: 0.3rem; clip-path: polygon(0 44%, 5% 35%, 9% 16%, 40% 16%, 44% 5%, 50% 0, 56% 5%, 60% 16%, 91% 16%, 95% 35%, 100% 44%, 100% 63%, 95% 73%, 91% 92%, 9% 92%, 5% 73%, 0 63%); background: #bda16c; box-shadow: none; }
