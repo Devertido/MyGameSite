@@ -14,8 +14,61 @@
 
 .blank-home {
   min-height: 100dvh;
+  background-color: #fff;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.home-settings-button {
+  position: fixed;
+  top: 3.25rem;
+  right: max(1.25rem, env(safe-area-inset-right));
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid #efa63d;
+  border-radius: 0.5rem;
+  background: #174b43;
+  color: #f0f7f4;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.home-settings-dialog {
+  box-sizing: border-box;
+  width: min(46rem, calc(100vw - 2rem));
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 1.5rem;
+  border: 1px solid #b99b65;
+  border-radius: 0.75rem;
+  background: #f3ead7;
+  color: #16201f;
+}
+
+.home-settings-dialog::backdrop { background: #0008; }
+.home-settings-dialog fieldset { margin-bottom: 1.25rem; }
+.home-background-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+  padding-block: 0.5rem;
+}
+.home-background-option { display: grid; gap: 0.5rem; cursor: pointer; }
+.home-background-option img, .home-white-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
+  box-sizing: border-box;
+  border: 2px solid #ccbfa8;
+  border-radius: 0.5rem;
   background: #fff;
 }
+.home-background-option:has(input:checked) img,
+.home-background-option:has(input:checked) .home-white-preview { border-color: #174b43; }
+.home-background-option input { accent-color: #174b43; cursor: pointer; }
 
 .home-version {
   position: fixed;
@@ -23,6 +76,9 @@
   right: max(1.25rem, env(safe-area-inset-right));
   color: #666;
   font-size: 0.8rem;
+  background: #ffffffe6;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.25rem;
 }
 
 .site-entry-link {
