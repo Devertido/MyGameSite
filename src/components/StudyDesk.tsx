@@ -158,7 +158,7 @@ export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: 
           {selected.image && <img className="study-inspector-image" src={cardImage(selected.image)} alt="" />}
           <label>Название<input name="title" defaultValue={selected.title} required maxLength={100} /></label>
           <label>Описание<textarea name="text" defaultValue={selected.text} rows={6} maxLength={10000} /></label>
-          <details><summary>Положение на столе</summary><div className="study-card-position"><label>X<input name="x" type="number" min={20} max={1540} defaultValue={selected.x} required /></label><label>Y<input name="y" type="number" min={20} max={880} defaultValue={selected.y} required /></label></div></details>
+          <details><summary>Положение на столе · 7680 × 4320</summary><div className="study-card-position"><label>X<input name="x" type="number" min={20} max={deskSize.width - 260} defaultValue={selected.x} required /></label><label>Y<input name="y" type="number" min={20} max={deskSize.height - 320} defaultValue={selected.y} required /></label></div></details>
           <button type="submit">Сохранить карточку</button>
           <h3>Связи</h3>{study.links.filter(link => link.from === selected.id || link.to === selected.id).map(link => <div key={link.id} className="study-card-link-row"><span>{link.label || 'Связь'} → {study.cards.find(card => card.id === (link.from === selected.id ? link.to : link.from))?.title}</span>
             <button type="button" aria-label={`Удалить связь «${link.label || 'Связь'}»`} onClick={() => change({ ...study, links: study.links.filter(candidate => candidate.id !== link.id) })}>−</button></div>)}

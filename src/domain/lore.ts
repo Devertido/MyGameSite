@@ -1,4 +1,5 @@
 import { parseDamageFormula } from './itemDamage.ts'
+import { validClassIcon } from './classIcons'
 import { t } from '../i18n.ts'
 import { abilities, adjustedAbilities, validAbilityScores, type AbilityScores } from './abilities.ts'
 import type { Timeline } from './timeline.ts'
@@ -168,6 +169,7 @@ export type ClassLevel = { level: number; skills: string; abilities: string; spe
 export type ClassProgression = { name: string; levels: ClassLevel[] }
 
 export type WorldLore = {
+  classBadges?: { name: string; icon: string }[]
   classProgression?: ClassProgression[]
   bestiary?: Beast[]
   surnameDetails?: SurnameDetails[]
@@ -252,6 +254,7 @@ export function validLore(value: unknown, timeline: Timeline): value is WorldLor
         typeof entry.name === 'string' && typeof entry.text === 'string' &&
         (value[entry.section] as string[] | undefined)?.includes(entry.name)))) return false
   if ([value.classes, value.spells, value.abilities].some((items) => items !== undefined && !strings(items))) return false
+  if (value.classBadges !== undefined && (!Array.isArray(value.classBadges) || !value.classBadges.every(entry => record(entry) && typeof entry.name === 'string' && (value.classes as string[] | undefined)?.includes(entry.name) && validClassIcon(entry.icon)) || new Set(value.classBadges.map(entry => entry.name)).size !== value.classBadges.length)) return false
   const locations = new Set(timeline.locations?.map(({ id }) => id))
   const names = value.surnames as string[]
   const dynasties = value.dynasties as string[]

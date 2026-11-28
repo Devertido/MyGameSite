@@ -11,6 +11,7 @@ import { CreationDialog } from './CreationDialog'
 import { useState, type FormEvent } from 'react'
 import { eventDays, isCharacterDate, isCharacterLifeOrderValid, type CharacterDate, type Timeline, type TimelineCalendar, type TimelineCharacter } from '../domain/timeline'
 import { ImageField } from './ImageField'
+import { ClassIcon } from './ClassIcon'
 
 type FamilyDefaults = { parentId?: string; spouseId?: string; childId?: string; dynasty?: string; surname?: string }
 
@@ -24,6 +25,7 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
   const characters = timeline.characters ?? []
   const months = timeline.calendars[0].months
   const [draftRace, setDraftRace] = useState(original?.race ?? '')
+  const [draftClass, setDraftClass] = useState(original?.characterClass ?? '')
   const [surnameDraft, setSurnameDraft] = useState(original?.surname ?? familyDefaults?.surname ?? '')
   const [outsideMarriage, setOutsideMarriage] = useState(original?.bornOutsideMarriage ?? false)
   const [error, setError] = useState('')
@@ -137,7 +139,7 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
           }} /> {t('Рождение вне брака')}</label></p>
         <p><label>{t("Класс")}<br /><input name="characterClass" list="lore-classes" defaultValue={original?.characterClass}
             title={glossaryDescription(timeline.lore, 'classes', original?.characterClass)}
-            onInput={(event) => { event.currentTarget.title = glossaryDescription(timeline.lore, 'classes', event.currentTarget.value) ?? '' }} /></label></p>
+            onInput={(event) => { setDraftClass(event.currentTarget.value); event.currentTarget.title = glossaryDescription(timeline.lore, 'classes', event.currentTarget.value) ?? '' }} /><ClassIcon id={timeline.lore?.classBadges?.find(entry => entry.name === draftClass)?.icon} /></label></p>
         <p><label>{t('Уровень')}<br /><input name="level" type="number" min={1} max={maxClassLevel} step={1} defaultValue={original?.level} /></label></p>
         {(['surnames', 'races', 'classes'] as const).map((field) => (
           <datalist key={field} id={'lore-' + field}>

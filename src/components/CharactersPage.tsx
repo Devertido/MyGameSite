@@ -5,6 +5,7 @@ import { t } from '../i18n.ts'
 import { AppliedAbilities } from './AbilityPicker'
 import { SpeedValue } from './MovementFields'
 import { AbilityDetails } from './AbilityScores'
+import { ClassName } from './ClassIcon'
 import { FamilyTree } from './FamilyTree'
 import { LoreLinks } from './LoreLinks'
 import { appliedAbilityEffects, glossaryDescription, raceDetailsFor, surnameTooltip } from '../domain/lore'
@@ -115,7 +116,7 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
                     <dl className="character-facts">
                       {character.sex && <div><dt>{t("Пол")}</dt><dd>{t(character.sex)}</dd></div>}
                       {character.level !== undefined && <div><dt>{t('Уровень')}</dt><dd>{character.level}</dd></div>}
-                      {character.characterClass && <div><dt>{t("Класс")}</dt><dd title={glossaryDescription(timeline.lore, 'classes', character.characterClass)}>{character.characterClass}</dd></div>}
+                      {character.characterClass && <div><dt>{t("Класс")}</dt><dd title={glossaryDescription(timeline.lore, 'classes', character.characterClass)}><ClassName name={character.characterClass} lore={timeline.lore} /></dd></div>}
                       {character.race && <div><dt>{t("Раса")}</dt><dd title={glossaryDescription(timeline.lore, 'races', character.race)}>{character.race}</dd></div>}
                       {character.dynasty && <div><dt>{t('Род')}</dt><dd title={glossaryDescription(timeline.lore, 'dynasties', character.dynasty)}>
                         {timeline.lore?.dynasties.some((name) => sameHouse(character.dynasty, name))

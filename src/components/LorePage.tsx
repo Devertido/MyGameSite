@@ -3,6 +3,8 @@ import { WikiText } from './WikiText'
 import { sameHouse } from '../domain/houseTree'
 import { AppliedAbilities, AbilityPicker } from './AbilityPicker'
 import { ClassProgressionDetails, ClassProgressionFields } from './ClassProgression'
+import { ClassIconPicker, ClassName } from './ClassIcon'
+import { validClassIcon } from '../domain/classIcons'
 import { ItemDamage } from './ItemDamage'
 import { parseDamageFormula } from '../domain/itemDamage'
 import { DirectoryImage } from './DirectoryImage'
@@ -160,6 +162,8 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
           entry.dynasty === editing ? { ...entry, dynasty: name } : entry)
       }
       if (section === 'classes') {
+        const icon = read('class-icon')
+        next.classBadges = [...(lore.classBadges ?? []).filter(entry => entry.name !== editing && entry.name !== name), ...(validClassIcon(icon) ? [{ name, icon }] : [])]
         const levels = JSON.parse(read('class-levels') || '[]')
         next.classProgression = [...(lore.classProgression ?? []).filter((entry) => entry.name !== editing), { name, levels }]
       }
@@ -231,7 +235,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
         surnameDetails: lore.surnameDetails?.map((entry) =>
         entry.dynasty === id ? { ...entry, dynasty: undefined } : entry) } : {}),
       ...(section === 'races' ? { raceDetails: lore.raceDetails?.filter((entry) => entry.name !== id) } : {}),
-      ...(section === 'classes' ? { classProgression: lore.classProgression?.filter((entry) => entry.name !== id) } : {}),
+      ...(section === 'classes' ? { classProgression: lore.classProgression?.filter((entry) => entry.name !== id), classBadges: lore.classBadges?.filter(entry => entry.name !== id) } : {}),
       ...(section === 'spells' ? { spellDetails: lore.spellDetails?.filter((entry) => entry.name !== id),
         classProgression: lore.classProgression?.map((entry) => ({
           ...entry, levels: entry.levels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell !== id) })),
@@ -282,7 +286,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
             {spellSection && <div className="item-image-frame">
               {spell?.image && <img className="atlas-entry-image" src={spell?.image} alt="" />}
             </div>}
-            <h2 title={spellSection ? shortWikiDescription(glossaryDescription(lore, abilitySection ? 'abilities' : 'spells', name)) : undefined}>{name}</h2>
+            <h2 title={spellSection ? shortWikiDescription(glossaryDescription(lore, abilitySection ? 'abilities' : 'spells', name)) : undefined}>{section === 'classes' ? <ClassName name={name} lore={lore} /> : name}</h2>
             {spell?.school && <p className="item-rarity">{t('Школа магии')} · {spell.school}</p>}
             {spellSection && spell?.mana != null && <p className="item-rarity lore-mana">
               {t('Мана · ')}{spell?.mana}
@@ -370,7 +374,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
                     {spellSection && <DirectoryImage src={spell?.image} />}
                     <td><button className={spellSection ? 'directory-select directory-select-link' : 'directory-select'} type="button" aria-pressed={entry === selected}
                       title={spellSection ? shortWikiDescription(glossaryDescription(lore, abilitySection ? 'abilities' : 'spells', name)) : undefined}
-                      onClick={() => setSelectedId(entryId(entry))}>{name}</button></td>
+                      onClick={() => setSelectedId(entryId(entry))}>{section === 'classes' ? <ClassName name={name} lore={lore} /> : name}</button></td>
                     {spellSection && <>
                       <td>{spell?.school || '—'}</td>
                       <td>{spell?.mana ?? '—'}</td>
@@ -400,6 +404,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
           <h2 id="creation-dialog-title">{label && t(label)}</h2>
           <form onSubmit={submit}>
             <p><label>{t("Название ")}<input name="name" required defaultValue={tradition?.name ?? beast?.name ?? editing} /></label></p>
+            {section === 'classes' && <ClassIconPicker key={editing} initial={lore.classBadges?.find(entry => entry.name === editing)?.icon} />}
             {isGlossarySection(section) && (
               <p><label>{t("Описание")}<br /><textarea name="description" rows={4}
                 defaultValue={glossaryDescription(lore, section, editing)} /></label></p>

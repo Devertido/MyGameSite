@@ -8,7 +8,7 @@ export type DeskCard = { id: string; title: string; text: string; x: number; y: 
 export type DeskLink = { id: string; from: string; to: string; label: string }
 export type Study = { version: 1; books: StudyBook[]; cards: DeskCard[]; links: DeskLink[] }
 export const studyStorageKey = 'arena-atlas:study:v1'
-export const deskSize = { width: 1800, height: 1200 }
+export const deskSize = { width: 7680, height: 4320 }
 export function moveDeskCard(card: DeskCard, x: number, y: number): DeskCard {
   return { ...card, x: Math.round(Math.max(20, Math.min(deskSize.width - 260, x))),
     y: Math.round(Math.max(20, Math.min(deskSize.height - 320, y))) }

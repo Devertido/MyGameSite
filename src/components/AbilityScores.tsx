@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { abilities, adjustedAbilities, type AbilityScores } from '../domain/abilities'
 import type { RaceDetails } from '../domain/lore'
 
-export function AbilityFields({ scores, race, prefix = 'ability-', label = t('Характеристики D&D') }: {
+export function AbilityFields({ scores, race, prefix = 'ability-', label = t('Характеристики') }: {
   scores?: AbilityScores
   race?: RaceDetails
   prefix?: string
@@ -44,7 +44,7 @@ export function AbilityDetails({ scores, compact = false }: { scores?: AbilitySc
   if (!scores || !Object.keys(scores).length) return null
   return (
     <section>
-      <h3>{t("Характеристики D&D")}</h3>
+      <h3>{t("Характеристики")}</h3>
       <dl className="ability-grid">
         {abilities.map(([key, label]) => {
           const score = scores[key]
@@ -56,3 +56,4 @@ export function AbilityDetails({ scores, compact = false }: { scores?: AbilitySc
     </section>
   )
 }
+

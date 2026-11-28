@@ -1,8 +1,9 @@
 import { createContext, Fragment, useContext, useMemo, type ReactNode } from 'react'
 import type { Timeline } from '../domain/timeline'
 import { shortWikiDescription, wikiIndex, wikiParts } from '../domain/wikiLinks'
+import { ClassIcon } from './ClassIcon'
 
-const WikiIndex = createContext({ index: wikiIndex(), descriptions: new Map<string, string>() })
+const WikiIndex = createContext({ index: wikiIndex(), descriptions: new Map<string, string>(), classBadges: new Map<string, string>() })
 
 export function WikiLinksProvider({ timeline, children }: { timeline?: Timeline; children: ReactNode }) {
   const wiki = useMemo(() => {
@@ -15,20 +16,21 @@ export function WikiLinksProvider({ timeline, children }: { timeline?: Timeline;
         if (description) descriptions.set(entry.href, description)
       }
     }
-    return { index, descriptions }
+    const classBadges = new Map((timeline?.lore?.classBadges ?? []).map(entry => ['#lore?section=classes&entry=' + encodeURIComponent(entry.name), entry.icon]))
+    return { index, descriptions, classBadges }
   }, [timeline])
   return <WikiIndex.Provider value={wiki}>{children}</WikiIndex.Provider>
 }
 
 export function EntryLink({ href, children }: { href: string; children: ReactNode }) {
-  const { descriptions } = useContext(WikiIndex)
-  return <a href={href} title={descriptions.get(href)}>{children}</a>
+  const { descriptions, classBadges } = useContext(WikiIndex)
+  return <a href={href} title={descriptions.get(href)}><ClassIcon id={classBadges.get(href)} />{children}</a>
 }
 
 export function WikiText({ text }: { text?: string }) {
-  const { index } = useContext(WikiIndex)
+  const { index, classBadges } = useContext(WikiIndex)
   if (!text?.includes('[[')) return <>{text}</>
   return <>{wikiParts(text, index).map((part, position) => part.href
-    ? <a key={position} href={part.href} title={part.preview}>{part.text}</a>
+    ? <a key={position} href={part.href} title={part.preview}><ClassIcon id={classBadges.get(part.href)} />{part.text}</a>
     : <Fragment key={position}>{part.text}</Fragment>)}</>
 }

@@ -221,7 +221,7 @@ const english: Readonly<Record<string, string>> = {
   "Создайте запись во вкладке «События», затем добавьте её на шкалу через кнопку «Добавить событие».": "Create a record in Events and add it to the timeline with Add event.",
   "Данные хранятся в этом браузере. Для резервной копии используйте «Экспорт JSON».": "Your data is stored in this browser. Export a JSON backup to keep a copy.",
   "Увеличенный текст": "Larger text",
-  "Характеристики D&D": "D&D ability scores",
+  "Характеристики": "D&D ability scores",
   "Введите базовые значения. Для пустого поля с расовой поправкой берётся 10.": "Enter base scores. An empty field with a racial adjustment uses a base score of 10.",
   "Итого": "Total",
   "Обычный": "Common",
@@ -707,3 +707,4 @@ export function t(text: string): string {
   if (!translation) return text
   return text.replace(key, translation)
 }
+
