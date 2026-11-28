@@ -321,3 +321,70 @@
 .cabinet-home .study-shelf-delete:hover { background: #ef3b40; }
 @media (min-width:761px) and (max-width:1100px) { .study-library-inspector .study-cover-delete-wrap { grid-row: span 3; width: 130px; } }
 .study-cover-delete-wrap { width: 100%; max-width: 240px; }
+.atlas-reference-library-style .atlas-reference-sidebar { position: relative; min-height: 1150px; padding-bottom: 310px; box-sizing: border-box; background-color: #11251b; background-size: 100% 100%, auto 630px; background-position: center, center bottom; background-repeat: no-repeat; border: 4px double #ad8c4f; border-radius: 10px 3px; box-shadow: inset 0 0 20px #0009, inset 0 0 0 2px #14271c, 0 4px 10px #0006; }
+.atlas-reference-library-style .atlas-reference-sidebar > a { color: #eee5cd; text-shadow: 0 1px 3px #000; }
+.atlas-reference-library-style .atlas-reference-sidebar > a span { color: #d8c18b; }
+.atlas-reference-library-style .atlas-reference-sidebar .study-library-decoration { display: none; }
+.atlas-reference-library-style .atlas-reference-sidebar > a.active { background: linear-gradient(#a45b35,#713820); border-color: #d1ad6a; box-shadow: inset 0 0 0 2px #693c22; }
+@media(max-width:760px) { .atlas-reference-library-style .atlas-reference-sidebar { min-height: 0; padding-bottom: 20px; background-size: cover; } }
+/* Compact character sheet, with six ability tiles beside the portrait. */
+.atlas-reference-open .character-parchment-card { font: 15px/1.4 Georgia,serif; }
+.atlas-reference-open .character-overview { display: grid; grid-template-columns: minmax(120px,.8fr) minmax(0,1.2fr); gap: 16px; align-items: start; margin-bottom: 18px; }
+.atlas-reference-open .character-portrait { width: 100%; max-width: none; height: 340px; object-fit: cover; object-position: center top; border: 3px double #ab8c56; border-radius: 7px 2px; box-sizing: border-box; }
+.atlas-reference-open .character-portrait-placeholder { display: grid; place-items: center; background: radial-gradient(ellipse,#d9c399,#ad9365); color: #29412c; font-size: 85px; font-weight: bold; }
+.atlas-reference-open .character-summary { min-width: 0; }
+.atlas-reference-open .character-name { font: bold clamp(22px,1.8vw,32px)/1.1 Georgia,serif; margin: 8px 0 13px; padding-bottom: 12px; border-bottom: 1px solid #b59a69; }
+.atlas-reference-open .character-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.atlas-reference-open .character-heading .event-action { width: 27px; height: 27px; padding: 5px; background: #eee0bc; color: #29432e; border: 1px solid #ae925e; }
+.atlas-reference-open .character-heading .event-action svg { width: 15px; height: 15px; }
+.atlas-reference-open .character-heading .family-tree-button { font-size: 12px; padding: 5px 9px; background: #23422d; color: #f7e6bd; }
+.atlas-reference-open .character-facts { display: block; padding: 9px 11px; margin: 8px 0 12px; border: 3px double #b59a69; border-radius: 6px 2px; background: #f9edcf44; }
+.atlas-reference-open .character-facts > div { display: grid; grid-template-columns: minmax(62px,.85fr) minmax(0,1.15fr); gap: 7px; padding: 3px 0; border-bottom: 1px solid #b59a6938; }
+.atlas-reference-open .character-facts > div:last-child { border-bottom: 0; }
+.atlas-reference-open .character-facts dt { color: #28442e; font-size: 14px; }
+.atlas-reference-open .character-facts dd { margin: 0; font-size: 14px; }
+.atlas-reference-open .character-summary > section > h3 { display: none; }
+.atlas-reference-open .character-summary .ability-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; margin: 10px 0 0; }
+.atlas-reference-open .character-summary .ability-grid > div { min-width: 0; padding: 6px 2px; text-align: center; border: 1px solid #b49660; border-radius: 6px 2px; background: #f4e5c477; }
+.atlas-reference-open .character-summary .ability-grid dt { font-size: 0; color: #2c432e; }
+.atlas-reference-open .character-summary .ability-grid dt::first-letter { font-size: 12px; }
+.atlas-reference-open .character-summary .ability-grid dd { font-size: 12px; margin: 4px 0 0; }
+.atlas-reference-open .character-fold { margin: 8px 0; border: 3px double #baa171; background: #f5e7c644; border-radius: 6px 2px; }
+.atlas-reference-open .character-fold summary { padding: 7px 11px; font: bold 19px Georgia,serif; color: #3f2c19; }
+.atlas-reference-open .character-fold > :not(summary) { margin: 10px 14px; }
+.atlas-reference-open .character-fold > section > h3 { display: none; }
+.atlas-reference-open .character-biography { margin-top: 12px; }
+.atlas-reference-open .character-items li img { width: 36px; height: 36px; }
+.atlas-reference-open .directory-table thead th { background: #203e2a; color: #f7e8c5; }
+.atlas-reference-open .directory-table th button { color: inherit; background: transparent; padding: 3px; font: 14px Georgia,serif; }
+.atlas-reference-open .directory-table td { font: 14px/1.4 Georgia,serif; }
+.atlas-reference-open .directory-table td a { color: #4c2c18; }
+@media(max-width:1100px) { .atlas-reference-open .character-overview { grid-template-columns: 1fr; } .atlas-reference-open .character-portrait { height: 280px; max-width: 250px; margin-inline: auto; } }
+.atlas-reference-open .character-summary .ability-grid dt { font-size: 10px; font-weight: bold; }
+.atlas-reference-open .character-summary .ability-grid dt::first-letter { font-size: inherit; }
+.atlas-reference-open .character-summary .ability-grid dd strong { display: block; font-size: 18px; line-height: 1.2; }
+.atlas-reference-open .character-summary .ability-grid dd small { display: block; color: #796746; font-size: 12px; margin-top: 3px; }
+.character-table-portrait { width: 42px; height: 52px; object-fit: cover; object-position: center top; border: 2px double #b49359; border-radius: 3px; }
+.atlas-reference-open .directory-table td:first-child > a { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: bold; }
+.study-shelves.study-shelf-cabinet { display: block; min-height: 0; padding: 0; border: 10px ridge #76502d; border-radius: 8px 3px; box-shadow: inset 0 0 20px #000b,0 5px 9px #0007; background: #2a180d; }
+.study-shelf-row { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 18px; position: relative; min-height: clamp(230px,23vw,360px); padding: 24px 20px 10px; box-sizing: border-box; align-items: end; background: linear-gradient(#000a,#0002 30%,#0001 75%,#0008),var(--study-wood-image) center / cover; border-bottom: 18px ridge #8a5832; box-shadow: inset 6px 0 10px #0008,inset -6px 0 10px #0008,0 6px 7px #0009; }
+.study-shelf-row::after { content: ''; position: absolute; bottom: -18px; left: 0; right: 0; height: 18px; pointer-events: none; background: linear-gradient(#d5a16455,#ffffff0c 25%,#311a0b88 80%); border-top: 2px solid #bf8b53; border-bottom: 2px solid #2a160c; }
+.study-shelf-row .study-shelf-volume { width: 100%; }
+.study-shelf-row .study-shelf-book { border-bottom: 0; }
+.study-shelf-row .study-add-book { width: 100%; min-height: 0; height: auto; aspect-ratio: .76; padding: 12px; align-self: end; font-size: 1.2rem; color: #f5dfac; background: linear-gradient(90deg,#33200f77,#6a452466,#28170a77); border: 1px dashed #b99b65; box-shadow: inset 0 0 0 5px #27150755,0 4px 8px #0007; }
+.study-shelf-row .study-add-book > span { font-size: 3rem; }
+.study-library-collections { position: relative; margin: 28px -.6rem -1.3rem; min-height: 410px; padding: 0 20px 260px; box-sizing: border-box; overflow: hidden; }
+.study-library-collections details { position: relative; z-index: 1; }
+.study-library-collections summary { color: #ead8ab; font: 1.2rem Georgia,serif; margin-bottom: 14px; }
+.study-library-collections button { display: block; padding: 8px 5px 8px 24px; color: #f0e1ba; background: transparent; text-align: left; font: 1rem Georgia,serif; width: 100%; }
+.study-library-collections button:hover, .study-library-collections button[aria-pressed='true'] { color: #ffda88; background: #b08b4320; }
+.study-library-collections > img { position: absolute; bottom: 0; left: 0; width: 100%; height: auto; pointer-events: none; }
+@media(max-width:760px) { .study-shelf-row { gap: 8px; padding: 16px 8px 8px; min-height: 180px; } .study-shelf-row .study-add-book { font-size: .8rem; } .study-shelf-row .study-add-book > span { font-size: 1.8rem; } .study-library-collections { min-height: 300px; margin-top: 20px; padding-bottom: 150px; } .study-library-collections > img { width: 200px; left: auto; right: 0; } .study-shelf-row .study-book-cover strong { font-size: .85rem; } }
+.atlas-reference-cards .atlas-reference-art { background-size: cover; background-position: center; height: auto; aspect-ratio: 1.1; border: 1px solid #b99b68; }
+.atlas-reference-open .character-parchment-card { display: flex; flex-direction: column; }
+.atlas-reference-open .character-parchment-card > .character-overview { order: 0; }
+.atlas-reference-open .character-parchment-card > .character-biography { order: 1; }
+.atlas-reference-open .character-parchment-card > .character-items { order: 2; }
+.atlas-reference-open .character-parchment-card > .character-spells { order: 3; }
+.atlas-reference-open .character-parchment-card > .character-powers { order: 4; }
+.atlas-reference-open .character-overview .character-summary > p { font-size: 14px; line-height: 1.45; }

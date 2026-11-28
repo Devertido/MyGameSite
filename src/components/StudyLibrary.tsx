@@ -28,6 +28,7 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
     return reading ? document : !document
   })
   const [category, setCategory] = useState('Все книги')
+  const [collection, setCollection] = useState('')
   const [selectedId, setSelectedId] = useState(books[0]?.id ?? '')
   const [creating, setCreating] = useState(false)
   const [opened, setOpened] = useState(reading)
@@ -40,7 +41,7 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
   const [timelineId, setTimelineId] = useState(() => restoreSelection(catalog.entries).id)
   const timeline = catalog.entries.find(entry => entry.id === timelineId)?.timeline
   const selected = books.find(book => book.id === selectedId) ?? books[0]
-  const visible = books.filter(book => (category === 'Все книги' || book.category === category) &&
+  const visible = books.filter(book => (!collection || book.collection === collection) && (category === 'Все книги' || book.category === category) &&
     `${book.title} ${book.description}`.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru').trim()))
   const chapters = useMemo(() => {
     if (!selected || !timeline) return []
@@ -65,7 +66,7 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
     const title = String(fields.get('title') ?? '').trim()
     if (!title) { setError('Введите название книги.'); return }
     const book: StudyBook = { id: crypto.randomUUID(), title, description: String(fields.get('description') ?? '').trim(),
-      category: String(fields.get('category')), cover: String(fields.get('cover')), kind: reading ? 'document' : 'library', body: '', updated: new Date().toISOString() }
+      category: String(fields.get('category')), collection: collection || undefined, cover: String(fields.get('cover')), kind: reading ? 'document' : 'library', body: '', updated: new Date().toISOString() }
     onChange({ ...study, books: [...study.books, book] })
     setSelectedId(book.id); setQuery(''); setCategory('Все книги'); setCreating(false)
     if (reading) { setOpened(true); setEditing(true); downloadBookDocument(book.title, book.body) }
@@ -92,7 +93,7 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
         <label className="study-search"><span className="sr-only">Поиск по библиотеке</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="⌕  Поиск по библиотеке…" /></label>
         {reading && <><button className="study-write-book" type="button" onClick={() => { setCreating(true); setError('') }}>＋ Написать книгу</button><button className="study-write-book" type="button" disabled={importing} onClick={() => documentInput.current?.click()}>{importing ? 'Открытие…' : 'Открыть Word-файл'}</button><input ref={documentInput} hidden type="file" accept=".docx,.doc" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void importDocument(file) }} /><nav aria-label="Мои документы">{visible.map(book => <button key={book.id} aria-pressed={selected?.id === book.id} onClick={() => { setSelectedId(book.id); setOpened(true); setEditing(false) }}>{book.title}</button>)}</nav></>}
         {!reading && <><nav aria-label="Разделы библиотеки">{['Все книги', ...bookCategories].map((name, index) => <button key={name} type="button" aria-pressed={category === name}
-          className={category === name ? 'study-category-active' : ''} onClick={() => { setCategory(name); setOpened(false) }}><span aria-hidden="true">{['▤', '♜', '⚑', '♧', '✎'][index]}</span>{name}</button>)}</nav>
+          className={category === name && !collection ? 'study-category-active' : ''} onClick={() => { setCategory(name); setCollection(''); setOpened(false) }}><span aria-hidden="true">{['▤', '♜', '⚑', '♧', '✎'][index]}</span>{name}</button>)}</nav>
         <div className="study-sidebar-rule" />
         <p className="study-library-count">Книг в библиотеке: {books.length}</p>
         <label className="study-world-picker">Записи мира<select value={timelineId} onChange={e => setTimelineId(e.target.value)} disabled={!catalog.entries.length}>
@@ -100,7 +101,7 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
           {catalog.entries.map(entry => <option key={entry.id} value={entry.id}>{entry.timeline.name}</option>)}
         </select></label>
         {catalog.error && <p role="status">{catalog.error}</p>}</>}
-        <div className="study-library-decoration" aria-hidden="true">✧<span>Знания обретают форму</span>❧</div>
+        {!reading && <div className="study-library-collections"><details open><summary>★ Мои подборки</summary>{['Основное о мире', 'Для кампании', 'В разработке'].map(name => <button key={name} type="button" aria-pressed={collection === name} onClick={() => { setCollection(collection === name ? '' : name); setCategory('Все книги'); setOpened(false) }}>{name}</button>)}</details><img src={`${import.meta.env.BASE_URL}study/library-globe.png`} alt="" /></div>}
       </aside>
       {opened && !selected ? <section className="study-book-reader study-parchment" aria-label="Книга">
       </section> : opened && selected ? <section className="study-book-reader study-parchment" aria-label="Открытая книга">
@@ -120,13 +121,14 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
         </>}
       </section> : <section className="study-library-shelves" aria-label="Книжные полки">
         <header className="study-parchment study-library-intro"><h1>Библиотека</h1><p>Ваша личная библиотека знаний о мире. Создавайте книги, собирайте в них историю, народы, существ, регионы и собственные заметки.</p></header>
-        <div className="study-shelves">
-          {visible.map(book => <div className="study-shelf-volume" key={book.id}><button type="button" className={`study-shelf-book${selected?.id === book.id ? ' study-shelf-book-selected' : ''}`}
+        <div className="study-shelves study-shelf-cabinet">
+          {Array.from({ length: Math.max(2, Math.ceil((visible.length + 1) / 4)) }, (_, row) => <div className="study-shelf-row" key={row}>
+          {visible.slice(row * 4, row * 4 + 4).map(book => <div className="study-shelf-volume" key={book.id}><button type="button" className={`study-shelf-book${selected?.id === book.id ? ' study-shelf-book-selected' : ''}`}
             aria-label={`Выбрать книгу «${book.title}»`} aria-pressed={selected?.id === book.id} onClick={() => setSelectedId(book.id)} onDoubleClick={() => { setSelectedId(book.id); setOpened(true) }}>
             <BookCover book={book} />{selected?.id === book.id && <span className="study-book-ribbon" aria-hidden="true" />}
           </button><button type="button" className="study-shelf-delete" aria-label={`Удалить книгу «${book.title}»`} title="Удалить книгу" onClick={() => setDeleting(book)}>×</button></div>)}
-          <button className="study-add-book" onClick={() => { setCreating(true); setError('') }}><span aria-hidden="true">＋</span>Добавить<br />книгу</button>
-          {visible.length === 0 && <p className="study-shelf-empty">Книги не найдены. Измените поиск или создайте новую книгу.</p>}
+          {Math.floor(visible.length / 4) === row && <button className="study-add-book" onClick={() => { setCreating(true); setError('') }}><span aria-hidden="true">＋</span>Добавить<br />книгу</button>}
+          </div>)}
         </div>
       </section>}
       {(!reading || selected) && <aside className="study-library-inspector study-parchment">

@@ -1,0 +1,3 @@
+Generator: built-in image_gen
+Asset: public/study/library-globe.png
+Prompt: Standalone transparent medieval fantasy library decoration: antique brass globe with parchment continents at lower right, three worn leather books at lower left, olive ivy climbing left and over the books; warm painterly realistic style matching the Atlas. Clear upper-right space for live text. No letters, labels, border or interface. Preserve genuine alpha transparency.

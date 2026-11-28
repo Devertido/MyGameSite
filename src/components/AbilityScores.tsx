@@ -40,7 +40,7 @@ export function AbilityBonuses({ scores }: { scores?: AbilityScores }) {
   return <p>{t('Бонусы к характеристикам')} · {bonuses.join(' · ')}</p>
 }
 
-export function AbilityDetails({ scores }: { scores?: AbilityScores }) {
+export function AbilityDetails({ scores, compact = false }: { scores?: AbilityScores; compact?: boolean }) {
   if (!scores || !Object.keys(scores).length) return null
   return (
     <section>
@@ -50,7 +50,7 @@ export function AbilityDetails({ scores }: { scores?: AbilityScores }) {
           const score = scores[key]
           if (score === undefined) return null
           const modifier = Math.floor((score - 10) / 2)
-          return <div key={key}><dt>{t(label)}</dt><dd>{score} ({modifier >= 0 ? '+' : ''}{modifier})</dd></div>
+          return <div key={key}><dt title={t(label)}>{compact ? t(label).slice(0, 3).toLocaleUpperCase() : t(label)}</dt><dd>{compact ? <><strong>{score}</strong><small>({modifier >= 0 ? '+' : ''}{modifier})</small></> : <>{score} ({modifier >= 0 ? '+' : ''}{modifier})</>}</dd></div>
         })}
       </dl>
     </section>

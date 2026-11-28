@@ -17,9 +17,7 @@ import { calendarDay, type CharacterDate, type Timeline, type TimelineCharacter 
 
 const columns = [
   { key: 'name', title: 'Имя' },
-  { key: 'surname', title: 'Фамилия' },
   { key: 'race', title: 'Раса' },
-  { key: 'sex', title: 'Пол' },
   { key: 'level', title: 'Уровень' },
 ] as const
 
@@ -97,12 +95,13 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
             const lifespan = character.birth && character.death ? formatLifespan(character.birth, character.death) : null
             const items = (timeline.items ?? []).filter(({ ownerId }) => ownerId === character.id)
             const events = (timeline.events ?? []).filter(({ characterIds }) => characterIds?.includes(character.id))
+            const spells = [...new Set((timeline.lore?.classProgression?.find(entry => entry.name === character.characterClass)?.levels ?? []).filter(level => level.level <= (character.level ?? 1)).flatMap(level => level.spells))]
             return (
-              <li key={character.id} className="directory-card">
+              <li key={character.id} className="directory-card character-parchment-card">
                 <div className="character-overview">
-                  {character.portrait && (
+                  {character.portrait ? (
                     <img className="character-portrait" src={character.portrait} alt={fullName} loading="lazy" />
-                  )}
+                  ) : <div className="character-portrait character-portrait-placeholder" aria-label="Портрет не добавлен">{character.name.slice(0, 1)}</div>}
                   <div className="character-summary">
                     <div className="character-heading">
                       {character.color && <span className="atlas-color" style={{ backgroundColor: character.color }} aria-hidden="true" />}
@@ -128,13 +127,15 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
                           {lifespan && ' (' + lifespan + ')'}
                         </dd></div>
                       )}
+                      {raceDetails?.speedFeet !== undefined && <div><dt>{t('Скорость')}</dt><dd><SpeedValue movement={raceDetails} /></dd></div>}
                     </dl>
                     {character.description && <p><WikiText text={character.description} /></p>}
+                    <AbilityDetails scores={effects.scores} compact />
                   </div>
                 </div>
-                {items.length > 0 && (
-                  <section className="character-items">
-                    <h3>{t('Предметы')}</h3>
+                  <details className="character-fold character-items">
+                    <summary>{t('Снаряжение')}</summary>
+                    {items.length === 0 && <p>{t('Предметы пока не добавлены.')}</p>}
                     <ul>
                       {items.map(({ id, title, image, type, rarity }) => (
                         <li key={id}>
@@ -148,11 +149,10 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
                         </li>
                       ))}
                     </ul>
-                  </section>
-                )}
-                <AppliedAbilities effects={effects} />
-                {raceDetails?.speedFeet !== undefined && <p><strong>{t('Скорость')}</strong> · <SpeedValue movement={raceDetails} /></p>}
-                <AbilityDetails scores={effects.scores} />
+                  </details>
+                <details className="character-fold character-spells"><summary>{t('Заклинания')}</summary>{spells.length ? <ul>{spells.map(name => <li key={name}><EntryLink href={'#lore?section=spells&entry=' + encodeURIComponent(name)}>{name}</EntryLink></li>)}</ul> : <p>{t('Заклинания пока не указаны.')}</p>}</details>
+                <details className="character-fold character-powers" open><summary>{t('Способности')}</summary>{effects.powers.length ? <AppliedAbilities effects={effects} /> : <p>{t('Способности пока не добавлены.')}</p>}</details>
+                <details className="character-fold character-biography"><summary>{t('Биография')}</summary>
                 {character.birth && (
                   <p>{t("Дата рождения · ")}{calendarDay(months, character.birth.dayOfYear)} · {character.birth.year}{t(" г. системы")}</p>
                 )}
@@ -164,7 +164,6 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
                   <EntryStatusLabel entry={character} />
                   <EntryGallery key={character.id} entry={character} />
                   <LoreLinks timeline={timeline} kind="characters" id={character.id} />
-                  <h3>{t("Биография")}</h3>
                     <p><WikiText text={character.biography || t('Биография пока не добавлена.')} /></p>
                   </>
                 )}
@@ -202,6 +201,7 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
                     })}</ol>
                   </>
                 )}
+                </details>
               </li>
             )
           })}
@@ -232,12 +232,11 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
                     <td>
                       <a href={'#characters?character=' + encodeURIComponent(character.id)}
                         aria-current={character.id === selected?.id ? 'true' : undefined} onClick={cancel}>
-                        {character.name}
+                        {character.portrait && <img className="character-table-portrait" src={character.portrait} alt="" loading="lazy" />}
+                        <span>{character.name} {character.surname}</span>
                       </a>
                     </td>
-                    <td><span title={surnameTooltip(timeline, character.surname)}>{character.surname || '—'}</span></td>
                     <td><span title={glossaryDescription(timeline.lore, 'races', character.race)}>{character.race || '—'}</span></td>
-                    <td>{character.sex ? t(character.sex) : '—'}</td>
                     <td>{character.level ?? '—'}</td>
                   </tr>
                 ))}
