@@ -388,3 +388,7 @@
 .atlas-reference-open .character-parchment-card > .character-spells { order: 3; }
 .atlas-reference-open .character-parchment-card > .character-powers { order: 4; }
 .atlas-reference-open .character-overview .character-summary > p { font-size: 14px; line-height: 1.45; }
+/* Readable ink on reference parchment cards. */
+.atlas-reference-open .directory-layout :is(.directory-card,.archive-card,.item-tooltip,.bestiary-page) :is(h1,h2,h3,h4,legend,label) { color: #352515; text-shadow: none; }
+.atlas-reference-open .directory-layout :is(.directory-card,.archive-card,.item-tooltip) { color: #352515; }
+.atlas-reference-open .directory-layout :is(.directory-card,.archive-card,.item-tooltip) a { color: #713b24; }
