@@ -392,3 +392,8 @@
 .atlas-reference-open .directory-layout :is(.directory-card,.archive-card,.item-tooltip,.bestiary-page) :is(h1,h2,h3,h4,legend,label) { color: #352515; text-shadow: none; }
 .atlas-reference-open .directory-layout :is(.directory-card,.archive-card,.item-tooltip) { color: #352515; }
 .atlas-reference-open .directory-layout :is(.directory-card,.archive-card,.item-tooltip) a { color: #713b24; }
+.study-cover-edit { position: absolute; top: .5rem; left: .5rem; z-index: 3; display: grid; place-items: center; width: 2rem; height: 2rem; padding: 4px; border: 1px solid #ddbc77; border-radius: 50%; background: #23442d; color: #fce5aa; box-shadow: 0 2px 4px #0008; }
+.study-cover-edit:hover { background: #43613a; }
+.cabinet-home .study-cover-edit svg { width: 19px; height: 19px; }
+.study-book-author { position: relative; display: block; margin: 12px 38px 0; color: #fff0c8; font: 12px/1.25 Georgia,serif; text-align: center; text-shadow: 0 1px 4px #000,0 0 5px #000; overflow-wrap: anywhere; z-index: 1; }
+.study-book-cover:has(.study-book-author) > strong { padding-top: 12px; }

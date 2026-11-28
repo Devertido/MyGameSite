@@ -1,5 +1,6 @@
-export function StudyIcon({ name }: { name: 'book' | 'desk' | 'home' | 'library' | 'castle' | 'gear' | 'archive' }) {
+export function StudyIcon({ name }: { name: 'book' | 'desk' | 'home' | 'library' | 'castle' | 'gear' | 'archive' | 'pencil' }) {
   const paths = {
+    pencil: 'm15 4 5 5M4 20l2-6L17 3a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L10 18l-6 2Zm2-6 4 4M4 20l3-1',
     book: 'M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-3-1-6-2-10 1Zm0 0v15',
     desk: 'M3 9h18v4H3zM5 13v8m14-8v8M5 4h14v5M3 21h4m10 0h4',
     home: 'm2 11 10-8 10 8M5 9v12h14V9M10 21v-7h4v7',

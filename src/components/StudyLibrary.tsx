@@ -11,6 +11,7 @@ import { BookEditor } from './BookEditor'
 export function BookCover({ book, small = false }: { book: StudyBook; small?: boolean }) {
   return <div className={`study-book-cover${small ? ' study-book-cover-small' : ''}`} style={{ backgroundImage: `url("${studyImage(book.cover)}")` }}>
     <span className="study-book-corner study-book-corner-a" aria-hidden="true">❧</span>
+    {book.author && <small className="study-book-author">{book.author}</small>}
     <strong>{book.title}</strong><span className="study-book-corner study-book-corner-b" aria-hidden="true">❧</span>
   </div>
 }
@@ -22,6 +23,7 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
   const documentInput = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState(false)
   const [deleting, setDeleting] = useState<StudyBook | null>(null)
+  const [metadataBook, setMetadataBook] = useState<StudyBook | null>(null)
   // Unmarked authored books predate the separation of Word documents and library volumes.
   const books = study.books.filter(book => {
     const document = book.kind === 'document' || (!book.kind && !book.source)
@@ -66,7 +68,7 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
     const title = String(fields.get('title') ?? '').trim()
     if (!title) { setError('Введите название книги.'); return }
     const book: StudyBook = { id: crypto.randomUUID(), title, description: String(fields.get('description') ?? '').trim(),
-      category: String(fields.get('category')), collection: collection || undefined, cover: String(fields.get('cover')), kind: reading ? 'document' : 'library', body: '', updated: new Date().toISOString() }
+      category: String(fields.get('category')), author: String(fields.get('author') ?? '').trim(), collection: collection || undefined, cover: String(fields.get('cover')), kind: reading ? 'document' : 'library', body: '', updated: new Date().toISOString() }
     onChange({ ...study, books: [...study.books, book] })
     setSelectedId(book.id); setQuery(''); setCategory('Все книги'); setCreating(false)
     if (reading) { setOpened(true); setEditing(true); downloadBookDocument(book.title, book.body) }
@@ -75,6 +77,15 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
     if (!selected) return
     onChange({ ...study, books: study.books.map(book => book.id === selected.id ? { ...book, body, bodyHtml, updated: new Date().toISOString() } : book) })
     setEditing(false)
+  }
+  function saveMetadata(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!metadataBook) return
+    const fields = new FormData(event.currentTarget)
+    const title = String(fields.get('title') ?? '').trim()
+    if (!title) return
+    onChange({ ...study, books: study.books.map(book => book.id === metadataBook.id ? { ...book, title, description: String(fields.get('description') ?? '').trim(), author: String(fields.get('author') ?? '').trim(), updated: new Date().toISOString() } : book) })
+    setMetadataBook(null)
   }
   async function importDocument(file: File) {
     setImporting(true); setError('')
@@ -126,13 +137,13 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
           {visible.slice(row * 4, row * 4 + 4).map(book => <div className="study-shelf-volume" key={book.id}><button type="button" className={`study-shelf-book${selected?.id === book.id ? ' study-shelf-book-selected' : ''}`}
             aria-label={`Выбрать книгу «${book.title}»`} aria-pressed={selected?.id === book.id} onClick={() => setSelectedId(book.id)} onDoubleClick={() => { setSelectedId(book.id); setOpened(true) }}>
             <BookCover book={book} />{selected?.id === book.id && <span className="study-book-ribbon" aria-hidden="true" />}
-          </button><button type="button" className="study-shelf-delete" aria-label={`Удалить книгу «${book.title}»`} title="Удалить книгу" onClick={() => setDeleting(book)}>×</button></div>)}
+          </button><button type="button" className="study-cover-edit" aria-label={`Редактировать книгу «${book.title}»`} title="Название, описание и автор" onClick={() => setMetadataBook(book)}><StudyIcon name="pencil" /></button><button type="button" className="study-shelf-delete" aria-label={`Удалить книгу «${book.title}»`} title="Удалить книгу" onClick={() => setDeleting(book)}>×</button></div>)}
           {Math.floor(visible.length / 4) === row && <button className="study-add-book" onClick={() => { setCreating(true); setError('') }}><span aria-hidden="true">＋</span>Добавить<br />книгу</button>}
           </div>)}
         </div>
       </section>}
       {(!reading || selected) && <aside className="study-library-inspector study-parchment">
-        {selected ? <><div className="study-cover-delete-wrap"><BookCover book={selected} small /><button type="button" className="study-shelf-delete" aria-label={`Удалить книгу «${selected.title}»`} title="Удалить книгу" onClick={() => setDeleting(selected)}>×</button></div><h2>{selected.title}</h2><p>{selected.description || 'Описание книги пока не добавлено.'}</p>
+        {selected ? <><div className="study-cover-delete-wrap"><BookCover book={selected} small /><button type="button" className="study-cover-edit" aria-label={`Редактировать книгу «${selected.title}»`} title="Название, описание и автор" onClick={() => setMetadataBook(selected)}><StudyIcon name="pencil" /></button><button type="button" className="study-shelf-delete" aria-label={`Удалить книгу «${selected.title}»`} title="Удалить книгу" onClick={() => setDeleting(selected)}>×</button></div><h2>{selected.title}</h2><p>{selected.description || 'Описание книги пока не добавлено.'}</p>
           <div className="study-inspector-facts"><p>▤ Раздел: {selected.category}</p><p>▥ Записей: {selected.source ? chapters.length : selected.body ? 1 : 0}</p>
             {selected.updated && <p>◷ Обновлено: {new Date(selected.updated).toLocaleDateString('ru-RU')}</p>}</div>
           <button className="study-primary-button" onClick={() => { setOpened(true); setEditing(false) }}><StudyIcon name="book" /> Открыть книгу</button>
@@ -140,10 +151,12 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
       </aside>}
     </div>
     {error && !creating && <p className="study-storage-error" role="alert">{error}</p>}
+    {metadataBook && <CreationDialog onCancel={() => setMetadataBook(null)}><h2 id="creation-dialog-title">Редактировать книгу</h2><form className="study-create-form" onSubmit={saveMetadata}><label>Название<input name="title" defaultValue={metadataBook.title} required maxLength={100} autoFocus /></label><label>Описание<textarea name="description" defaultValue={metadataBook.description} rows={4} maxLength={2000} /></label><label>Автор<input name="author" defaultValue={metadataBook.author ?? ''} maxLength={150} /></label><div><button type="submit">Сохранить</button> <button type="button" onClick={() => setMetadataBook(null)}>Отмена</button></div></form></CreationDialog>}
     {deleting && <CreationDialog onCancel={() => setDeleting(null)}><h2 id="creation-dialog-title">Удалить {reading ? 'документ' : 'книгу'}?</h2><p>«{deleting.title}» будет удалена из сайта. Скачанные файлы останутся на компьютере.</p><button type="button" onClick={() => { onChange({ ...study, books: study.books.filter(book => book.id !== deleting.id) }); setDeleting(null); setEditing(false) }}>Удалить</button> <button type="button" onClick={() => setDeleting(null)}>Отмена</button></CreationDialog>}
     {creating && <CreationDialog onCancel={() => setCreating(false)}>
       <h2 id="creation-dialog-title">Добавить книгу</h2><form onSubmit={addBook} className="study-create-form">
         <label>Название<input name="title" required maxLength={100} autoFocus /></label>
+        <label>Автор<input name="author" maxLength={150} /></label>
         <label>Описание<textarea name="description" rows={3} maxLength={2000} /></label>
         <label>Раздел<select name="category" defaultValue="Заметки">{bookCategories.map(name => <option key={name}>{name}</option>)}</select></label>
         <fieldset><legend>Оформление обложки</legend><div className="study-cover-choices">{bookCovers.map((cover, i) => <label key={cover}><img src={studyImage(cover)} alt="" /><span><input type="radio" name="cover" value={cover} defaultChecked={i === 0} /> {['История', 'Грифон', 'Замок', 'Записки'][i]}</span></label>)}</div></fieldset>

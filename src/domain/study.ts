@@ -2,7 +2,7 @@ export const bookCategories = ['История', 'Народы и государ
 export const bookCovers = ['history', 'bestiary', 'kingdoms', 'notes'] as const
 export type StudyBook = {
   id: string; title: string; description: string; category: string; cover: string
-  body: string; bodyHtml?: string; collection?: string; kind?: 'document' | 'library'; source?: 'chronicles' | 'bestiary' | 'organizations'; updated?: string
+  body: string; bodyHtml?: string; author?: string; collection?: string; kind?: 'document' | 'library'; source?: 'chronicles' | 'bestiary' | 'organizations'; updated?: string
 }
 export type DeskCard = { id: string; title: string; text: string; x: number; y: number; image?: string }
 export type DeskLink = { id: string; from: string; to: string; label: string }
@@ -56,7 +56,7 @@ export function parseStudy(json: string): Study {
   for (const b of v.books) {
     if (!record(b) || !text(b.id) || !b.id || bookIds.has(b.id) || !text(b.title) || !b.title.trim() ||
         !text(b.description) || !text(b.category) || !text(b.cover) || !bookCovers.includes(b.cover as typeof bookCovers[number]) || !text(b.body) ||
-        (b.bodyHtml !== undefined && !text(b.bodyHtml)) || (b.collection !== undefined && !text(b.collection)) || (b.kind !== undefined && b.kind !== 'document' && b.kind !== 'library') ||
+        (b.author !== undefined && !text(b.author)) || (b.bodyHtml !== undefined && !text(b.bodyHtml)) || (b.collection !== undefined && !text(b.collection)) || (b.kind !== undefined && b.kind !== 'document' && b.kind !== 'library') ||
         (b.updated !== undefined && (!text(b.updated) || !Number.isFinite(Date.parse(b.updated)))) ||
         (b.source !== undefined && !['chronicles', 'bestiary', 'organizations'].includes(String(b.source)))) throw new Error('Не удалось прочитать книги.')
     bookIds.add(b.id)
