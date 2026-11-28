@@ -77,6 +77,10 @@
 .study-chapter { border-top: 1px solid #b79c71; padding-block: 1rem; margin-top: 1.5rem; }
 .study-chapter > img { width: 100%; max-height: 300px; object-fit: contain; }
 .study-create-form, .study-book-edit { display: grid; gap: 1rem; }
+.cabinet-home .creation-dialog { color: #302515; }
+.cabinet-home .creation-dialog h2, .cabinet-home .creation-dialog label, .cabinet-home .creation-dialog legend { color: #302515; }
+.study-reference { padding: 1.5rem; background: #f3ead5; color: #302515; min-height: calc(100dvh - 4.25rem); }
+.study-page-reader .study-library-layout:has(> .study-book-reader:last-child) { grid-template-columns: 240px minmax(0, 1fr); }
 .study-create-form label, .study-book-edit label { display: grid; gap: 0.4rem; }
 .study-create-form input:not([type='radio']), .study-create-form textarea, .study-create-form select, .study-book-edit textarea { box-sizing: border-box; width: 100%; padding: 0.65rem; font: inherit; color: #302515; background: #fff8e9; border: 1px solid #b29c75; border-radius: 3px; }
 .study-cover-choices { display: grid; grid-template-columns: repeat(4,1fr); gap: 1rem; }
@@ -142,6 +146,20 @@
 .cabinet-header nav { gap: 0.3rem; }
 .cabinet-header nav a { padding-inline: 0.65rem; font-size: 1.08rem; }
 .cabinet-room { background-color: #b7c6c8; }
+.cabinet-living-scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cabinet-home .cabinet-living-scene { width: 100%; height: 100%; }
+.cabinet-book-hit { fill: transparent; cursor: pointer; outline: none; }
+.cabinet-book-hit:focus-visible { stroke: #f4d68a; stroke-width: 3; }
+.cabinet-turning-page { transform-box: view-box; transform-origin: 1244px 500px; animation: cabinet-page-turn 900ms ease-in-out both; filter: drop-shadow(-3px 3px 3px #38210d55); pointer-events: none; }
+.cabinet-resting-page { pointer-events: none; }
+@keyframes cabinet-page-turn {
+  0% { transform: perspective(900px) rotateY(0deg); }
+  49% { transform: perspective(900px) rotateY(-88deg); }
+  100% { transform: perspective(900px) rotateY(-165deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cabinet-turning-page { animation: none; opacity: 0; }
+}
 @media (max-width: 1450px) and (min-width: 761px) {
   .cabinet-header { height: 8rem; grid-template-rows: 4.25rem 1fr; }
   .cabinet-header nav { grid-column: 1 / -1; grid-row: 2; justify-content: center; }

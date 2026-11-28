@@ -69,9 +69,9 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
   return <>
     <div className="study-library-layout">
       <aside className="study-library-sidebar">
-        <h2><StudyIcon name="library" /> Библиотека</h2><p>Мои книги о мире</p>
+        <h2><StudyIcon name="library" /> {reading ? 'Моя книга' : 'Библиотека'}</h2>{!reading && <p>Мои книги о мире</p>}
         <label className="study-search"><span className="sr-only">Поиск по библиотеке</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="⌕  Поиск по библиотеке…" /></label>
-        <nav aria-label="Разделы библиотеки">{['Все книги', ...bookCategories].map((name, index) => <button key={name} type="button" aria-pressed={category === name}
+        {!reading && <><nav aria-label="Разделы библиотеки">{['Все книги', ...bookCategories].map((name, index) => <button key={name} type="button" aria-pressed={category === name}
           className={category === name ? 'study-category-active' : ''} onClick={() => { setCategory(name); setOpened(false) }}><span aria-hidden="true">{['▤', '♜', '⚑', '♧', '✎'][index]}</span>{name}</button>)}</nav>
         <div className="study-sidebar-rule" />
         <p className="study-library-count">Книг в библиотеке: {study.books.length}</p>
@@ -79,12 +79,10 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
           {!catalog.entries.length && <option value="">Нет сохранённых миров</option>}
           {catalog.entries.map(entry => <option key={entry.id} value={entry.id}>{entry.timeline.name}</option>)}
         </select></label>
-        {catalog.error && <p role="status">{catalog.error}</p>}
+        {catalog.error && <p role="status">{catalog.error}</p>}</>}
         <div className="study-library-decoration" aria-hidden="true">✧<span>Знания обретают форму</span>❧</div>
       </aside>
       {opened && !selected ? <section className="study-book-reader study-parchment" aria-label="Книга">
-        <h1>Книга</h1><div className="study-empty-message"><StudyIcon name="book" /><p>В библиотеке пока нет книг. Добавьте первую книгу, чтобы открыть её здесь.</p>
-          <a href="#book">Перейти в библиотеку →</a></div>
       </section> : opened && selected ? <section className="study-book-reader study-parchment" aria-label="Открытая книга">
         <button className="study-subtle-button" onClick={() => { setOpened(false); setEditing(false) }}>‹ К библиотеке</button>
         <h1>{selected.title}</h1><p className="study-reader-description">{selected.description}</p>
@@ -110,13 +108,13 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
           {visible.length === 0 && <p className="study-shelf-empty">Книги не найдены. Измените поиск или создайте новую книгу.</p>}
         </div>
       </section>}
-      <aside className="study-library-inspector study-parchment">
+      {(!reading || selected) && <aside className="study-library-inspector study-parchment">
         {selected ? <><BookCover book={selected} small /><h2>{selected.title}</h2><p>{selected.description || 'Описание книги пока не добавлено.'}</p>
           <div className="study-inspector-facts"><p>▤ Раздел: {selected.category}</p><p>▥ Записей: {selected.source ? chapters.length : selected.body ? 1 : 0}</p>
             {selected.updated && <p>◷ Обновлено: {new Date(selected.updated).toLocaleDateString('ru-RU')}</p>}</div>
           <button className="study-primary-button" onClick={() => { setOpened(true); setEditing(false) }}><StudyIcon name="book" /> Открыть книгу</button>
         </> : <p>Добавьте первую книгу.</p>}
-      </aside>
+      </aside>}
     </div>
     {creating && <CreationDialog onCancel={() => setCreating(false)}>
       <h2 id="creation-dialog-title">Добавить книгу</h2><form onSubmit={addBook} className="study-create-form">
