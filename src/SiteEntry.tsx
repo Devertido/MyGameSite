@@ -1,10 +1,35 @@
 import SiteNavigation from './SiteNavigation'
 import { version } from '../package.json'
-import { useRef } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { emptyStudy, parseStudy, studyStorageKey, type Study } from './domain/study'
+import { StudyLibrary } from './components/StudyLibrary'
+import { StudyDesk } from './components/StudyDesk'
+import { StudyIcon } from './components/StudyIcon'
 import './Cabinet.css'
+import './Study.css'
 
 export default function SiteEntry() {
   const settings = useRef<HTMLDialogElement>(null)
+  const [page, setPage] = useState(() => window.location.hash === '#book' ? 'book' : window.location.hash === '#desk' ? 'desk' : 'cabinet')
+  useEffect(() => {
+    const sync = () => setPage(window.location.hash === '#book' ? 'book' : window.location.hash === '#desk' ? 'desk' : 'cabinet')
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
+  const [loaded] = useState(() => {
+    try {
+      const json = localStorage.getItem(studyStorageKey)
+      return { study: json ? parseStudy(json) : emptyStudy(), error: '', unreadable: false }
+    } catch { return { study: emptyStudy(), error: 'Не удалось прочитать сохранённый кабинет. Исходные данные не перезаписаны.', unreadable: true } }
+  })
+  const [study, setStudy] = useState(loaded.study)
+  const [storageError, setStorageError] = useState(loaded.error)
+  function saveStudy(next: Study) {
+    setStudy(next)
+    if (loaded.unreadable) { setStorageError('Сохранение кабинета недоступно: исходные данные не удалось прочитать. Экспортируйте копию стола, чтобы сохранить текущую работу.'); return }
+    try { localStorage.setItem(studyStorageKey, JSON.stringify(next)); setStorageError('') }
+    catch { setStorageError('Не удалось сохранить изменения в браузере. Экспортируйте копию стола перед закрытием страницы.') }
+  }
   const url = new URL(window.location.href)
   const home = new URL(url)
   home.searchParams.delete('archive')
@@ -19,35 +44,39 @@ export default function SiteEntry() {
     <SiteNavigation />
     <a className="site-entry-link" href={home.href}>На главную</a>
   </>
-  return <main className="cabinet-home" aria-label="Кабинет хранителя мира">
+  return <main className={`cabinet-home study-page-${page}`} aria-label="Кабинет хранителя мира"
+    style={{ '--study-wood-image': `url("${import.meta.env.BASE_URL}study/walnut.png")` } as CSSProperties}>
     <header className="cabinet-header">
       <nav aria-label="Пространства Атласа">
-        <a className="cabinet-nav-active" href={home.href} aria-current="page">Кабинет</a>
-        <a href={archiveLink('chronicles')}>Книга</a>
-        <button type="button" disabled title="Рабочий стол будет добавлен на следующем этапе">Стол</button>
+        <span className="cabinet-page-caption">{page === 'book' ? '02 — Библиотека' : page === 'desk' ? '04 — Рабочий стол' : '01 — Кабинет'}</span>
+        <a className={page === 'cabinet' ? 'cabinet-nav-active' : ''} href="#cabinet" aria-current={page === 'cabinet' ? 'page' : undefined}>Кабинет</a>
+        <a className={page === 'book' ? 'cabinet-nav-active' : ''} href="#book" aria-current={page === 'book' ? 'page' : undefined}>Книга</a>
+        <a className={page === 'desk' ? 'cabinet-nav-active' : ''} href="#desk" aria-current={page === 'desk' ? 'page' : undefined}>Стол</a>
       </nav>
-      <div className="cabinet-brand"><span aria-hidden="true">♜</span><h1>Атлас</h1><p>кабинет хранителя мира</p></div>
+      <div className="cabinet-brand"><StudyIcon name="castle" /><h1>Атлас</h1><p>— кабинет хранителя мира —</p></div>
       <div className="cabinet-tools"><span lang="en">Version {version}</span>
-        <button type="button" aria-label="Настройки" title="Настройки" onClick={() => settings.current?.showModal()}>⚙</button>
+        <button type="button" aria-label="Настройки" title="Настройки" onClick={() => settings.current?.showModal()}><StudyIcon name="gear" /></button>
       </div>
     </header>
-    <div className="cabinet-room" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}backgrounds/cabinet-room.png")` }}>
-      <a className="cabinet-entry cabinet-entry-library" href={archiveLink('lore')}>
-        <span className="cabinet-entry-icon" aria-hidden="true">▤</span>
+    {storageError && <p className="study-storage-error" role="alert">{storageError}</p>}
+    {page === 'book' ? <StudyLibrary study={study} onChange={saveStudy} archiveLink={archiveLink} /> : page === 'desk' ? <StudyDesk study={study} onChange={saveStudy} /> : <div className="cabinet-room" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}backgrounds/cabinet-room.png")` }}>
+      <a className="cabinet-entry cabinet-entry-library" href="#book">
+        <span className="cabinet-entry-icon"><StudyIcon name="book" /></span>
         <span><strong>Библиотека</strong><span>Собрание знаний о мире: народы,<br />земли, история, магия и многое другое.</span></span>
         <span className="cabinet-entry-arrow" aria-hidden="true">›</span>
       </a>
-      <a className="cabinet-entry cabinet-entry-book" href={archiveLink('chronicles')}>
-        <span className="cabinet-entry-icon" aria-hidden="true">▣</span>
+      <a className="cabinet-entry cabinet-entry-book" href="#book">
+        <span className="cabinet-entry-icon"><StudyIcon name="book" /></span>
         <span><strong>Книга</strong><span>Главная книга мира:<br />собранное описание,<br />связанное в единое целое.</span></span>
         <span className="cabinet-entry-arrow" aria-hidden="true">›</span>
       </a>
-      <div className="cabinet-entry cabinet-entry-desk" aria-label="Рабочий стол — следующий этап">
-        <span className="cabinet-entry-icon" aria-hidden="true">▱</span>
-        <span><strong>Рабочий стол</strong><span>Планы, заметки, карты и текущие<br />замыслы по развитию мира.</span><small>Скоро</small></span>
-      </div>
-    </div>
-    <a className="cabinet-archive" href={archiveLink('timeline')}><span aria-hidden="true">▱</span> Архив</a>
+      <a className="cabinet-entry cabinet-entry-desk" href="#desk">
+        <span className="cabinet-entry-icon"><StudyIcon name="desk" /></span>
+        <span><strong>Рабочий стол</strong><span>Планы, заметки, карты и текущие<br />замыслы по развитию мира.</span></span>
+        <span className="cabinet-entry-arrow" aria-hidden="true">›</span>
+      </a>
+    </div>}
+    <a className="cabinet-archive" href={archiveLink('timeline')}><StudyIcon name="archive" /> Архив</a>
     <dialog className="home-settings-dialog cabinet-settings" ref={settings} aria-labelledby="cabinet-settings-title">
       <h2 id="cabinet-settings-title">Настройки</h2>
       <button type="button" onClick={() => settings.current?.close()}>Закрыть</button>

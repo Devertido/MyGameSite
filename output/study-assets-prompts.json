@@ -1,0 +1,12 @@
+{
+  "tool": "Built-in image_gen",
+  "assetsDirectory": "E:/Proect C++, hTML,UE5/MyGameSite/public/study",
+  "bookIllustrationsPrompt": "Standalone portrait illustration to be used INSIDE an antique book cover in a fantasy worldbuilding application. [SUBJECT]. Portrait composition 2:3, beautiful premium fantasy editorial art, dark gentle vignette along outer edges blending into dark leather, main subject central with calm space above for a title that will be rendered separately in HTML. Artwork only. No actual book object, no text, no letters, no UI, no frame, no watermark. Match warm parchment, walnut, deep forest green and brass Atlas design.",
+  "subjects": {
+    "history.png": "Ancient weathered stone arch on a sunlit cliff, distant snow mountains and a green river valley, antique atlas watercolor painting, muted warm gold and forest green",
+    "bestiary.png": "Majestic eagle-headed lion-bodied griffin standing on mossy rocky ledge in an ancient green forest, naturalistic richly detailed fantasy painting, warm sepia sunlight",
+    "kingdoms.png": "Elegant medieval fantasy castle overlooking a winding river and stone bridge, green mountains and banners without emblems, richly detailed antique book illustration",
+    "notes.png": "Antique quill and inkwell beside rolled parchment notes, botanical ink sketches and a small brass compass on a walnut desk, warm candlelight still life"
+  },
+  "walnutPrompt": "Use case: stylized-concept. Website background texture asset ONLY. Flat orthographic top-down surface of a beautiful antique dark walnut librarian's writing table, warm medium-dark brown richly detailed fine natural horizontal wood grain, very subtle worn scratches and aged polish, even diffuse warm light. Entire image is continuous bare wood with no edges or perspective, no objects, no books, no papers, no lettering, no ornaments, no frames, no UI. Landscape 16:10, realistic high detail, suitable as background behind parchment cards in a premium fantasy Atlas application."
+}

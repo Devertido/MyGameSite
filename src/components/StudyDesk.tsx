@@ -1,0 +1,182 @@
+import { useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { deskSize, moveDeskCard, removeDeskCard, type DeskCard, type Study } from '../domain/study'
+import { CreationDialog } from './CreationDialog'
+import { prepareImage } from './prepareImage'
+import { studyImage } from '../studyAssets'
+
+const cardImage = (image: string) => image.startsWith('data:') ? image : studyImage(image)
+type Drag = { id: string; startX: number; startY: number; card: DeskCard; current: DeskCard }
+export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: Study) => void }) {
+  const [selectedId, setSelectedId] = useState<string | null>(study.cards[0]?.id ?? null)
+  const [mode, setMode] = useState<'select' | 'pan' | 'link'>('select')
+  const [linkStart, setLinkStart] = useState<string | null>(null)
+  const [linkPair, setLinkPair] = useState<[string, string] | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [image, setImage] = useState<string | undefined>()
+  const [imageBusy, setImageBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [zoom, setZoom] = useState(0.8)
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const dragRef = useRef<Drag | null>(null)
+  const panRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
+  const viewport = useRef<HTMLDivElement>(null)
+  const imageInput = useRef<HTMLInputElement>(null)
+  const undoRef = useRef<Study[]>([])
+  const [undoCount, setUndoCount] = useState(0)
+  const cards = study.cards.map(card => card.id === drag?.id ? drag.current : card)
+  const selected = cards.find(card => card.id === selectedId)
+  function change(next: Study) {
+    undoRef.current = [...undoRef.current.slice(-19), study]
+    setUndoCount(undoRef.current.length)
+    onChange(next)
+  }
+  function undo() {
+    const previous = undoRef.current.pop()
+    if (previous) { onChange(previous); setUndoCount(undoRef.current.length) }
+  }
+  function beginCard(event: PointerEvent<HTMLButtonElement>, card: DeskCard) {
+    if (event.button !== 0) return
+    if (mode === 'pan') return
+    event.stopPropagation()
+    setSelectedId(card.id)
+    if (mode === 'link') {
+      if (!linkStart) setLinkStart(card.id)
+      else if (linkStart !== card.id) { setLinkPair([linkStart, card.id]); setLinkStart(null) }
+      return
+    }
+    if (mode !== 'select') return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragRef.current = { id: card.id, startX: event.clientX, startY: event.clientY, card, current: card }
+    setDrag(dragRef.current)
+  }
+  function moveCard(event: PointerEvent<HTMLButtonElement>) {
+    const current = dragRef.current
+    if (!current) return
+    current.current = moveDeskCard(current.card, current.card.x + (event.clientX - current.startX) / zoom, current.card.y + (event.clientY - current.startY) / zoom)
+    setDrag({ ...current })
+  }
+  function finishCard() {
+    const current = dragRef.current
+    if (current && (current.current.x !== current.card.x || current.current.y !== current.card.y)) {
+      change({ ...study, cards: study.cards.map(card => card.id === current.id ? current.current : card) })
+    }
+    dragRef.current = null; setDrag(null)
+  }
+  function activateCard(card: DeskCard) {
+    setSelectedId(card.id)
+    if (mode !== 'link') return
+    if (!linkStart) setLinkStart(card.id)
+    else if (linkStart !== card.id) { setLinkPair([linkStart, card.id]); setLinkStart(null) }
+  }
+  function createCard(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const title = String(fields.get('title') ?? '').trim()
+    if (!title) { setError('Введите название карточки.'); return }
+    const card = moveDeskCard({ id: crypto.randomUUID(), title, text: String(fields.get('text') ?? ''), x: 0, y: 0, image },
+      (viewport.current?.scrollLeft ?? 0) / zoom + 80, (viewport.current?.scrollTop ?? 0) / zoom + 70)
+    change({ ...study, cards: [...study.cards, card] }); setSelectedId(card.id); setCreating(false); setMode('select')
+  }
+  function saveCard(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selected) return
+    const fields = new FormData(event.currentTarget)
+    const updated = moveDeskCard({ ...selected, title: String(fields.get('title') ?? '').trim(), text: String(fields.get('text') ?? '') }, Number(fields.get('x')), Number(fields.get('y')))
+    if (!updated.title) return
+    change({ ...study, cards: study.cards.map(card => card.id === updated.id ? updated : card) })
+  }
+  function saveLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!linkPair) return
+    const [from, to] = linkPair
+    const label = String(new FormData(event.currentTarget).get('label') ?? '').trim()
+    const duplicate = study.links.find(link => link.from === from && link.to === to)
+    change({ ...study, links: duplicate ? study.links.map(link => link.id === duplicate.id ? { ...link, label } : link) : [...study.links, { id: crypto.randomUUID(), from, to, label }] })
+    setLinkPair(null); setMode('select')
+  }
+  function exportDesk() {
+    const href = URL.createObjectURL(new Blob([JSON.stringify(study, null, 2)], { type: 'application/json' }))
+    const a = document.createElement('a'); a.href = href; a.download = 'atlas-cabinet.json'; a.click()
+    setTimeout(() => URL.revokeObjectURL(href), 1000)
+  }
+  function panStart(event: PointerEvent<HTMLDivElement>) {
+    if (mode !== 'pan' || event.button !== 0 || !viewport.current) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    panRef.current = { x: event.clientX, y: event.clientY, left: viewport.current.scrollLeft, top: viewport.current.scrollTop }
+  }
+  return <>
+    <div className="study-desk-layout">
+      <aside className="study-desk-toolbar" aria-label="Инструменты стола">
+        <button className="study-add-card" onClick={() => { setCreating(true); setImage(undefined); setError('') }}><b>＋</b>Добавить<br />карточку</button>
+        <button className={mode === 'link' ? 'study-tool-active' : ''} aria-pressed={mode === 'link'} onClick={() => { setMode(mode === 'link' ? 'select' : 'link'); setLinkStart(null) }}><b>♧</b>Связь</button>
+        <div className="study-sidebar-rule" />
+        <button aria-pressed={mode === 'select'} onClick={() => { setMode('select'); setLinkStart(null) }}>↖ Выбор</button>
+        <button aria-pressed={mode === 'pan'} onClick={() => { setMode('pan'); setLinkStart(null) }}>✋ Перемещение</button>
+        <button onClick={() => { setCreating(true); setImage(undefined); setError('') }}>▤ Заметка</button>
+        <button onClick={() => { setCreating(true); setImage(undefined); setError('') }}>▧ Изображение</button>
+        <div className="study-sidebar-rule" />
+        <button disabled={!selected} onClick={() => { if (selected) { change(removeDeskCard(study, selected.id)); setSelectedId(null); setLinkStart(null) } }}>♜ Удалить</button>
+        <button disabled={!undoCount} onClick={undo}>↶ Отменить</button>
+        <button onClick={exportDesk}>⇩ Сохранить копию</button>
+      </aside>
+      <div className={`study-desk-viewport study-desk-mode-${mode}`} ref={viewport} tabIndex={0} aria-label="Доска с карточками"
+        onPointerDown={panStart} onPointerMove={event => {
+          const pan = panRef.current
+          if (pan && viewport.current) { viewport.current.scrollLeft = pan.left - (event.clientX - pan.x); viewport.current.scrollTop = pan.top - (event.clientY - pan.y) }
+        }} onPointerUp={() => { panRef.current = null }} onPointerCancel={() => { panRef.current = null }}>
+        <div className="study-desk-size" style={{ width: deskSize.width * zoom, height: deskSize.height * zoom }}>
+          <div className="study-desk-world" style={{ width: deskSize.width, height: deskSize.height, transform: `scale(${zoom})` }}>
+            <svg className="study-desk-links" width={deskSize.width} height={deskSize.height} aria-label="Связи карточек">
+              {study.links.map(link => {
+                const from = cards.find(card => card.id === link.from), to = cards.find(card => card.id === link.to)
+                if (!from || !to) return null
+                const x1 = from.x + 120, y1 = from.y + 100, x2 = to.x + 120, y2 = to.y + 100
+                const mx = (x1 + x2) / 2, my = (y1 + y2) / 2
+                return <g key={link.id}><line x1={x1} y1={y1} x2={x2} y2={y2} />
+                  <rect x={mx - Math.max(45, link.label.length * 4.5)} y={my - 15} width={Math.max(90, link.label.length * 9)} height={30} rx={3} />
+                  <text x={mx} y={my + 5} textAnchor="middle">{link.label || 'Связь'}</text>
+                </g>
+              })}
+            </svg>
+            {cards.map(card => <button type="button" key={card.id} className={`study-desk-card${card.id === selectedId ? ' study-desk-card-selected' : ''}${card.id === linkStart ? ' study-link-start' : ''}`}
+              style={{ left: card.x, top: card.y }} aria-label={`Карточка «${card.title}»`} onPointerDown={e => beginCard(e, card)} onPointerMove={moveCard}
+              onPointerUp={finishCard} onPointerCancel={() => { dragRef.current = null; setDrag(null) }} onClick={event => { if (event.detail === 0) activateCard(card) }}>
+              <span className="study-card-pin" aria-hidden="true" />
+              {card.image && <img src={cardImage(card.image)} alt="" draggable={false} />}<strong>{card.title}</strong><span>{card.text}</span>
+            </button>)}
+            {!study.cards.length && <div className="study-empty-desk"><h2>Ваш рабочий стол</h2><p>Добавьте первую карточку или заметку.</p></div>}
+          </div>
+        </div>
+      </div>
+      <div className="study-desk-zoom"><button aria-label="Уменьшить масштаб" disabled={zoom <= 0.4} onClick={() => setZoom(z => Math.max(0.4, +(z - 0.1).toFixed(1)))}>−</button>
+        <output>{Math.round(zoom * 100)} %</output><button aria-label="Увеличить масштаб" disabled={zoom >= 1.4} onClick={() => setZoom(z => Math.min(1.4, +(z + 0.1).toFixed(1)))}>＋</button>
+        <button aria-label="Вернуть начальный вид" onClick={() => { setZoom(0.8); viewport.current?.scrollTo(0, 0) }}>⛶</button></div>
+      {mode === 'link' && <p className="study-link-hint" role="status">{linkStart ? 'Теперь выберите вторую карточку' : 'Выберите первую карточку для связи'}</p>}
+      <aside className="study-desk-inspector study-parchment" aria-label="Выбранная карточка">
+        <header><h2>▤ Карточка</h2>{selected && <button aria-label="Снять выделение" onClick={() => setSelectedId(null)}>×</button>}</header>
+        {selected ? <form key={`${selected.id}:${selected.title}:${selected.x}:${selected.y}`} onSubmit={saveCard} className="study-card-edit">
+          {selected.image && <img className="study-inspector-image" src={cardImage(selected.image)} alt="" />}
+          <label>Название<input name="title" defaultValue={selected.title} required maxLength={100} /></label>
+          <label>Описание<textarea name="text" defaultValue={selected.text} rows={6} maxLength={10000} /></label>
+          <details><summary>Положение на столе</summary><div className="study-card-position"><label>X<input name="x" type="number" min={20} max={1540} defaultValue={selected.x} required /></label><label>Y<input name="y" type="number" min={20} max={880} defaultValue={selected.y} required /></label></div></details>
+          <button type="submit">Сохранить карточку</button>
+          <h3>Связи</h3>{study.links.filter(link => link.from === selected.id || link.to === selected.id).map(link => <div key={link.id} className="study-card-link-row"><span>{link.label || 'Связь'} → {study.cards.find(card => card.id === (link.from === selected.id ? link.to : link.from))?.title}</span>
+            <button type="button" aria-label={`Удалить связь «${link.label || 'Связь'}»`} onClick={() => change({ ...study, links: study.links.filter(candidate => candidate.id !== link.id) })}>−</button></div>)}
+        </form> : <div className="study-inspector-empty"><p>Выберите карточку на столе.</p><p>Перемещайте карточки мышью. Добавляйте записки, изображения и связи.</p></div>}
+      </aside>
+    </div>
+    {creating && <CreationDialog onCancel={() => setCreating(false)}><h2 id="creation-dialog-title">Добавить карточку</h2><form onSubmit={createCard} className="study-create-form">
+      <label>Название<input name="title" autoFocus required maxLength={100} /></label><label>Описание<textarea name="text" rows={5} maxLength={10000} /></label>
+      <label>Изображение<input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp" disabled={imageBusy} onChange={async event => {
+        const file = event.currentTarget.files?.[0]; if (!file) return
+        setImageBusy(true); setError('')
+        try { setImage(await prepareImage(file, true)) } catch (issue) { setError(issue instanceof Error ? issue.message : 'Не удалось загрузить изображение.') }
+        finally { setImageBusy(false) }
+      }} /></label>{image && <div className="study-upload-preview"><img src={cardImage(image)} alt="Предпросмотр изображения" /><button type="button" onClick={() => { setImage(undefined); if (imageInput.current) imageInput.current.value = '' }}>Убрать изображение</button></div>}
+      {error && <p role="alert">{error}</p>}<div><button type="submit" disabled={imageBusy}>Добавить карточку</button> <button type="button" onClick={() => setCreating(false)}>Отмена</button></div>
+    </form></CreationDialog>}
+    {linkPair && <CreationDialog onCancel={() => setLinkPair(null)}><h2 id="creation-dialog-title">Связь карточек</h2><p>{study.cards.find(card => card.id === linkPair[0])?.title} → {study.cards.find(card => card.id === linkPair[1])?.title}</p><form onSubmit={saveLink} className="study-create-form">
+      <label>Подпись связи<input name="label" maxLength={50} autoFocus placeholder="Например: находится в" /></label><div><button type="submit">Сохранить связь</button> <button type="button" onClick={() => setLinkPair(null)}>Отмена</button></div>
+    </form></CreationDialog>}
+  </>
+}
