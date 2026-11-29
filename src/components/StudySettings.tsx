@@ -92,7 +92,7 @@ export function StudySettings({ close, preferences, setPreference, preferenceErr
         <MusicSettings english={preferences.language === 'en'} initialVolume={volume} rememberVolume={next => {
           try { localStorage.setItem('arena-atlas:music-volume', String(next)); setLocalError('') }
           catch { setLocalError(t('Не удалось сохранить громкость. Она будет действовать до закрытия страницы.')) }
-        }} buttonTarget={null} animationTarget={preferences.musicAnimation ? animationTarget : null} />
+        }} animationTarget={preferences.musicAnimation ? animationTarget : null} />
       </div>
     </section>
   </div>

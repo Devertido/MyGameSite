@@ -39,8 +39,12 @@ export function WorldBackupTools({ entries, selectedId, onImported, refresh }: {
   function prepare(json: string) {
     setPreview(null); setError(''); setMessage('')
     if (new TextEncoder().encode(json).byteLength > maxBackupBytes) throw new Error(t('Файл слишком большой. Максимальный размер — 25 МБ.'))
-    const timelines = previewBackup(json.replace(/^\uFEFF/u, ''))
-    setPreview(timelines)
+    try {
+      setPreview(previewBackup(json.replace(/^\uFEFF/u, '')))
+    } catch (issue) {
+      if (issue instanceof SyntaxError) throw new Error(t('Не удалось прочитать копию. Проверьте JSON-файл.'))
+      throw issue
+    }
   }
 
   async function chooseFile(event: ChangeEvent<HTMLInputElement>) {

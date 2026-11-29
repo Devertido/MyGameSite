@@ -57,7 +57,7 @@ export function StudyReference({ worldId, onWorldChange = () => {}, worlds = [],
     </aside>
     <section className={`atlas-reference-paper${selected ? ' atlas-reference-open' : ''}${selected === 'timeline' ? ' atlas-world-chronicle' : ''}`}>
       <header className="study-parchment study-library-intro"><h1>{t(title)}</h1><p>{t(selected === 'timeline' || selected === 'events' || selected === 'organizations' || selected === 'chronicles' ? intro ?? '' : 'Систематизированный каталог знаний о мире: его народах, родах, культурах, верованиях, силах, существах, местах и вещах.')}</p></header>
-      {selected ? <App key={JSON.stringify([worldId, route, english])} backupTools={null} english={english} page={page}
+      {selected ? <App key={JSON.stringify([worldId, route, english])} page={page}
         worldId={worldId} onWorldChange={onWorldChange} characterId={route.characterId} organizationId={route.organizationId}
         eventId={route.eventId} eventYear={route.eventYear} familyOpen={route.familyOpen} loreSection={selected}
         chronicle={selected === 'timeline'} entryId={route.entryId} /> : <>

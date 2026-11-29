@@ -3,7 +3,6 @@ import { sameHouse } from './domain/houseTree'
 import { t } from './i18n.ts'
 import { useRef, useState, type FormEvent } from 'react'
 import { StatusFilter } from './components/EntryMedia'
-import { createPortal } from 'react-dom'
 import { TrashIcon } from './components/TrashIcon'
 import { displayCalendarName, displayMonthName, displayWeekdayName, standardYear, validateMonths, validateWeek } from './domain/calendar'
 import { ArchivePage } from './components/ArchivePage'
@@ -14,22 +13,17 @@ import { WikiLinksProvider } from './components/WikiText'
 import { TimelineScale } from './components/TimelineScale'
 import { LorePage } from './components/LorePage'
 import { removeMissingLoreLinks, updateAbilityNames } from './domain/lore'
-import { hasReference, readReference, writeReference, referenceId } from './data/referenceStorage'
+import { readReference, writeReference, referenceId } from './data/referenceStorage'
 import { loadWorldLibrary, notifyWorldLibrary } from './data/worldLibrary'
 import { validateCalendarEra } from './domain/calendarYear'
 import { calendarDay, validateEvent, validateTimelineBounds, type Timeline, type TimelineCalendar, type TimelineEvent, type TimelineCharacter } from './domain/timeline'
-import { deleteTimeline, exportAtlas, exportTimeline, previewBackup, saveTimelineCopies, loadTimelines, rememberSelection, restoreSelection, saveTimeline, timelineSnapshot } from './data/timelineStorage'
+import { deleteTimeline, loadTimelines, rememberSelection, restoreSelection, saveTimeline, timelineSnapshot } from './data/timelineStorage'
 
-function App({ backupTools, english, page, eventYear, eventId, characterId, organizationId, entryId, loreSection, familyOpen, chronicle = false, independentReference = false, worldId, onWorldChange }: { backupTools: HTMLDivElement | null; english: boolean; page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'; loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string; chronicle?: boolean; independentReference?: boolean; worldId?: string; onWorldChange?: (id: string) => void }) {
-  const [backupMessage, setBackupMessage] = useState('')
-  const [backupPreview, setBackupPreview] = useState<Timeline[] | null>(null)
-  const backupDialogRef = useRef<HTMLDialogElement>(null)
-  const [importing, setImporting] = useState(false)
+function App({ page, eventYear, eventId, characterId, organizationId, entryId, loreSection, familyOpen, chronicle = false, worldId, onWorldChange }: { page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'; loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string; chronicle?: boolean; worldId?: string; onWorldChange?: (id: string) => void }) {
   const [deleteError, setDeleteError] = useState('')
   const eventPickerRef = useRef<HTMLDialogElement>(null)
   const [eventPickerError, setEventPickerError] = useState('')
   const deleteDialogRef = useRef<HTMLDialogElement>(null)
-  const importInputRef = useRef<HTMLInputElement>(null)
   const createButtonRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const nextId = useRef(2)
@@ -38,9 +32,8 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
   const [weekdays, setWeekdays] = useState([{ id: 1, name: '' }])
   const [library, setLibrary] = useState(() => {
     try {
-      const { entries, skipped } = worldId === undefined ? loadTimelines() : loadWorldLibrary()
+      const { entries, skipped } = loadWorldLibrary()
       const warning = skipped ? `${t("Не удалось прочитать записей: ")}${skipped}.` : ''
-      if (worldId === undefined && independentReference && (!entries.length || hasReference())) return { entries: [{ id: referenceId, timeline: readReference() }], warning }
       return { entries, warning }
     } catch {
       return { entries: [], warning: t('Локальное хранилище недоступно.') }
@@ -281,50 +274,6 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
     }))
   }
 
-  function downloadBackup(all = false) {
-    if (!all && !selected) return
-    const json = all ? exportAtlas(library.entries.map(({ timeline }) => timeline))
-      : exportTimeline(selected!.timeline)
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = all ? 'arena-atlas.json' : 'atlas-timeline.json'
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-
-  async function uploadBackup(input: HTMLInputElement) {
-    const file = input.files?.[0]
-    if (!file || importing) return
-    setImporting(true)
-    setBackupMessage('')
-    try {
-      const preview = previewBackup(await file.text())
-      setBackupPreview(preview)
-      backupDialogRef.current?.showModal()
-    } catch {
-      setBackupMessage(t('Не удалось прочитать копию. Проверьте JSON-файл.'))
-    } finally {
-      input.value = ''
-      setImporting(false)
-    }
-  }
-
-
-  function confirmBackup() {
-    if (!backupPreview) return
-    try {
-      const entries = saveTimelineCopies(backupPreview)
-      setLibrary((current) => ({ ...current, entries: [...current.entries, ...entries] }))
-      if (entries[0]) selectTimeline(entries[0].id)
-      setBackupMessage(`${t("Импортировано копий: ")}${entries.length}.`)
-    } catch {
-      setBackupMessage(t('Не удалось сохранить копии. Проверьте доступное место в хранилище браузера.'))
-    }
-    backupDialogRef.current?.close()
-    setBackupPreview(null)
-  }
-
   function addMonth() {
     const id = nextId.current++
     setMonthIds((ids) => [...ids, id])
@@ -503,7 +452,6 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
               <TrashIcon />
             </button>
           )}
-          {backupMessage && <p role="status">{backupMessage}</p>}
           {library.warning && <p role="status">{library.warning}</p>}
         </div>
 
@@ -694,52 +642,10 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
   }
 
   return (
-    <>
-      {backupTools && createPortal(
-        <>
-          <BackupButton icon="⇩" label={english ? 'Export current timeline to JSON' : 'Экспорт текущего таймлайна в JSON'} disabled={!selected} onClick={() => downloadBackup()} />
-          <BackupButton icon="▤" label={english ? 'Export all timelines to JSON' : 'Сохранить весь атлас в JSON'} disabled={!selected} onClick={() => downloadBackup(true)} />
-          <BackupButton icon="⇧" label={english ? 'Import JSON backup' : 'Импорт резервной копии JSON'}
-            disabled={importing} onClick={() => importInputRef.current?.click()} />
-        </>,
-        backupTools,
-      )}
-      <input ref={importInputRef} hidden type="file" accept=".json,application/json" disabled={importing}
-        onChange={(event) => void uploadBackup(event.currentTarget)} />
-      <dialog ref={backupDialogRef} aria-labelledby="backup-preview-title" onClose={() => setBackupPreview(null)}>
-        <h2 id="backup-preview-title">{t("Предпросмотр импорта")}</h2>
-        <p>{t("Таймлайны будут добавлены как отдельные копии.")}</p>
-        <ul>
-          {backupPreview?.map((timeline, index) => (
-            <li key={index}>
-              <strong>{timeline.name}</strong> · {timeline.startYear} — {timeline.endYear}
-              <br />{t("Календари: ")}{timeline.calendars.length}{t(", события: ")}{timeline.events?.length ?? 0}{t(", персонажи: ")}{timeline.characters?.length ?? 0}{t(", организации: ")}{timeline.organizations?.length ?? 0}{t(", летописи: ")}{timeline.chronicles?.length ?? 0}{t(", предметы: ")}{timeline.items?.length ?? 0}
-            </li>
-          ))}
-        </ul>
-        <button type="button" autoFocus onClick={() => backupDialogRef.current?.close()}>{t("Отмена")}</button>{' '}
-        <button type="button" onClick={confirmBackup}>{t("Импортировать копии")}</button>
-      </dialog>
-      {page !== 'timeline' && backupMessage && <p className="backup-status" role="status">{backupMessage}</p>}
-      <StatusFilter.Provider value="all">
-        <WikiLinksProvider timeline={selected?.timeline}>{renderPage()}</WikiLinksProvider>
-      </StatusFilter.Provider>
-    </>
+    <StatusFilter.Provider value="all">
+      <WikiLinksProvider timeline={selected?.timeline}>{renderPage()}</WikiLinksProvider>
+    </StatusFilter.Provider>
   )
 }
 
 export default App
-
-function BackupButton({ icon, label, onClick, disabled }: {
-  icon: string
-  label: string
-  onClick: () => void
-  disabled?: boolean
-}) {
-  return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled}>
-      <span aria-hidden="true">{icon}</span>
-    </button>
-  )
-}
-

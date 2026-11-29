@@ -7,8 +7,7 @@ import musicEnsembleUrl from '../assets/music-ensemble.gif?url'
 
 const maxTrackSize = 20 * 1024 * 1024
 
-export function MusicSettings({ english, initialVolume, rememberVolume, buttonTarget, animationTarget }: {
-  buttonTarget: HTMLDivElement | null
+export function MusicSettings({ english, initialVolume, rememberVolume, animationTarget }: {
   animationTarget: HTMLDivElement | null
   english: boolean
   initialVolume: number
@@ -90,20 +89,11 @@ export function MusicSettings({ english, initialVolume, rememberVolume, buttonTa
     playback: english ? 'Could not play this audio file.' : 'Не удалось воспроизвести этот аудиофайл.',
   }
 
-  const musicLabel = playing
-    ? (english ? 'Pause music' : 'Приостановить музыку')
-    : (english ? 'Play music' : 'Включить музыку')
-
   return (
     <fieldset>
       {playing && animationTarget && createPortal(
         <img className="site-music-animation" src={musicEnsembleUrl} alt="" />,
         animationTarget,
-      )}
-      {buttonTarget && createPortal(
-        <button className="site-music" type="button" disabled={busy} aria-pressed={playing}
-          aria-label={musicLabel} title={musicLabel} onClick={() => void togglePlayback()}>♪</button>,
-        buttonTarget,
       )}
       <legend>{english ? 'Background music' : 'Фоновая музыка'}</legend>
       <audio ref={player} preload="none" loop onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)}
@@ -137,8 +127,6 @@ export function MusicSettings({ english, initialVolume, rememberVolume, buttonTa
         <output>{volume}%</output>
       </label></p>
       {error && <p role="alert">{errors[error]}</p>}
-      {error === 'playback' && buttonTarget?.parentElement &&
-        createPortal(<span className="site-music-error" role="status">{errors.playback}</span>, buttonTarget.parentElement)}
     </fieldset>
   )
 }
