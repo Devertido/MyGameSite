@@ -2,7 +2,7 @@ import { shortWikiDescription } from '../domain/wikiLinks'
 import { WikiText } from './WikiText'
 import { itemMaterials, itemTypes, parseDamageFormula } from '../domain/itemDamage'
 import { appliedAbilityEffects, raceDetailsFor } from '../domain/lore'
-import { ItemDamage } from './ItemDamage'
+import { ItemReferenceCard } from './ItemReferenceCard'
 import { LocationMapZoom } from './LocationMapZoom'
 import { validLocationMapPlan } from '../domain/locationMapPlan'
 import { t } from '../i18n.ts'
@@ -46,12 +46,14 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
   const [deleting, setDeleting] = useState<ArchiveEntry | null>(null)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
+  const [nameDescending, setNameDescending] = useState(false)
   const original = draft === 'new' ? null : draft
   const selected = entryId === undefined ? entries.find(matchesStatus) : entries.find(({ id }) => id === entryId)
   const owner = selected?.ownerId ? timeline.characters?.find(({ id }) => id === selected.ownerId) : undefined
   const ownerRace = raceDetailsFor(timeline.lore, owner?.race)
   const ownerStrength = appliedAbilityEffects(timeline.lore, owner?.abilityNames, owner?.abilities, ownerRace).scores.strength
-  const matches = entries.filter(matchesStatus).filter(({ title }) => title.toLocaleLowerCase('ru').includes(query.trim().toLocaleLowerCase('ru')))
+  const matches = entries.filter(matchesStatus).filter(entry => (kind === 'items' ? `${entry.title} ${entry.type ?? ''} ${entry.rarity ?? ''}` : entry.title).toLocaleLowerCase('ru').includes(query.trim().toLocaleLowerCase('ru')))
+  if (kind === 'items') matches.sort((left, right) => (nameDescending ? -1 : 1) * left.title.localeCompare(right.title, 'ru', { sensitivity: 'base' }))
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -96,9 +98,9 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
   }
 
   return (
-    <Wrapper className={embedded ? undefined : "section-page"}>
-      {embedded ? <h2>{title}</h2> : <h1>{title}</h1>}
-      {entryId !== undefined && <p><a href={'#' + route}>{!location && <span aria-hidden="true">← </span>}
+    <Wrapper className={[embedded ? '' : 'section-page', kind === 'items' ? 'items-page' : ''].filter(Boolean).join(' ') || undefined}>
+      {kind === 'items' ? <header className="items-page-header"><h1>{title}</h1><p>{t('Важные вещи мира: оружие, артефакты, реликвии и иные значимые предметы.')}</p></header> : embedded ? <h2>{title}</h2> : <h1>{title}</h1>}
+      {entryId !== undefined && kind !== 'items' && <p><a href={'#' + route}>{!location && <span aria-hidden="true">← </span>}
         {location ? t('Все локации') : chronicle ? t('Назад к летописям') : t('Назад к предметам')}
       </a></p>}
       {importing && <ObsidianImport onClose={() => setImporting(false)}
@@ -167,22 +169,12 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
       )}
       <div className="directory-layout archive-directory">
         <section aria-label={t("Карточка записи")}>
-          {selected && (
-            <article className={chronicle ? 'archive-card parchment' : 'archive-card item-card item-tooltip' + (kind === 'items' ? ' item-wow-card' : '')} style={chronicle ? undefined : itemAccent(selected)}>
+          {selected && (kind === 'items' ? <ItemReferenceCard item={selected} owner={owner} ownerStrength={ownerStrength} accent={itemAccent(selected)}
+            edit={() => { setItemType(selected.type || 'Прочее'); setDraft(selected) }} remove={() => { setError(''); setDeleting(selected) }} /> : (
+            <article className={chronicle ? 'archive-card parchment' : 'archive-card item-card item-tooltip'} style={chronicle ? undefined : itemAccent(selected)}>
               {!chronicle && <ItemImage entry={selected} />}
-              <h2 title={kind === 'items' ? shortWikiDescription(selected.summary || selected.body) : undefined}>{selected.title}</h2>
+              <h2>{selected.title}</h2>
               {location && <p className="item-rarity">{[selected.type && t(selected.type), selected.rarity && t(selected.rarity)].filter(Boolean).join(' · ')}</p>}
-              {kind === 'items' && (selected.type || selected.rarity) && <div className="item-wow-meta">
-                {selected.rarity && <p>{t(selected.rarity)}</p>}
-                {selected.type && <p>{t(selected.type)}</p>}
-              </div>}
-              {kind === 'items' && <section className="item-mechanics">
-                <p>{t('Материал')} · {selected.material ? t(selected.material) : '—'}</p>
-                <p><em>{t('Масса (кг)')} · {selected.massKg === undefined ? '—' : new Intl.NumberFormat().format(selected.massKg)}</em></p>
-                <p><em>{t('Требуемый навык')} · {selected.requiredSkill || t('Не требуется')}</em></p>
-              </section>}
-              {kind === 'items' && selected.damageFormula && <ItemDamage key={JSON.stringify([selected.id, selected.damageFormula, ownerStrength])}
-                formula={selected.damageFormula} ownerStrength={ownerStrength} />}
               {selected.summary && <p className="archive-copy"><WikiText text={selected.summary} /></p>}
               {location && <LoreLinks timeline={timeline} kind="locations" id={selected.id} />}
               {location && selected.mapImage && <section>
@@ -227,26 +219,27 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
               <button type="button" aria-label={t("Удалить запись")} title={t("Удалить запись")}
                 onClick={() => { setError(''); setDeleting(selected) }}><TrashIcon /></button>
             </article>
-          )}
+          ))}
           {entryId !== undefined && !selected && <p>{t("Запись не найдена в выбранном таймлайне.")}</p>}
           {entries.length === 0 && <p>{location ? t('Здесь пока нет локаций.') : chronicle ? t('Здесь пока нет летописей.') : t('Здесь пока нет предметов.')}</p>}
         </section>
-        <section className="directory-table" aria-label={title}>
-          <div className="directory-actions">
+        <section className={`directory-table${kind === 'items' ? ' items-directory-panel' : ''}`} aria-label={title}>
+          <div className={kind === 'items' ? 'items-list-heading' : 'directory-actions'}>
+            {kind === 'items' && <h2>{t('Список предметов')}</h2>}
             <button type="button" onClick={() => { setItemType('Прочее'); setDraft('new') }}>{location ? t('Добавить локацию') : chronicle ? t('Создать летопись') : t('Добавить предмет')}</button>
             {chronicle && <button type="button" onClick={() => setImporting(true)}>{t("Импорт из Obsidian")}</button>}
           </div>
-          {entries.length > 0 && <label>{t("Поиск ")}<input type="search" value={query} onChange={(event) => setQuery(event.currentTarget.value)} /></label>}
+          {kind === 'items' ? <label className="items-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10" cy="10" r="6.5" /><path d="m15 15 6 6" /></svg><input type="search" aria-label={t('Поиск предмета')} placeholder={t('Найти предмет…')} value={query} onChange={event => setQuery(event.currentTarget.value)} /></label> : entries.length > 0 && <label>{t("Поиск ")}<input type="search" value={query} onChange={(event) => setQuery(event.currentTarget.value)} /></label>}
           {matches.length ? (
             <div className="directory-table-scroll">
               <table>
                 <thead>
                   <tr>
                     {kind === 'items' && <th className="directory-image-cell" scope="col">{t('Изображение')}</th>}
-                    <th scope="col">{t("Название")}</th>
+                    <th scope="col" aria-sort={kind === 'items' ? nameDescending ? 'descending' : 'ascending' : undefined}>{kind === 'items' ? <button type="button" onClick={() => setNameDescending(!nameDescending)}>{t('Название')} <span aria-hidden="true">{nameDescending ? '▼' : '▲'}</span></button> : t('Название')}</th>
                     {!chronicle && <th scope="col">{t("Тип")}</th>}
                     {kind === 'items' && <th scope="col">{t("Редкость")}</th>}
-                    <th scope="col">{t("Краткое описание")}</th>
+                    {kind !== 'items' && <th scope="col">{t("Краткое описание")}</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -258,14 +251,14 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
                         aria-current={entry.id === selected?.id ? 'true' : undefined}
                         onClick={() => { setDeleting(null); setError('') }}>{entry.title}</a></td>
                       {!chronicle && <td>{entry.type ? t(entry.type) : '—'}</td>}
-                      {kind === 'items' && <td>{entry.rarity ? t(entry.rarity) : '—'}</td>}
-                      <td><WikiText text={entry.summary || '—'} /></td>
+                      {kind === 'items' && <td className="item-list-rarity" style={itemAccent(entry)}>{entry.rarity ? t(entry.rarity) : '—'}</td>}
+                      {kind !== 'items' && <td><WikiText text={entry.summary || '—'} /></td>}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          ) : entries.length > 0 && <p>{t("По этому запросу ничего не найдено.")}</p>}
+          ) : <p className={kind === 'items' ? 'items-list-empty' : undefined}>{entries.length > 0 ? t('По этому запросу ничего не найдено.') : kind === 'items' ? t('Добавьте первый предмет — он появится в этом списке.') : ''}</p>}
         </section>
       </div>
       {deleting && (

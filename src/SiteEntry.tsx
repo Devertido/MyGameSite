@@ -11,6 +11,7 @@ import { CabinetLivingBook } from './components/CabinetLivingBook'
 import './Cabinet.css'
 import './Study.css'
 import './AgedPages.css'
+import './Items.css'
 
 export default function SiteEntry() {
   const settings = useRef<HTMLDialogElement>(null)

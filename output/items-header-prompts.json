@@ -1,0 +1,6 @@
+{
+  "mode": "built-in image_gen",
+  "prompt": "Asset type: transparent sepia engraving decoration for the top right of a fantasy inventory catalog webpage. A very fine antique book pen-and-ink landscape: one small distant medieval castle on a rocky hill, low mountain range behind, two fir trees, delicate ochre-brown graphite lines and soft watercolor shading. Wide 4:1 horizontal composition. All drawing concentrated in middle/right, feathered fading edges, genuinely transparent alpha background, no paper rectangle. Low contrast muted warm brown ink, sparse and tasteful, old atlas book illustration. No text, letters, UI, border, icons, foreground characters, vivid colors. Usable on pale ivory parchment behind a page heading without disrupting readability.",
+  "asset": "public/ui/items-castle-engraving.png",
+  "source": "exec-7a5ad99a-536a-431a-80e7-16f6d9dd3d43.png"
+}

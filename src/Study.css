@@ -507,7 +507,7 @@ svg.rpg-class-icon, .cabinet-home svg.rpg-class-icon { width: 1.25em; height: 1.
 .magic-component-cards li > div > svg { width: 30px; height: 30px; color: #6d3c24; }
 .magic-component-cards li p { margin: 10px 3px 0; font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; color: #3f2e1b; }
 @media(max-width:600px) { .spell-component-editor-row { grid-template-columns: 110px minmax(0,1fr); gap: 8px; } }
-img.rpg-class-image, .cabinet-home img.rpg-class-image { object-fit: contain; display: inline-block; vertical-align: -.25em; }
+img.rpg-class-image, .cabinet-home img.rpg-class-image { width: 24px; height: 24px; flex: 0 0 auto; object-fit: contain; display: inline-block; vertical-align: -.25em; }
 .class-icon-picker .rpg-class-image { width: 36px; height: 36px; }
 .class-icon-current { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px; border: 1px solid #b59a62; background: #f7e9c966; border-radius: 5px; }
 .class-icon-current > img.rpg-class-icon, .class-icon-current > svg.rpg-class-icon { width: 54px; height: 54px; }
