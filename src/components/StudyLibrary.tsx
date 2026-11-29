@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { loadTimelines, restoreSelection } from '../data/timelineStorage'
 import { bookCategories, bookCovers, type Study, type StudyBook } from '../domain/study'
 import { CreationDialog } from './CreationDialog'
@@ -7,6 +7,8 @@ import { studyImage } from '../studyAssets'
 import { downloadBookDocument } from '../domain/bookDocument'
 import { cleanBookHtml, readBookDocument } from '../domain/bookRichText'
 import { BookEditor } from './BookEditor'
+import { EditIcon } from './EditIcon'
+import { TrashIcon } from './TrashIcon'
 
 export function BookCover({ book, small = false }: { book: StudyBook; small?: boolean }) {
   return <div className={`study-book-cover${small ? ' study-book-cover-small' : ''}`} style={{ backgroundImage: `url("${studyImage(book.cover)}")` }}>
@@ -45,7 +47,7 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
   const selected = books.find(book => book.id === selectedId) ?? books[0]
   const visible = books.filter(book => (!collection || book.collection === collection) && (category === 'Все книги' || book.category === category) &&
     `${book.title} ${book.description}`.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru').trim()))
-  const chapters = useMemo(() => {
+  const chapters = (() => {
     if (!selected || !timeline) return []
     if (selected.source === 'bestiary') return (timeline.lore?.bestiary ?? []).map(beast => ({
       id: beast.id, title: beast.name, body: beast.description, image: beast.image,
@@ -60,7 +62,7 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
       href: archiveLink(`chronicles?entry=${encodeURIComponent(entry.id)}`),
     }))
     return []
-  }, [selected, timeline, archiveLink])
+  })()
 
   function addBook(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -118,9 +120,9 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
       </section> : opened && selected ? <section className="study-book-reader study-parchment" aria-label="Открытая книга">
         {!reading && <button className="study-subtle-button" onClick={() => { setOpened(false); setEditing(false) }}>‹ К библиотеке</button>}
         <h1>{selected.title}</h1><p className="study-reader-description">{selected.description}</p>
-        {!selected.source && !editing && <button onClick={() => setEditing(true)}>Редактировать</button>}
+        {!selected.source && !editing && <button className="study-reader-edit" aria-label="Редактировать документ" title="Редактировать" onClick={() => setEditing(true)}><EditIcon /></button>}
         {!selected.source && !editing && <button type="button" onClick={() => downloadBookDocument(selected.title, selected.body, selected.bodyHtml)}>Скачать Word (.docx)</button>}
-        <button type="button" className="study-delete-book" onClick={() => setDeleting(selected)}>Удалить {reading ? 'документ' : 'книгу'}</button>
+        <button type="button" className="study-delete-book" aria-label={reading ? 'Удалить документ' : 'Удалить книгу'} title="Удалить" onClick={() => setDeleting(selected)}><TrashIcon /></button>
         {editing ? <BookEditor key={selected.id} book={selected} save={saveBook} cancel={() => setEditing(false)} /> : <>
           {selected.bodyHtml ? <div className="study-reader-rich" dangerouslySetInnerHTML={{ __html: cleanBookHtml(selected.bodyHtml) }} /> : selected.body && <div className="study-reader-body">{selected.body}</div>}
           {selected.source && !chapters.length && <div className="study-empty-message"><StudyIcon name="book" /><p>В этом разделе пока нет записей{timeline ? ` мира «${timeline.name}»` : ''}.</p>
@@ -137,13 +139,13 @@ export function StudyLibrary({ study, onChange, archiveLink, reading = false }: 
           {visible.slice(row * 4, row * 4 + 4).map(book => <div className="study-shelf-volume" key={book.id}><button type="button" className={`study-shelf-book${selected?.id === book.id ? ' study-shelf-book-selected' : ''}`}
             aria-label={`Выбрать книгу «${book.title}»`} aria-pressed={selected?.id === book.id} onClick={() => setSelectedId(book.id)} onDoubleClick={() => { setSelectedId(book.id); setOpened(true) }}>
             <BookCover book={book} />{selected?.id === book.id && <span className="study-book-ribbon" aria-hidden="true" />}
-          </button><button type="button" className="study-cover-edit" aria-label={`Редактировать книгу «${book.title}»`} title="Название, описание и автор" onClick={() => setMetadataBook(book)}><StudyIcon name="pencil" /></button><button type="button" className="study-shelf-delete" aria-label={`Удалить книгу «${book.title}»`} title="Удалить книгу" onClick={() => setDeleting(book)}>×</button></div>)}
+          </button><button type="button" className="study-cover-edit" aria-label={`Редактировать книгу «${book.title}»`} title="Название, описание и автор" onClick={() => setMetadataBook(book)}><EditIcon /></button><button type="button" className="study-shelf-delete" aria-label={`Удалить книгу «${book.title}»`} title="Удалить книгу" onClick={() => setDeleting(book)}><TrashIcon /></button></div>)}
           {Math.floor(visible.length / 4) === row && <button className="study-add-book" onClick={() => { setCreating(true); setError('') }}><span aria-hidden="true">＋</span>Добавить<br />книгу</button>}
           </div>)}
         </div>
       </section>}
       {(!reading || selected) && <aside className="study-library-inspector study-parchment">
-        {selected ? <><div className="study-cover-delete-wrap"><BookCover book={selected} small /><button type="button" className="study-cover-edit" aria-label={`Редактировать книгу «${selected.title}»`} title="Название, описание и автор" onClick={() => setMetadataBook(selected)}><StudyIcon name="pencil" /></button><button type="button" className="study-shelf-delete" aria-label={`Удалить книгу «${selected.title}»`} title="Удалить книгу" onClick={() => setDeleting(selected)}>×</button></div><h2>{selected.title}</h2><p>{selected.description || 'Описание книги пока не добавлено.'}</p>
+        {selected ? <><div className="study-cover-delete-wrap"><BookCover book={selected} small /><button type="button" className="study-cover-edit" aria-label={`Редактировать книгу «${selected.title}»`} title="Название, описание и автор" onClick={() => setMetadataBook(selected)}><EditIcon /></button><button type="button" className="study-shelf-delete" aria-label={`Удалить книгу «${selected.title}»`} title="Удалить книгу" onClick={() => setDeleting(selected)}><TrashIcon /></button></div><h2>{selected.title}</h2><p>{selected.description || 'Описание книги пока не добавлено.'}</p>
           <div className="study-inspector-facts"><p>▤ Раздел: {selected.category}</p><p>▥ Записей: {selected.source ? chapters.length : selected.body ? 1 : 0}</p>
             {selected.updated && <p>◷ Обновлено: {new Date(selected.updated).toLocaleDateString('ru-RU')}</p>}</div>
           <button className="study-primary-button" onClick={() => { setOpened(true); setEditing(false) }}><StudyIcon name="book" /> Открыть книгу</button>

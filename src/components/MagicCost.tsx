@@ -1,0 +1,3 @@
+export function MagicCost({ mana, stamina, ability = false }: { mana?: number | null; stamina?: number; ability?: boolean }) {
+  return <span className="magic-resource-cost">{mana != null && <span className="magic-resource-mana"><svg viewBox="0 0 20 24" aria-label="Мана"><path d="M10 2C8 6 3 12 3 16a7 7 0 0 0 14 0c0-4-5-10-7-14Z" fill="#68b6dd" stroke="#327ca4" strokeWidth="1.2" /></svg>{mana}</span>}{ability && stamina !== undefined && <span className="magic-resource-stamina"><svg viewBox="0 0 20 24" aria-label="Выносливость"><path d="M9 2h7l-5 8h6L5 23l3-11H3Z" fill="#8caf5d" stroke="#5f823f" strokeWidth="1" /></svg>{stamina}</span>}{mana == null && (!ability || stamina === undefined) && '—'}</span>
+}

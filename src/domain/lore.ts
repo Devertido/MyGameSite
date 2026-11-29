@@ -1,5 +1,5 @@
 import { parseDamageFormula } from './itemDamage.ts'
-import { validClassIcon } from './classIcons'
+import { validClassIcon } from './classIcons.ts'
 import { t } from '../i18n.ts'
 import { abilities, adjustedAbilities, validAbilityScores, type AbilityScores } from './abilities.ts'
 import type { Timeline } from './timeline.ts'

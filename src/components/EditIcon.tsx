@@ -1,3 +1,3 @@
 export function EditIcon() {
-  return <span aria-hidden="true">✎</span>
+  return <img className="atlas-action-icon" src={`${import.meta.env.BASE_URL}icons/card-edit.svg`} alt="" aria-hidden="true" />
 }

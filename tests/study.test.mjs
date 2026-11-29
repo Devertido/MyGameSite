@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { emptyStudy, moveDeskCard, parseStudy, removeDeskCard, removeStudyExamples } from '../src/domain/study.ts'
+import { deskSize, emptyStudy, moveDeskCard, parseStudy, removeDeskCard, removeStudyExamples } from '../src/domain/study.ts'
 
 function fixture() {
   return { version: 1, books: [{ id: 'custom', title: 'Книга автора', description: '', category: 'Заметки', cover: 'notes', body: 'Статья автора' }],
@@ -30,7 +30,8 @@ test('Removing a card prunes only its connections and leaves the original availa
 test('Board positions stay on the desk; corrupt, duplicate and dangling records are rejected', () => {
   const study = fixture()
   const card = moveDeskCard(study.cards[0], -100, 5000)
-  assert.deepEqual([card.x, card.y], [20, 880])
+  assert.deepEqual(deskSize, { width: 7680, height: 4320 })
+  assert.deepEqual([card.x, card.y], [20, 4000])
   assert.throws(() => parseStudy('{bad'))
   assert.throws(() => parseStudy(JSON.stringify({ ...study, books: [...study.books, study.books[0]] })))
   assert.throws(() => parseStudy(JSON.stringify({ ...study, cards: study.cards.map((c, i) => i ? c : { ...c, x: -1 }) })))

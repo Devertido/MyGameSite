@@ -10,6 +10,7 @@ import { StudyIcon } from './components/StudyIcon'
 import { CabinetLivingBook } from './components/CabinetLivingBook'
 import './Cabinet.css'
 import './Study.css'
+import './AgedPages.css'
 
 export default function SiteEntry() {
   const settings = useRef<HTMLDialogElement>(null)
@@ -49,7 +50,7 @@ export default function SiteEntry() {
     <a className="site-entry-link" href={home.href}>На главную</a>
   </>
   return <main className={`cabinet-home study-page-${page}`} aria-label="Кабинет хранителя мира"
-    style={{ '--study-wood-image': `url("${import.meta.env.BASE_URL}study/walnut.png")` } as CSSProperties}>
+    style={{ '--study-wood-image': `url("${import.meta.env.BASE_URL}study/walnut-4k.png")` } as CSSProperties}>
     <header className="cabinet-header">
       <nav aria-label="Пространства Атласа">
         <a className={page === 'cabinet' ? 'cabinet-nav-active' : ''} href="#cabinet" aria-current={page === 'cabinet' ? 'page' : undefined}>Кабинет</a>
@@ -90,4 +91,3 @@ export default function SiteEntry() {
     </dialog>
   </main>
 }
-

@@ -12,6 +12,7 @@ import { useState, type FormEvent } from 'react'
 import { eventDays, isCharacterDate, isCharacterLifeOrderValid, type CharacterDate, type Timeline, type TimelineCalendar, type TimelineCharacter } from '../domain/timeline'
 import { ImageField } from './ImageField'
 import { ClassIcon } from './ClassIcon'
+import { CharacterNameField } from './CharacterNameField'
 
 type FamilyDefaults = { parentId?: string; spouseId?: string; childId?: string; dynasty?: string; surname?: string }
 
@@ -114,7 +115,7 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
       <form onSubmit={submit} onInput={() => setError('')}>
         <h2 id="creation-dialog-title">{original ? t('Редактировать персонажа') : t('Новый персонаж')}</h2>
         <div className="character-name-fields">
-          <label>{t("Имя")}<br /><input name="name" defaultValue={original?.name} required /></label>
+          <CharacterNameField initial={original?.name} />
           <label>{t("Фамилия")}<br /><input name="surname" list="lore-surnames" value={surnameDraft} onChange={(event) => setSurnameDraft(event.currentTarget.value)}
             title={surnameTooltip(timeline, original?.surname)}
             onInput={(event) => { event.currentTarget.title = surnameTooltip(timeline, event.currentTarget.value) ?? '' }} /></label>

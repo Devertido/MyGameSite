@@ -1,0 +1,67 @@
+/* A nine-slice page keeps the worn corners and edge thickness stable at any size.
+   Only the outer sheet receives the frame; its content cards stay transparent. */
+.cabinet-home .study-parchment:not(.atlas-world-chronicle > header),
+.atlas-reference-library-style .atlas-reference-open .directory-layout > div:first-child,
+.atlas-reference-library-style .atlas-reference-open .directory-layout > .event-list,
+.atlas-reference-library-style .atlas-reference-open .directory-layout > .directory-table,
+.atlas-reference-library-style .atlas-reference-open .archive-directory > section:first-child,
+.atlas-reference-library-style .atlas-world-chronicle,
+.atlas-reference-library-style .atlas-reference-cards > a,
+.wiki-card-preview,
+.creation-dialog,
+.cabinet-home dialog:not(.cabinet-settings) {
+  box-sizing: border-box;
+  background: transparent;
+  border: 18px solid transparent;
+  border-image-source: url('/ui/aged-book-page.png');
+  border-image-slice: 100 fill;
+  border-image-width: 1;
+  border-image-outset: 0;
+  border-image-repeat: stretch;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 4px 5px #1d10095c);
+}
+
+/* Category tiles and hover previews use the same page in a finer scale. */
+.atlas-reference-library-style .atlas-reference-cards > a,
+.wiki-card-preview {
+  border-width: 10px;
+}
+
+.atlas-reference-library-style .atlas-reference-cards > a:hover {
+  background: transparent;
+  outline-color: #99603b;
+}
+
+.atlas-reference-open .magic-catalog-panel thead th {
+  white-space: nowrap;
+}
+
+.creation-dialog,
+.cabinet-home dialog:not(.cabinet-settings) {
+  border-width: 20px;
+  filter: drop-shadow(0 12px 20px #120b0870);
+}
+
+/* Keep the chapter header on the chronicle's single outer sheet. */
+.atlas-reference-library-style .atlas-world-chronicle > header.study-library-intro {
+  background: transparent;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  filter: none;
+}
+
+/* The page is behind the contents. Preserve the separate dark artifact inset
+   and the user's chosen note skins on the desk. */
+@media (max-width: 760px) {
+  .cabinet-home .study-parchment:not(.atlas-world-chronicle > header),
+  .atlas-reference-library-style .atlas-reference-open .directory-layout > div:first-child,
+  .atlas-reference-library-style .atlas-reference-open .directory-layout > .event-list,
+  .atlas-reference-library-style .atlas-reference-open .directory-layout > .directory-table,
+  .atlas-reference-library-style .atlas-reference-open .archive-directory > section:first-child,
+  .atlas-reference-library-style .atlas-world-chronicle {
+    border-width: 14px;
+  }
+}

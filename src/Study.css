@@ -399,6 +399,7 @@
 .study-book-cover:has(.study-book-author) > strong { padding-top: 12px; }
 /* Class badges use a shared vector set at every display size. */
 .rpg-class-name { display: inline-flex; align-items: center; gap: .4em; }
+.rpg-class-name > img.rpg-class-icon, .cabinet-home .rpg-class-name > img.rpg-class-icon { width: 1.25em; height: 1.25em; flex: 0 0 auto; object-fit: contain; }
 svg.rpg-class-icon, .cabinet-home svg.rpg-class-icon { width: 1.25em; height: 1.25em; flex: 0 0 auto; vertical-align: -.25em; color: #8a652b; margin-right: .25em; }
 .class-icon-picker > div { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; }
 .class-icon-picker button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; padding: 7px; background: #f1dfbb; color: #3e2a16; border: 1px solid #ae8b51; }
@@ -533,3 +534,60 @@ img.rpg-class-image, .cabinet-home img.rpg-class-image { object-fit: contain; di
 .magic-card-framed > img { border-radius: 7px; object-fit: cover; }
 .magic-card-framed > span { display: grid; place-items: center; width: 100%; height: 100%; background: radial-gradient(#596449,#213627); border-radius: 7px; }
 .reference-section-spells .directory-image-cell img, .reference-section-abilities .directory-image-cell img { border: 3px double #b28d4d; border-radius: 8px 2px; box-shadow: 0 2px 4px #5e3f2455; }
+/* Spell catalogue: painted assets with independent localizable HTML labels. */
+.atlas-reference-open .directory-layout > .magic-catalog-panel { padding: 18px 20px 26px; background-color: #ead4ad; background-image: var(--magic-catalog-paper); background-size: 100% 100%; background-repeat: no-repeat; border: 0; border-radius: 10px; box-shadow: 0 3px 10px #0006; }
+.magic-catalog-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 14px; }
+.magic-catalog-tabs a { position: relative; display: grid; place-items: center; min-height: 48px; padding: 8px 12px; box-sizing: border-box; color: #4a301c; text-decoration: none; background: var(--magic-tab-idle) center / 100% 100% no-repeat; font: 22px Georgia,serif; }
+.magic-catalog-tabs a[aria-current='page'] { background-image: var(--magic-tab-green); color: #fff0ca; text-shadow: 0 1px 2px #000; }
+.magic-catalog-tabs a > span { position: relative; z-index: 1; }
+.magic-catalog-panel .directory-actions { justify-content: flex-end; margin: 0 0 12px; }
+.magic-catalog-panel .directory-actions > button { font-size: 13px; padding: 6px 12px; }
+.magic-catalog-search { display: flex; align-items: center; gap: 9px; padding: 5px 10px; border: 2px solid #aa9166; border-radius: 8px; background: #fff6e36b; box-shadow: inset 0 1px 4px #825d2f22; color: #594529; margin: 0 0 15px; }
+.magic-catalog-search > svg { width: 21px; height: 21px; flex: 0 0 auto; }
+.magic-catalog-search > input { width: 100%; min-width: 0; background: transparent; border: 0; outline: 0; color: #3b2c19; font: 15px Georgia,serif; padding: 5px 0; }
+.magic-catalog-search > input::-webkit-search-cancel-button { display: none; }
+.magic-catalog-search > button { background: transparent; border: 0; color: #6b5b42; padding: 0 2px; font-size: 24px; }
+.magic-catalog-panel .directory-table-scroll { max-height: 650px; overflow: auto; scrollbar-width: thin; scrollbar-color: #7f7547 #ddc59e; }
+.atlas-reference-open .magic-catalog-panel table { table-layout: auto; font-family: Georgia,serif; }
+.atlas-reference-open .magic-catalog-panel thead th { position: sticky; top: 0; z-index: 1; background: #ead6b0; color: #3d2d18; font-weight: normal; border: 1px solid #b69b68; padding: 7px 9px; }
+.atlas-reference-open .magic-catalog-panel thead th button { font: inherit; }
+.atlas-reference-open .magic-catalog-panel td { padding: 6px 9px; border-bottom: 1px solid #bda677; vertical-align: middle; color: #3b2a18; }
+.atlas-reference-open .magic-catalog-panel tr[data-selected='true'] { background: #d795705c; }
+.atlas-reference-open .magic-catalog-panel button.directory-select-link { display: flex; align-items: center; gap: 12px; padding: 0; background: transparent; text-decoration: none; color: #3a2414; font: bold 16px Georgia,serif; text-align: left; }
+.magic-catalog-icon { width: 42px; height: 42px; box-sizing: border-box; flex: 0 0 auto; display: grid; place-items: center; border: 3px double #a48143; border-radius: 9px 2px; background: #344432; color: #f7d68c; font-size: 25px; box-shadow: 0 2px 3px #58381755; overflow: hidden; }
+.magic-catalog-icon img { width: 100%; height: 100%; object-fit: cover; }
+.magic-resource-cost { display: inline-flex; flex-wrap: wrap; gap: 8px 14px; color: #362614; white-space: nowrap; }
+.magic-resource-cost > span { display: inline-flex; align-items: center; gap: 5px; }
+.magic-resource-cost svg { width: 17px; height: 22px; }
+@media(max-width:1000px) { .magic-catalog-tabs a { font-size: 18px; } .atlas-reference-open .directory-layout > .magic-catalog-panel { padding: 16px 12px; } .magic-catalog-panel table { min-width: 340px; } }
+/* Final action controls: 26px, half the former 52px controls. */
+.atlas-reference-open :is(.directory-card,.archive-card,.bestiary-page,.magic-parchment-card,.character-parchment-card) { position: relative; padding-top: 38px; }
+.atlas-reference-open .archive-directory .item-wow-card { padding-top: 44px; }
+.atlas-reference-open :is(.directory-card,.archive-card) > button[aria-label^='Редактировать'], .atlas-reference-open :is(.directory-card,.archive-card) > button[aria-label^='Удалить'],
+.atlas-reference-open .character-heading > .event-action { position: absolute; z-index: 5; top: 6px; width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: transparent; font-size: 0; box-shadow: none; }
+.atlas-reference-open :is(.directory-card,.archive-card) > button[aria-label^='Редактировать'], .atlas-reference-open .character-heading > button[aria-label^='Редактировать'] { right: 38px; }
+.atlas-reference-open :is(.directory-card,.archive-card) > button[aria-label^='Удалить'], .atlas-reference-open .character-heading > button[aria-label^='Удалить'] { right: 6px; }
+.atlas-reference-open :is(.magic-card-controls,.bestiary-controls) { position: absolute; right: 6px; top: 6px; z-index: 5; display: flex; gap: 6px; margin: 0; }
+.atlas-reference-open :is(.magic-card-controls,.bestiary-controls) > button { width: 26px; height: 26px; padding: 0; border: 0; background: transparent; font-size: 0; border-radius: 0; }
+.cabinet-home img.atlas-action-icon, img.atlas-action-icon { display: block; width: 26px; height: 26px; object-fit: contain; }
+.atlas-reference-open button[aria-label^='Редактировать']:not(:has(.atlas-action-icon)) { background: url('/icons/card-edit.svg') center / contain no-repeat; }
+.atlas-reference-open button[aria-label^='Удалить']:not(:has(.atlas-action-icon)) { background: url('/icons/card-delete.svg') center / contain no-repeat; }
+.atlas-reference-open .character-heading { position: static; }
+.cabinet-home .study-cover-edit { left: auto; right: 36px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 0; background: transparent; color: transparent; font-size: 0; box-shadow: none; }
+.cabinet-home .study-shelf-delete { right: 6px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 0; background: transparent; color: transparent; font-size: 0; box-shadow: none; }
+.cabinet-home .study-shelf-delete:hover, .cabinet-home .study-cover-edit:hover { background-color: transparent; filter: brightness(1.2); }
+/* The artwork is a square cropped below the transparent square frame. */
+.magic-card-art.magic-card-framed { width: 100%; height: auto; min-height: 0; aspect-ratio: 1; overflow: hidden; padding: 0; isolation: isolate; }
+.magic-card-art.magic-card-framed > img, .magic-card-art.magic-card-framed > span { position: absolute; inset: 5%; width: 90%; height: 90%; max-height: 90%; object-fit: cover; border-radius: 0; clip-path: polygon(4% 0,96% 0,100% 4%,100% 96%,96% 100%,4% 100%,0 96%,0 4%); }
+.magic-card-art.magic-card-framed::after { inset: 0; width: 100%; height: 100%; }
+.atlas-settings-layout section > div[hidden] { display: none; }
+.atlas-settings-layout fieldset audio { display: none; }
+.atlas-settings-layout fieldset input[type='range'] { accent-color: #315c3b; }
+.study-desk-card[data-note-style] { position: absolute; padding-top: 38px; }
+.desk-card-actions { display: flex; gap: 4px; position: absolute; top: 6px; right: 6px; z-index: 3; }
+.desk-card-actions > button { width: 26px; height: 26px; padding: 0; background: none; border: 0; }
+.desk-card-actions > button:hover { filter: brightness(1.2); }
+.study-book-reader { position: relative; }
+.cabinet-home .study-book-reader > :is(.study-reader-edit,.study-delete-book) { position: absolute; top: 6px; width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.cabinet-home .study-book-reader > .study-reader-edit { right: 38px; }
+.cabinet-home .study-book-reader > .study-delete-book { right: 6px; }

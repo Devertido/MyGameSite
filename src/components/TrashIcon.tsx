@@ -1,3 +1,3 @@
 export function TrashIcon() {
-  return <span className="trash-icon" aria-hidden="true" />
+  return <img className="atlas-action-icon" src={`${import.meta.env.BASE_URL}icons/card-delete.svg`} alt="" aria-hidden="true" />
 }

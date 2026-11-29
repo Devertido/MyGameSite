@@ -5,10 +5,10 @@ import { AppliedAbilities, AbilityPicker } from './AbilityPicker'
 import { ClassProgressionDetails, ClassProgressionFields } from './ClassProgression'
 import { ClassIconPicker, ClassName } from './ClassIcon'
 import { MagicCard } from './MagicCard'
+import { MagicCost } from './MagicCost'
 import { validClassIcon } from '../domain/classIcons'
 import { ItemDamage } from './ItemDamage'
 import { parseDamageFormula } from '../domain/itemDamage'
-import { DirectoryImage } from './DirectoryImage'
 import { EditIcon } from './EditIcon'
 import { TrashIcon } from './TrashIcon'
 import { HouseTree } from './HouseTree'
@@ -58,6 +58,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     section === 'dynasties' ? lore.dynasties.find((name) => sameHouse(initialEntry, name)) ?? null : initialEntry ?? null)
   const [spellQuery, setSpellQuery] = useState('')
+  const [spellSortDescending, setSpellSortDescending] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
   const [error, setError] = useState('')
   const archiveSection = section === 'items' || section === 'locations'
@@ -67,7 +68,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
   const powerDetails = abilitySection ? lore.abilityDetails : lore.spellDetails
   const spellDetails = new Map(powerDetails?.map((spell) => [spell.name, spell]))
   const tableEntries = spellSection
-    ? entries.filter((entry) => entryName(entry).toLocaleLowerCase('ru').includes(spellQuery.trim().toLocaleLowerCase('ru')))
+    ? entries.filter((entry) => `${entryName(entry)} ${spellDetails.get(entryName(entry))?.school ?? ''} ${glossaryDescription(lore, abilitySection ? 'abilities' : 'spells', entryName(entry)) ?? ''}`.toLocaleLowerCase('ru').includes(spellQuery.trim().toLocaleLowerCase('ru'))).sort((a, b) => entryName(a).localeCompare(entryName(b), 'ru') * (spellSortDescending ? -1 : 1))
     : entries
   const selected = entries.find((entry) => entryId(entry) === selectedId) ?? entries[0]
   const label = sections.find(([key]) => key === section)?.[1]
@@ -344,23 +345,20 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
           </article>
         })}
         </div>
-        <section className="directory-table" aria-label={label && t(label)}>
+        <section className={`directory-table${spellSection ? ' magic-catalog-panel' : ''}`} aria-label={label && t(label)} style={spellSection ? { '--magic-catalog-paper': `url("${import.meta.env.BASE_URL}spell-elements/catalog-parchment.png")`, '--magic-tab-green': `url("${import.meta.env.BASE_URL}spell-elements/tab-green.png")`, '--magic-tab-idle': `url("${import.meta.env.BASE_URL}spell-elements/tab-idle.png")` } as CSSProperties : undefined}>
+          {spellSection && <nav className="magic-catalog-tabs" aria-label={t('Заклинания и способности')}><a href="#lore?section=spells" aria-current={!abilitySection ? 'page' : undefined}><span>{t('Заклинания')}</span></a><a href="#lore?section=abilities" aria-current={abilitySection ? 'page' : undefined}><span>{t('Способности')}</span></a></nav>}
           <div className="directory-actions">
             <button type="button" onClick={() => { setError(''); setEditing('') }}>{t(abilitySection ? 'Добавить способность' : spellSection ? 'Добавить заклинание' : 'Добавить запись')}</button>
           </div>
-          {spellSection && entries.length > 0 && <label>{t('Поиск ')}<input type="search" value={spellQuery}
-            onChange={(event) => setSpellQuery(event.currentTarget.value)} /></label>}
+          {spellSection && <label className="magic-catalog-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="m15 15 6 6" /></svg><input type="search" value={spellQuery} aria-label={t('Поиск по названию, школе или эффекту')} placeholder={t('Поиск по названию, школе или эффекту…')} onChange={(event) => setSpellQuery(event.currentTarget.value)} /><button type="button" aria-label={t('Очистить поиск')} onClick={() => setSpellQuery('')}>×</button></label>}
           {tableEntries.length > 0 ? (
             <div className="directory-table-scroll">
               <table>
                 <thead><tr>
-                  {spellSection && <th className="directory-image-cell" scope="col">{t('Изображение')}</th>}
-                  <th scope="col">{t("Название")}</th>
+                  <th scope="col" aria-sort={spellSection ? spellSortDescending ? 'descending' : 'ascending' : undefined}>{spellSection ? <button type="button" onClick={() => setSpellSortDescending(!spellSortDescending)}>{t('Название')} {spellSortDescending ? '▼' : '▲'}</button> : t('Название')}</th>
                   {spellSection && <>
-                    <th scope="col">{t('Школа магии')}</th>
-                    <th scope="col">{t('Мана')}</th>
-                    <th scope="col">{t('Компоненты')}</th>
-                    <th scope="col">{t('Краткое описание')}</th>
+                    <th scope="col">{t('Школа')}</th>
+                    <th scope="col">{t('Стоимость')}</th>
                   </>}
                   {section === 'dynasties' && <>
                     <th scope="col">{t('Количество персонажей')}</th>
@@ -377,15 +375,12 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
                   const name = entryName(entry)
                   const spell = spellSection ? spellDetails.get(name) : undefined
                   return <tr key={entryId(entry)} data-selected={entry === selected}>
-                    {spellSection && <DirectoryImage src={spell?.image} />}
                     <td><button className={spellSection ? 'directory-select directory-select-link' : 'directory-select'} type="button" aria-pressed={entry === selected}
                       title={spellSection ? shortWikiDescription(glossaryDescription(lore, abilitySection ? 'abilities' : 'spells', name)) : undefined}
-                      onClick={() => setSelectedId(entryId(entry))}>{section === 'classes' ? <ClassName name={name} lore={lore} /> : name}</button></td>
+                      onClick={() => setSelectedId(entryId(entry))}>{spellSection && <span className="magic-catalog-icon">{spell?.image ? <img src={spell.image} alt="" /> : '✧'}</span>}{section === 'classes' ? <ClassName name={name} lore={lore} /> : name}</button></td>
                     {spellSection && <>
                       <td>{spell?.school || '—'}</td>
-                      <td>{spell?.mana ?? '—'}</td>
-                      <td>{spell?.components.map(t).join(' · ') || '—'}</td>
-                      <td><WikiText text={glossaryDescription(lore, abilitySection ? 'abilities' : 'spells', name) || '—'} /></td>
+                      <td><MagicCost mana={spell?.mana} stamina={spell?.stamina} ability={abilitySection} /></td>
                     </>}
                     {section === 'dynasties' && typeof entry === 'string' && <>
                       <td>{timeline.characters?.filter(({ dynasty }) => sameHouse(dynasty, entry)).length ?? 0}</td>

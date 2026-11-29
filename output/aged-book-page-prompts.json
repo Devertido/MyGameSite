@@ -1,0 +1,6 @@
+{
+  "mode": "built-in image_gen",
+  "prompt": "Use case: ui-mockup. Asset type: reusable nine-slice medieval book page panel for a fantasy worldbuilding website. Draw a single completely BLANK square old book page, front view, perfectly flat orthographic. Light warm ivory parchment in the large empty center with very subtle fiber grain suitable for dark text, delicately browned worn edges, fine small chips and creases, softly rounded stepped cut corners. A thin restrained double brown-gold line follows the page perimeter around 4% inset, small angular line details at the corners, no large decorative flourishes. Like the edges of a well preserved antique illuminated book leaf. The width of the aged border is approximately 8% of the image so it can be used as CSS nine-slice border-image. All corner details confined to outer 10%. Nearly rectangular silhouette, just slight handmade unevenness; no aggressively torn scroll edges. Page occupies 99% canvas, outside corners genuinely transparent alpha. Uniform lighting. No text, letters, icons, illustrations, book spine, curl, cast shadows, wooden surface, UI controls or mockup. Square composition.",
+  "asset": "public/ui/aged-book-page.png",
+  "source": "exec-d82f9d0b-04f7-48a5-b0b9-1a935aca9dd0.png"
+}

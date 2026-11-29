@@ -1,6 +1,8 @@
 import { useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from 'react'
 import { deskSize, moveDeskCard, removeDeskCard, noteStyles, type DeskCard, type Study } from '../domain/study'
 import { NoteStylePicker } from './NoteStylePicker'
+import { EditIcon } from './EditIcon'
+import { TrashIcon } from './TrashIcon'
 import { CreationDialog } from './CreationDialog'
 import { prepareImage } from './prepareImage'
 import { studyImage } from '../studyAssets'
@@ -21,6 +23,7 @@ export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: 
   const dragRef = useRef<Drag | null>(null)
   const panRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
   const viewport = useRef<HTMLDivElement>(null)
+  const inspector = useRef<HTMLElement>(null)
   const imageInput = useRef<HTMLInputElement>(null)
   const undoRef = useRef<Study[]>([])
   const [undoCount, setUndoCount] = useState(0)
@@ -35,7 +38,7 @@ export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: 
     const previous = undoRef.current.pop()
     if (previous) { onChange(previous); setUndoCount(undoRef.current.length) }
   }
-  function beginCard(event: PointerEvent<HTMLButtonElement>, card: DeskCard) {
+  function beginCard(event: PointerEvent<HTMLElement>, card: DeskCard) {
     if (event.button !== 0) return
     if (mode === 'pan') return
     event.stopPropagation()
@@ -50,7 +53,7 @@ export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: 
     dragRef.current = { id: card.id, startX: event.clientX, startY: event.clientY, card, current: card }
     setDrag(dragRef.current)
   }
-  function moveCard(event: PointerEvent<HTMLButtonElement>) {
+  function moveCard(event: PointerEvent<HTMLElement>) {
     const current = dragRef.current
     if (!current) return
     current.current = moveDeskCard(current.card, current.card.x + (event.clientX - current.startX) / zoom, current.card.y + (event.clientY - current.startY) / zoom)
@@ -141,12 +144,13 @@ export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: 
                 </g>
               })}
             </svg>
-            {cards.map(card => <button type="button" key={card.id} data-note-style={card.noteStyle ?? 'note'} className={`study-desk-card${card.id === selectedId ? ' study-desk-card-selected' : ''}${card.id === linkStart ? ' study-link-start' : ''}`}
+            {cards.map(card => <div role="button" tabIndex={0} key={card.id} data-note-style={card.noteStyle ?? 'note'} className={`study-desk-card${card.id === selectedId ? ' study-desk-card-selected' : ''}${card.id === linkStart ? ' study-link-start' : ''}`}
               style={{ left: card.x, top: card.y }} aria-label={`Карточка «${card.title}»`} onPointerDown={e => beginCard(e, card)} onPointerMove={moveCard}
-              onPointerUp={finishCard} onPointerCancel={() => { dragRef.current = null; setDrag(null) }} onClick={event => { if (event.detail === 0) activateCard(card) }}>
+              onPointerUp={finishCard} onPointerCancel={() => { dragRef.current = null; setDrag(null) }} onKeyDown={event => { if (event.target !== event.currentTarget) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activateCard(card) } }}>
+              <div className="desk-card-actions" onPointerDown={event => event.stopPropagation()}><button type="button" aria-label={`Редактировать заметку «${card.title}»`} onClick={() => { setSelectedId(card.id); requestAnimationFrame(() => inspector.current?.querySelector<HTMLInputElement>('input[name="title"]')?.focus()) }}><EditIcon /></button><button type="button" aria-label={`Удалить заметку «${card.title}»`} onClick={() => { change(removeDeskCard(study, card.id)); if (selectedId === card.id) setSelectedId(null); setLinkStart(null) }}><TrashIcon /></button></div>
               <span className="study-card-pin" aria-hidden="true" />
               {card.image && <img src={cardImage(card.image)} alt="" draggable={false} />}<strong>{card.title}</strong><span>{card.text}</span>
-            </button>)}
+            </div>)}
             {!study.cards.length && <div className="study-empty-desk"><h2>Ваш рабочий стол</h2><p>Добавьте первую карточку или заметку.</p></div>}
           </div>
         </div>
@@ -155,7 +159,7 @@ export function StudyDesk({ study, onChange }: { study: Study; onChange: (next: 
         <output>{Math.round(zoom * 100)} %</output><button aria-label="Увеличить масштаб" disabled={zoom >= 1.4} onClick={() => setZoom(z => Math.min(1.4, +(z + 0.1).toFixed(1)))}>＋</button>
         <button aria-label="Вернуть начальный вид" onClick={() => { setZoom(0.8); viewport.current?.scrollTo(0, 0) }}>⛶</button></div>
       {mode === 'link' && <p className="study-link-hint" role="status">{linkStart ? 'Теперь выберите вторую карточку' : 'Выберите первую карточку для связи'}</p>}
-      <aside className="study-desk-inspector study-parchment" aria-label="Выбранная карточка">
+      <aside ref={inspector} className="study-desk-inspector study-parchment" aria-label="Выбранная карточка">
         <header><h2>▤ Карточка</h2>{selected && <button aria-label="Снять выделение" onClick={() => setSelectedId(null)}>×</button>}</header>
         {selected ? <form key={`${selected.id}:${selected.title}:${selected.x}:${selected.y}`} onSubmit={saveCard} className="study-card-edit">
           {selected.image && <img className="study-inspector-image" src={cardImage(selected.image)} alt="" />}

@@ -16,6 +16,22 @@ import { timelineSnapshot, deleteTimeline, exportTimeline, importTimeline, loadT
 import { appliedAbilityEffects, effectiveSpeed, emptyLore, legacyBeastSpeed, raceDetailsFor, parseRaceMeasure, readRaceMeasure, removeMissingLoreLinks } from '../src/domain/lore.ts'
 import { addHouseRelationship, childSurname, houseGenerations, layoutHouseRows, removeHouseRelationship } from '../src/domain/houseTree.ts'
 
+test('Иконка класса, основные характеристики и тексты компонентов переживают резервную копию', () => {
+  const { daysPerYear, ...calendar } = standardYear
+  const timeline = { name: 'Проверка', startYear: -10, endYear: 100, daysPerYear,
+    calendars: [{ ...calendar, name: 'Основной', era: { systemAnchorYear: 0, calendarAnchorYear: 0, hasYearZero: true } }],
+    lore: { ...emptyLore, classes: ['Воин'], classBadges: [{ name: 'Воин', icon: 'file:warrior.png' }],
+      classPrimaryAbilities: [{ name: 'Воин', abilities: ['strength', 'constitution'] }],
+      spells: ['Свет'], spellDetails: [{ name: 'Свет', image: '', mana: 10, components: ['Слово'], componentTexts: { Слово: 'Игнис!' } }] } }
+  assert.deepEqual(importTimeline(exportTimeline(timeline)), timeline)
+  const invalid = structuredClone(timeline)
+  invalid.lore.classBadges[0].icon = 'file:../outside.png'
+  assert.throws(() => importTimeline(exportTimeline(invalid)))
+  invalid.lore.classBadges[0].icon = 'warrior'
+  invalid.lore.classPrimaryAbilities[0].abilities.push('strength')
+  assert.throws(() => importTimeline(exportTimeline(invalid)))
+})
+
 const era = { systemAnchorYear: 100, calendarAnchorYear: 1, hasYearZero: false }
 
 test('Местные годы до и после точки отсчёта без года 0', () => {

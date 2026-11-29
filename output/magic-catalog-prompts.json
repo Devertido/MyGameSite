@@ -1,0 +1,20 @@
+{
+  "generator": "built-in image_gen",
+  "assets": [
+    {
+      "id": "catalog-parchment",
+      "hint": "Generated images are saved to C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf as C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-fb2bb78f-7dc9-4987-947b-a87649e24d1e.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "prompt": "Production UI asset in refined realistic painterly medieval fantasy Atlas style. A tall portrait 4:5 blank aged ivory parchment panel for a fantasy spell catalogue. Subtle softly mottled paper grain, clean bright cream center for readable dark text, darker aged perimeter, refined thin double antique gold border inset from edges with tiny sculpted corner flourishes, slightly uneven outer paper silhouette. No text, no drawings, no table, no input fields. Front on, perfectly flat. Actual transparent alpha outside the object, full shape visible, no lettering, no watermark, no surrounding scene, no mockup."
+    },
+    {
+      "id": "tab-green",
+      "hint": "Generated images are saved to C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf as C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-dead1ed5-c04e-41ca-ade3-5220c03ea4c3.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "prompt": "Production UI asset in refined realistic painterly medieval fantasy Atlas style. A wide horizontal 5:1 medieval fantasy UI tab button, deep forest green leather center with subtle fine texture, thin double antique brass-gold raised border and stepped chamfered corners, no text or symbols, clean clear center. Front on, perfectly flat. Actual transparent alpha outside the object, full shape visible, no lettering, no watermark, no surrounding scene, no mockup."
+    },
+    {
+      "id": "tab-idle",
+      "hint": "Generated images are saved to C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf as C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-c2649bfe-b547-4a29-9101-c750b3283f6b.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link.",
+      "prompt": "Production UI asset in refined realistic painterly medieval fantasy Atlas style. A wide horizontal 5:1 medieval fantasy UI tab button matching the same green button shape, warm ivory parchment center with subtle fine texture, thin double antique brass-gold raised border and stepped chamfered corners, no text or symbols, clean clear center. Front on, perfectly flat. Actual transparent alpha outside the object, full shape visible, no lettering, no watermark, no surrounding scene, no mockup."
+    }
+  ]
+}

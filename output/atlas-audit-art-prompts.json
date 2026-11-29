@@ -1,0 +1,23 @@
+{
+  "wood": {
+    "prompt": "An exact 3840 by 2160 pixel 4K landscape texture asset. Top-down orthographic close-up of a single uninterrupted aged dark walnut writing desk surface. Rich dark warm chestnut brown and subtle black-brown grain, refined antique library furniture, calm horizontal woodgrain, natural fine pores and worn satin finish, minimal knots, low contrast so UI cards remain prominent. Absolutely uniform lighting without vignette, shadows, glare, perspective, objects, lettering, border or seams. Fine material detail, hand-painted realistic fantasy game art texture, not overly orange. Cover entire frame edge to edge.",
+    "hint": "Generated images are saved to C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf as C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-f09bda07-4431-4b11-a093-b338298e65dc.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link."
+  },
+  "frame": {
+    "prompt": "A square 1:1 ornate antique brass and gold double-line frame for a medieval fantasy spell icon. Thin sculpted bevel, stepped corners, subtle fine engraving, restrained burgundy leather pennant hanging just inside upper left, no symbol or lettering. Frame extends close to all four canvas edges with very small outer margins. Exact square outer silhouette, center opening genuinely alpha transparent, outside genuinely alpha transparent. No inner illustration, no background, no paper. Elegant realistic hand-painted game UI frame, readable at 300px.",
+    "hint": "Generated images are saved to C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf as C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-e686e185-fdbd-4660-8206-b0e58ec0db03.png by default.\nIf you need to use a generated image at another path, copy it and leave the original in place unless the user explicitly asks you to delete it.\nThe generated image is already displayed to the user. There is no need to render it in the final response as a Markdown image or file link."
+  },
+  "woodOutput": {
+    "path": "public/study/walnut-4k.png",
+    "width": 3840,
+    "height": 2160,
+    "nativeWidth": 1672,
+    "nativeHeight": 941,
+    "method": "HighQualityBicubic upscale"
+  },
+  "frameOutput": {
+    "path": "public/spell-elements/illustration-frame-square.png",
+    "width": 1254,
+    "height": 1254
+  }
+}
