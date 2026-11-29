@@ -65,9 +65,12 @@
 .reference-section-items .item-reference-intro { display: grid; grid-template-columns: minmax(120px, .86fr) minmax(0, 1.3fr); align-items: start; gap: 18px; }
 .reference-section-items .item-reference-art {
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   width: 100%;
-  aspect-ratio: .86;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
   box-sizing: border-box;
   background: #1a242b;
   border: 6px solid transparent;
