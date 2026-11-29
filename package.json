@@ -1,7 +1,7 @@
 {
   "name": "mygamesite",
   "private": true,
-  "version": "0.0.120",
+  "version": "0.0.123",
   "type": "module",
   "scripts": {
     "predev": "node scripts/class-icon-catalog.mjs",
@@ -25,6 +25,9 @@
     "vite": "^8.3.6"
   }
 }
+
+
+
 
 
 

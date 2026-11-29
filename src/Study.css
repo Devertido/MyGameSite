@@ -517,3 +517,19 @@ img.rpg-class-image, .cabinet-home img.rpg-class-image { object-fit: contain; di
 .class-icon-builtins { margin-top: 15px; }
 .class-icon-builtins > div { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
 .class-icon-save-hint { color: #685034; font-size: 13px; }
+.class-primary-abilities > div { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.class-primary-abilities label { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid #ad8d57; border-radius: 5px; background: #f5e6c5; color: #352515; }
+.class-primary-abilities label:has(input:checked) { color: #fff0ca; background: #2f5037; border-color: #9d9b61; }
+.class-primary-abilities input { accent-color: #31593c; }
+.reference-section-characters .atlas-reference-back, .reference-section-characters .section-page > h1 { display: none; }
+@media(max-width:600px) { .class-primary-abilities > div { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.spell-component-icon, .cabinet-home .spell-component-icon { display: inline-block; width: 34px; height: 34px; object-fit: contain; flex: 0 0 auto; vertical-align: middle; }
+.magic-component-cards li > div { align-items: center; }
+.spell-component-editor-row > button { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.spell-component-editor-row > button .spell-component-icon { width: 26px; height: 26px; }
+.spell-component-editor-row > button[aria-pressed='true'] .spell-component-icon { filter: brightness(0) saturate(100%) invert(91%) sepia(22%) saturate(431%) hue-rotate(349deg); }
+.magic-card-art.magic-card-framed { position: relative; border: 0; border-radius: 0; padding: 10px; box-sizing: border-box; overflow: visible; background: transparent; }
+.magic-card-framed::after { content: ''; position: absolute; inset: 0; z-index: 1; background: var(--spell-image-frame) center / 100% 100% no-repeat; pointer-events: none; }
+.magic-card-framed > img { border-radius: 7px; object-fit: cover; }
+.magic-card-framed > span { display: grid; place-items: center; width: 100%; height: 100%; background: radial-gradient(#596449,#213627); border-radius: 7px; }
+.reference-section-spells .directory-image-cell img, .reference-section-abilities .directory-image-cell img { border: 3px double #b28d4d; border-radius: 8px 2px; box-shadow: 0 2px 4px #5e3f2455; }

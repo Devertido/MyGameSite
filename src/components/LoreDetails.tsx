@@ -6,6 +6,7 @@ import { AbilityFields } from './AbilityScores'
 import { useState } from 'react'
 import { parseRaceMeasure, spellComponents, spellTimeUnits, type SpellDuration, type RaceMeasure, type RaceDetails, type SpellDetails } from '../domain/lore'
 import { ImageField } from './ImageField'
+import { SpellComponentIcon } from './SpellComponentIcon'
 
 const raceMeasures = [
   ['lifespan', 'Срок жизни', 'лет'],
@@ -75,7 +76,7 @@ export function SpellFields({ spell, ability = false }: { spell?: SpellDetails; 
         {spellComponents.map((component) => <div className="spell-component-editor-row" key={component}><button type="button" className="lore-toggle"
           aria-pressed={components.includes(component)} onClick={() => setComponents((current) =>
             current.includes(component) ? current.filter((item) => item !== component) : [...current, component])}>
-          {t(component)}
+          <SpellComponentIcon component={component} />{t(component)}
         </button><label><span className="sr-only">{t(component)}: описание компонента</span><input name={'component-text-' + component} defaultValue={spell?.componentTexts?.[component] ?? ''} maxLength={500} aria-label={t(component) + ': описание компонента'} placeholder={component === 'Слово' ? 'Например: «Игнис!»' : component === 'Реагент' ? 'Например: сера (щепоть)' : 'Например: выброс ладони вперёд'} /></label></div>)}
       </div>
       {components.map((component) => <input key={component} type="hidden" name="components" value={component} />)}

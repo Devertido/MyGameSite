@@ -16,7 +16,7 @@ import { t } from '../i18n.ts'
 import { MovementFields } from './MovementFields'
 import { BestiaryCard, BeastCombatFields } from './BestiaryCard'
 import { AbilityBonuses, AbilityFields } from './AbilityScores'
-import { readAbilityScores } from '../domain/abilities'
+import { abilities, readAbilityScores } from '../domain/abilities'
 import { ImageField } from './ImageField'
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { MagicDetails, RaceFields, SpellFields } from './LoreDetails'
@@ -163,6 +163,8 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
           entry.dynasty === editing ? { ...entry, dynasty: name } : entry)
       }
       if (section === 'classes') {
+        const primary = abilities.filter(([key]) => data.getAll('class-primary-ability').includes(key)).map(([key]) => key)
+        next.classPrimaryAbilities = [...(lore.classPrimaryAbilities ?? []).filter(entry => entry.name !== editing && entry.name !== name), { name, abilities: primary }]
         const icon = read('class-icon')
         next.classBadges = [...(lore.classBadges ?? []).filter(entry => entry.name !== editing && entry.name !== name), ...(validClassIcon(icon) ? [{ name, icon }] : [])]
         const levels = JSON.parse(read('class-levels') || '[]')
@@ -237,7 +239,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
         surnameDetails: lore.surnameDetails?.map((entry) =>
         entry.dynasty === id ? { ...entry, dynasty: undefined } : entry) } : {}),
       ...(section === 'races' ? { raceDetails: lore.raceDetails?.filter((entry) => entry.name !== id) } : {}),
-      ...(section === 'classes' ? { classProgression: lore.classProgression?.filter((entry) => entry.name !== id), classBadges: lore.classBadges?.filter(entry => entry.name !== id) } : {}),
+      ...(section === 'classes' ? { classProgression: lore.classProgression?.filter((entry) => entry.name !== id), classBadges: lore.classBadges?.filter(entry => entry.name !== id), classPrimaryAbilities: lore.classPrimaryAbilities?.filter(entry => entry.name !== id) } : {}),
       ...(section === 'spells' ? { spellDetails: lore.spellDetails?.filter((entry) => entry.name !== id),
         classProgression: lore.classProgression?.map((entry) => ({
           ...entry, levels: entry.levels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell !== id) })),
@@ -327,6 +329,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
             {raceEffects && <AppliedAbilities effects={raceEffects} showStats />}
             {section === 'classes' && <ClassProgressionDetails
               levels={lore.classProgression?.find((entry) => entry.name === name)?.levels ?? []} />}
+            {section === 'classes' && !!lore.classPrimaryAbilities?.find(entry => entry.name === name)?.abilities.length && <p><strong>Основные характеристики</strong> · {abilities.filter(([key]) => lore.classPrimaryAbilities?.find(entry => entry.name === name)?.abilities.includes(key)).map(([, title]) => t(title)).join(', ')}</p>}
             {details?.dynasty && <p><strong>{t("Род")}</strong> · {details.dynasty}</p>}
             {details?.usage && <p className="archive-copy"><strong>{t("Значение и правила ношения")}</strong><br /><WikiText text={details.usage} /></p>}
             {typeof entry !== 'string' && 'fields' in entry && traditionKind && (
@@ -408,6 +411,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
           <form onSubmit={submit}>
             <p><label>{t("Название ")}<input name="name" required defaultValue={tradition?.name ?? beast?.name ?? editing} /></label></p>
             {section === 'classes' && <ClassIconPicker key={editing} initial={lore.classBadges?.find(entry => entry.name === editing)?.icon} />}
+            {section === 'classes' && <fieldset className="class-primary-abilities"><legend>Основные характеристики класса</legend><p>Можно выбрать несколько характеристик.</p><div>{abilities.map(([key, title]) => <label key={key}><input type="checkbox" name="class-primary-ability" value={key} defaultChecked={lore.classPrimaryAbilities?.find(entry => entry.name === editing)?.abilities.includes(key) ?? false} />{t(title)}</label>)}</div></fieldset>}
             {isGlossarySection(section) && (
               <p><label>{t("Описание")}<br /><textarea name="description" rows={4}
                 defaultValue={glossaryDescription(lore, section, editing)} /></label></p>

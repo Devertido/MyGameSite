@@ -170,6 +170,7 @@ export type ClassLevel = { level: number; skills: string; abilities: string; spe
 export type ClassProgression = { name: string; levels: ClassLevel[] }
 
 export type WorldLore = {
+  classPrimaryAbilities?: { name: string; abilities: (keyof AbilityScores)[] }[]
   classBadges?: { name: string; icon: string }[]
   classProgression?: ClassProgression[]
   bestiary?: Beast[]
@@ -255,6 +256,7 @@ export function validLore(value: unknown, timeline: Timeline): value is WorldLor
         typeof entry.name === 'string' && typeof entry.text === 'string' &&
         (value[entry.section] as string[] | undefined)?.includes(entry.name)))) return false
   if ([value.classes, value.spells, value.abilities].some((items) => items !== undefined && !strings(items))) return false
+  if (value.classPrimaryAbilities !== undefined && (!Array.isArray(value.classPrimaryAbilities) || !value.classPrimaryAbilities.every(entry => record(entry) && typeof entry.name === 'string' && (value.classes as string[] | undefined)?.includes(entry.name) && Array.isArray(entry.abilities) && entry.abilities.every(key => abilities.some(([ability]) => ability === key)) && new Set(entry.abilities).size === entry.abilities.length) || new Set(value.classPrimaryAbilities.map(entry => entry.name)).size !== value.classPrimaryAbilities.length)) return false
   if (value.classBadges !== undefined && (!Array.isArray(value.classBadges) || !value.classBadges.every(entry => record(entry) && typeof entry.name === 'string' && (value.classes as string[] | undefined)?.includes(entry.name) && validClassIcon(entry.icon)) || new Set(value.classBadges.map(entry => entry.name)).size !== value.classBadges.length)) return false
   const locations = new Set(timeline.locations?.map(({ id }) => id))
   const names = value.surnames as string[]
