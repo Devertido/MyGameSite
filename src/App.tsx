@@ -3,7 +3,6 @@ import { sameHouse } from './domain/houseTree'
 import { t } from './i18n.ts'
 import { useRef, useState, type FormEvent } from 'react'
 import { StatusFilter } from './components/EntryMedia'
-import type { EntryStatus } from './domain/timeline'
 import { createPortal } from 'react-dom'
 import { TrashIcon } from './components/TrashIcon'
 import { displayCalendarName, displayMonthName, displayWeekdayName, standardYear, validateMonths, validateWeek } from './domain/calendar'
@@ -21,7 +20,6 @@ import { calendarDay, validateEvent, validateTimelineBounds, type Timeline, type
 import { deleteTimeline, exportAtlas, exportTimeline, previewBackup, saveTimelineCopies, loadTimelines, rememberSelection, restoreSelection, saveTimeline, timelineSnapshot } from './data/timelineStorage'
 
 function App({ backupTools, english, page, eventYear, eventId, characterId, organizationId, entryId, loreSection, familyOpen, chronicle = false, independentReference = false }: { backupTools: HTMLDivElement | null; english: boolean; page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'; loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string; chronicle?: boolean; independentReference?: boolean }) {
-  const [entryFilter, setEntryFilter] = useState<EntryStatus | 'all'>('all')
   const [backupMessage, setBackupMessage] = useState('')
   const [backupPreview, setBackupPreview] = useState<Timeline[] | null>(null)
   const backupDialogRef = useRef<HTMLDialogElement>(null)
@@ -715,19 +713,7 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
         <button type="button" onClick={confirmBackup}>{t("Импортировать копии")}</button>
       </dialog>
       {page !== 'timeline' && backupMessage && <p className="backup-status" role="status">{backupMessage}</p>}
-      {selected && page !== 'lore' && (
-        <div className="entry-filter">
-          <label>{t("Показывать ")}<select value={entryFilter} onChange={(event) => {
-            const status = event.currentTarget.value
-            setEntryFilter(status === 'canon' || status === 'draft' ? status : 'all')
-          }}>
-            <option value="all">{t("Все записи")}</option>
-            <option value="canon">{t("Канон")}</option>
-            <option value="draft">{t("Черновики")}</option>
-          </select></label>
-        </div>
-      )}
-      <StatusFilter.Provider value={entryFilter}>
+      <StatusFilter.Provider value="all">
         <WikiLinksProvider timeline={selected?.timeline}>{renderPage()}</WikiLinksProvider>
       </StatusFilter.Provider>
     </>

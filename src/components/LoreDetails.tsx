@@ -71,12 +71,12 @@ export function SpellFields({ spell, ability = false }: { spell?: SpellDetails; 
     </label></p>}
     <fieldset>
       <legend>{t(ability ? 'Компоненты способности' : 'Компоненты заклинания')}</legend>
-      <div className="directory-actions">
-        {spellComponents.map((component) => <button type="button" key={component} className="lore-toggle"
+      <div className="spell-component-editor">
+        {spellComponents.map((component) => <div className="spell-component-editor-row" key={component}><button type="button" className="lore-toggle"
           aria-pressed={components.includes(component)} onClick={() => setComponents((current) =>
             current.includes(component) ? current.filter((item) => item !== component) : [...current, component])}>
           {t(component)}
-        </button>)}
+        </button><label><span className="sr-only">{t(component)}: описание компонента</span><input name={'component-text-' + component} defaultValue={spell?.componentTexts?.[component] ?? ''} maxLength={500} aria-label={t(component) + ': описание компонента'} placeholder={component === 'Слово' ? 'Например: «Игнис!»' : component === 'Реагент' ? 'Например: сера (щепоть)' : 'Например: выброс ладони вперёд'} /></label></div>)}
       </div>
       {components.map((component) => <input key={component} type="hidden" name="components" value={component} />)}
     </fieldset>

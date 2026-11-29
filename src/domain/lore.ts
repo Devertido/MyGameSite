@@ -41,6 +41,7 @@ export type SpellDetails = {
   mana: number | null
   stamina?: number
   components: SpellComponent[]
+  componentTexts?: Partial<Record<SpellComponent, string>>
   school?: string
   damageFormula?: string
   castingTime?: SpellDuration
@@ -300,6 +301,7 @@ export function validLore(value: unknown, timeline: Timeline): value is WorldLor
         new Set(value.classProgression.map(({ name }) => name)).size !== value.classProgression.length) return false
   }
   const validPowerDetails = (entry: Record<string, unknown>) =>
+    (entry.componentTexts === undefined || (record(entry.componentTexts) && Object.entries(entry.componentTexts).every(([key, text]) => spellComponents.some(component => component === key) && typeof text === 'string' && text.length <= 500))) &&
     (entry.school === undefined || (typeof entry.school === 'string' && entry.school.length <= 120)) &&
     (entry.damageFormula === undefined || (typeof entry.damageFormula === 'string' && Boolean(parseDamageFormula(entry.damageFormula)))) &&
     (entry.castingTime === undefined || validSpellDuration(entry.castingTime)) &&

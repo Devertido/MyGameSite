@@ -202,6 +202,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
             statBonuses: readAbilityScores(data, 'power-stat-'),
           } : {}),
           components: spellComponents.filter((component) => data.getAll('components').includes(component)),
+          componentTexts: Object.fromEntries(spellComponents.map(component => [component, read('component-text-' + component)])),
         }]
       }
       if (section === 'races') {

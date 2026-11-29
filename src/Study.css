@@ -495,3 +495,14 @@ svg.rpg-class-icon, .cabinet-home svg.rpg-class-icon { width: 1.25em; height: 1.
 .study-desk-card[data-note-style='link-label'] { background-image: var(--desk-link-label); padding: 18px; }
 .study-desk-card[data-note-style='link-label'] strong { font-size: 20px; }
 .study-desk-card[data-note-style]:hover { background-color: transparent; filter: drop-shadow(2px 5px 4px #0007) brightness(1.04); }
+.spell-component-editor { display: grid; gap: 10px; margin: 10px 0; }
+.spell-component-editor-row { display: grid; grid-template-columns: 140px minmax(0,1fr); gap: 12px; align-items: center; }
+.creation-dialog .spell-component-editor-row > button { min-height: 45px; background: linear-gradient(#fff2d5,#dcc095); color: #46301c; border: 1px solid #ad8d57; box-shadow: inset 0 0 0 2px #f5e2bd; }
+.creation-dialog .spell-component-editor-row > button[aria-pressed='true'] { background: linear-gradient(#3d6746,#1e402b); color: #fff0cd; border-color: #77905b; box-shadow: inset 0 0 0 2px #315039; }
+.spell-component-editor-row > label { min-width: 0; }
+.spell-component-editor-row input { box-sizing: border-box; width: 100%; min-height: 45px; padding: 9px 12px; font: 16px Georgia,serif; }
+.spell-component-editor-row .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.magic-component-cards li > div { display: flex; justify-content: center; align-items: center; gap: 10px; }
+.magic-component-cards li > div > svg { width: 30px; height: 30px; color: #6d3c24; }
+.magic-component-cards li p { margin: 10px 3px 0; font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; color: #3f2e1b; }
+@media(max-width:600px) { .spell-component-editor-row { grid-template-columns: 110px minmax(0,1fr); gap: 8px; } }
