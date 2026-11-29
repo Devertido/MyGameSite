@@ -14,6 +14,8 @@ export function ObsidianImport({ onClose, onImport }: {
   const [preview, setPreview] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [pastedMarkdown, setPastedMarkdown] = useState('')
+  const [pastedTitle, setPastedTitle] = useState('')
   const links = useMemo(() => obsidianLinks(notes), [notes])
   const visibleLinks = links.filter(({ source, target }) => selected.includes(source) && selected.includes(target))
   const linkKey = ({ source, index }: { source: string; index: number }) => JSON.stringify([source, index])
@@ -57,6 +59,18 @@ export function ObsidianImport({ onClose, onImport }: {
     }
   }
 
+  function previewMarkdown() {
+    setError('')
+    if (!pastedMarkdown.trim()) { setError(t('Вставьте текст Markdown.')); return }
+    if (pastedMarkdown.length > 100_000) { setError(t('Текст заметки не может быть длиннее 100 000 символов.')); return }
+    const heading = pastedMarkdown.match(/^#\s+(.+)$/m)?.[1]?.trim()
+    const title = pastedTitle.trim() || heading || t('Заметка')
+    if (title.length > 200) { setError(t('Название заметки не может быть длиннее 200 символов.')); return }
+    const path = 'вставленная-заметка.md'
+    setNotes([{ path, title, body: pastedMarkdown }])
+    setSelected([path]); setExcludedLinks([]); setPreview(path)
+  }
+
   return (
     <CreationDialog onCancel={onClose}>
       <h2 id="creation-dialog-title">{t("Импорт из Obsidian")}</h2>
@@ -64,6 +78,14 @@ export function ObsidianImport({ onClose, onImport }: {
         onChange={(event) => void loadFiles(event.currentTarget.files)} /></label></p>
       <p><label>{t("Папка заметок ")}<input type="file" {...{ webkitdirectory: "" }} disabled={busy}
         onChange={(event) => void loadFiles(event.currentTarget.files)} /></label></p>
+      <details className="obsidian-paste">
+        <summary>{t('Вставить Markdown')}</summary>
+        <p><label>{t('Название заметки')}<br /><input aria-label={t('Название заметки')} value={pastedTitle} maxLength={200} disabled={busy}
+          placeholder={t('Необязательно: иначе возьмём первый заголовок')} onChange={event => setPastedTitle(event.currentTarget.value)} /></label></p>
+        <p><label>{t('Текст Markdown')}<br /><textarea aria-label={t('Текст Markdown')} rows={8} value={pastedMarkdown} disabled={busy}
+          placeholder={'# ' + t('Заметка')} onChange={event => setPastedMarkdown(event.currentTarget.value)} /></label></p>
+        <button type="button" disabled={busy} onClick={previewMarkdown}>{t('Предпросмотр заметки')}</button>
+      </details>
       {notes.length > 0 && (
         <>
           <fieldset>

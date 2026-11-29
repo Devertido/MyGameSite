@@ -15,11 +15,12 @@ import { TimelineScale } from './components/TimelineScale'
 import { LorePage } from './components/LorePage'
 import { removeMissingLoreLinks, updateAbilityNames } from './domain/lore'
 import { hasReference, readReference, writeReference, referenceId } from './data/referenceStorage'
+import { loadWorldLibrary, notifyWorldLibrary } from './data/worldLibrary'
 import { validateCalendarEra } from './domain/calendarYear'
 import { calendarDay, validateEvent, validateTimelineBounds, type Timeline, type TimelineCalendar, type TimelineEvent, type TimelineCharacter } from './domain/timeline'
 import { deleteTimeline, exportAtlas, exportTimeline, previewBackup, saveTimelineCopies, loadTimelines, rememberSelection, restoreSelection, saveTimeline, timelineSnapshot } from './data/timelineStorage'
 
-function App({ backupTools, english, page, eventYear, eventId, characterId, organizationId, entryId, loreSection, familyOpen, chronicle = false, independentReference = false }: { backupTools: HTMLDivElement | null; english: boolean; page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'; loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string; chronicle?: boolean; independentReference?: boolean }) {
+function App({ backupTools, english, page, eventYear, eventId, characterId, organizationId, entryId, loreSection, familyOpen, chronicle = false, independentReference = false, worldId, onWorldChange }: { backupTools: HTMLDivElement | null; english: boolean; page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'; loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string; chronicle?: boolean; independentReference?: boolean; worldId?: string; onWorldChange?: (id: string) => void }) {
   const [backupMessage, setBackupMessage] = useState('')
   const [backupPreview, setBackupPreview] = useState<Timeline[] | null>(null)
   const backupDialogRef = useRef<HTMLDialogElement>(null)
@@ -37,15 +38,18 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
   const [weekdays, setWeekdays] = useState([{ id: 1, name: '' }])
   const [library, setLibrary] = useState(() => {
     try {
-      const { entries, skipped } = loadTimelines()
+      const { entries, skipped } = worldId === undefined ? loadTimelines() : loadWorldLibrary()
       const warning = skipped ? `${t("Не удалось прочитать записей: ")}${skipped}.` : ''
-      if (independentReference && (!entries.length || hasReference())) return { entries: [{ id: referenceId, timeline: readReference() }], warning }
+      if (worldId === undefined && independentReference && (!entries.length || hasReference())) return { entries: [{ id: referenceId, timeline: readReference() }], warning }
       return { entries, warning }
     } catch {
       return { entries: [], warning: t('Локальное хранилище недоступно.') }
     }
   })
-  const [selection, setSelection] = useState(() => restoreSelection(library.entries))
+  const [selection, setSelection] = useState(() => {
+    const saved = restoreSelection(library.entries)
+    return worldId !== undefined ? { id: worldId, calendarIndex: saved.id === worldId ? saved.calendarIndex : 0 } : saved
+  })
   const { id: selectedId, calendarIndex } = selection
   const selected = library.entries.find(({ id }) => id === selectedId)
   const [message, setMessage] = useState('')
@@ -61,6 +65,7 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
     const selection = { id, calendarIndex }
     setSelection(selection)
     rememberSelection(selection)
+    onWorldChange?.(id)
   }
 
   function openForm(entry?: NonNullable<typeof selected>, index = calendarIndex) {
@@ -162,7 +167,7 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
     try {
       id = editing?.id ?? crypto.randomUUID()
       if (editing) {
-        const latest = loadTimelines().entries.find((entry) => entry.id === id)
+        const latest = id === referenceId ? { id, timeline: readReference() } : loadTimelines().entries.find((entry) => entry.id === id)
         if (!latest || timelineSnapshot(latest.timeline) !== timelineSnapshot(editing.timeline)) {
           setMessage(t('Таймлайн изменился в другой вкладке. Обновите страницу перед сохранением.'))
           return
@@ -185,10 +190,11 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
     selectTimeline(id, original ? editCalendarIndex : 0)
     setMessage('')
     dialogRef.current?.close()
+    notifyWorldLibrary()
   }
 
   function deleteSelectedTimeline() {
-    if (!selected) return
+    if (!selected || selected.id === referenceId) return
 
     try {
       deleteTimeline(selected.id)
@@ -203,6 +209,7 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
     setDeleteError('')
     deleteDialogRef.current?.close()
     createButtonRef.current?.focus()
+    notifyWorldLibrary()
   }
 
   function saveSelectedContent(update: (timeline: Timeline) => Timeline) {
@@ -225,6 +232,7 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
       ...current,
       entries: current.entries.map((item) => item.id === id ? { id, timeline } : item),
     }))
+    notifyWorldLibrary()
   }
 
   function placeEvent(id: string) {
@@ -487,7 +495,7 @@ function App({ backupTools, english, page, eventYear, eventId, characterId, orga
           {selected && (
             <button type="button" title={t("Изменить настройки текущего таймлайна")} onClick={() => openForm(selected)}>{t("Настройки таймлайна")}</button>
           )}
-          {selected && (
+          {selected && selected.id !== referenceId && (
             <button className="timeline-delete" type="button" aria-label={t("Удалить текущий таймлайн")} title={t("Удалить текущий таймлайн")} onClick={() => {
               setDeleteError('')
               deleteDialogRef.current?.showModal()

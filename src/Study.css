@@ -564,15 +564,15 @@ img.rpg-class-image, .cabinet-home img.rpg-class-image { width: 24px; height: 24
 /* Final action controls: 26px, half the former 52px controls. */
 .atlas-reference-open :is(.directory-card,.archive-card,.bestiary-page,.magic-parchment-card,.character-parchment-card) { position: relative; padding-top: 38px; }
 .atlas-reference-open .archive-directory .item-wow-card { padding-top: 44px; }
-.atlas-reference-open :is(.directory-card,.archive-card) > button[aria-label^='Редактировать'], .atlas-reference-open :is(.directory-card,.archive-card) > button[aria-label^='Удалить'],
+.atlas-reference-open :is(.directory-card,.archive-card) > button:is([aria-label^='Редактировать'],[aria-label^='Edit']), .atlas-reference-open :is(.directory-card,.archive-card) > button:is([aria-label^='Удалить'],[aria-label^='Delete']),
 .atlas-reference-open .character-heading > .event-action { position: absolute; z-index: 5; top: 6px; width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: transparent; font-size: 0; box-shadow: none; }
-.atlas-reference-open :is(.directory-card,.archive-card) > button[aria-label^='Редактировать'], .atlas-reference-open .character-heading > button[aria-label^='Редактировать'] { right: 38px; }
-.atlas-reference-open :is(.directory-card,.archive-card) > button[aria-label^='Удалить'], .atlas-reference-open .character-heading > button[aria-label^='Удалить'] { right: 6px; }
+.atlas-reference-open :is(.directory-card,.archive-card) > button:is([aria-label^='Редактировать'],[aria-label^='Edit']), .atlas-reference-open .character-heading > button:is([aria-label^='Редактировать'],[aria-label^='Edit']) { right: 38px; }
+.atlas-reference-open :is(.directory-card,.archive-card) > button:is([aria-label^='Удалить'],[aria-label^='Delete']), .atlas-reference-open .character-heading > button:is([aria-label^='Удалить'],[aria-label^='Delete']) { right: 6px; }
 .atlas-reference-open :is(.magic-card-controls,.bestiary-controls) { position: absolute; right: 6px; top: 6px; z-index: 5; display: flex; gap: 6px; margin: 0; }
 .atlas-reference-open :is(.magic-card-controls,.bestiary-controls) > button { width: 26px; height: 26px; padding: 0; border: 0; background: transparent; font-size: 0; border-radius: 0; }
 .cabinet-home img.atlas-action-icon, img.atlas-action-icon { display: block; width: 26px; height: 26px; object-fit: contain; }
-.atlas-reference-open button[aria-label^='Редактировать']:not(:has(.atlas-action-icon)) { background: url('/icons/card-edit.svg') center / contain no-repeat; }
-.atlas-reference-open button[aria-label^='Удалить']:not(:has(.atlas-action-icon)) { background: url('/icons/card-delete.svg') center / contain no-repeat; }
+.atlas-reference-open button:is([aria-label^='Редактировать'],[aria-label^='Edit']):not(:has(.atlas-action-icon)) { background: url('/icons/card-edit.svg') center / contain no-repeat; }
+.atlas-reference-open button:is([aria-label^='Удалить'],[aria-label^='Delete']):not(:has(.atlas-action-icon)) { background: url('/icons/card-delete.svg') center / contain no-repeat; }
 .atlas-reference-open .character-heading { position: static; }
 .cabinet-home .study-cover-edit { left: auto; right: 36px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 0; background: transparent; color: transparent; font-size: 0; box-shadow: none; }
 .cabinet-home .study-shelf-delete { right: 6px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 0; background: transparent; color: transparent; font-size: 0; box-shadow: none; }

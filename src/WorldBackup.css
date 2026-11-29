@@ -1,0 +1,20 @@
+.world-backup-tools { min-width: 0; color: #382a18; font: 16px/1.45 Georgia,serif; }
+.world-backup-tools p { margin: 10px 0; }
+.world-backup-tools .world-backup-note, .world-backup-tools .world-backup-help { color: #6d5738; font-size: 14px; }
+.world-backup-actions { display: flex; flex-wrap: wrap; gap: 9px; margin: 17px 0; }
+.world-backup-tools button { width: auto; min-height: 0; padding: 9px 13px; border: 1px solid #ac8b50; border-radius: 5px; background: linear-gradient(#35583f,#1c3929); color: #fff0cb; font: bold 15px Georgia,serif; }
+.world-backup-tools button:hover:enabled { background: #42684d; }
+.world-backup-tools button:disabled { opacity: .55; }
+.world-backup-tools :is(button,textarea,summary):focus-visible { outline: 2px solid #315840; outline-offset: 3px; }
+.world-backup-paste { margin: 19px 0; border-top: 1px solid #b59a69; padding-top: 13px; }
+.world-backup-paste summary { color: #294934; font-weight: bold; cursor: var(--atlas-cursor), pointer; }
+.world-backup-paste label { display: grid; gap: 7px; margin: 12px 0; }
+.world-backup-paste textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 120px; padding: 10px 12px; border: 1px solid #a58a57; border-radius: 5px; background: #fff8e7; color: #302515; font: 13px/1.4 ui-monospace,monospace; }
+.world-backup-tools .world-backup-error { padding: 10px 12px; border-left: 3px solid #963d28; background: #f5ddd0; color: #70271c; overflow-wrap: anywhere; }
+.world-backup-tools .world-backup-status { color: #254d32; font-weight: bold; }
+.world-backup-preview { margin-top: 20px; padding: 16px; border: 2px solid #b59a69; border-radius: 6px; background: #fff6dd66; }
+.world-backup-preview h3 { margin: 0 0 10px; color: #294934; }
+.world-backup-preview ul { margin: 12px 0; padding-left: 20px; max-height: 270px; overflow-y: auto; }
+.world-backup-preview li { margin: 12px 0; overflow-wrap: anywhere; }
+.world-backup-preview small { display: block; margin-top: 4px; color: #655136; }
+@media (max-width: 600px) { .world-backup-actions { display: grid; grid-template-columns: 1fr; } .world-backup-tools button { width: 100%; } .world-backup-preview { padding: 12px; } }

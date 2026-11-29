@@ -1,0 +1,16 @@
+.reference-world-picker { display: grid; gap: 7px; margin: 0 12px 18px; color: #f3e6c5; font: 15px/1.4 Georgia,serif; }
+.reference-world-picker select { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #ad8b54; border-radius: 3px; background: #142b1e; color: #f6e8c5; font: 14px Georgia,serif; }
+.atlas-reference-sidebar .reference-world-error { margin: 0 12px 14px; padding: 8px; border: 1px solid #bb8b68; background: #552e22; color: #fff0d2; font: 13px/1.4 Georgia,serif; overflow-wrap: anywhere; }
+.reference-world-picker select:focus-visible { outline: 2px solid #dec087; outline-offset: 3px; }
+/* The migrated archive records use the same two facing book pages. */
+:is(.reference-section-events,.reference-section-organizations,.reference-section-chronicles) .atlas-reference-open .section-page > h1 { display: none; }
+:is(.reference-section-events,.reference-section-organizations,.reference-section-chronicles) .atlas-reference-open .section-page { color: #392b1a; }
+.reference-section-chronicles .archive-directory .archive-copy { white-space: pre-wrap; line-height: 1.5; }
+.reference-section-chronicles .archive-directory .archive-card h2,
+.reference-section-organizations .directory-card h2 { color: #542e1b; font-family: Georgia,serif; }
+.reference-section-chronicles .archive-directory > .directory-table .directory-actions { flex-wrap: wrap; }
+.reference-section-chronicles .archive-directory > .directory-table .directory-actions button { font-size: 14px; }
+:is(.reference-section-events,.reference-section-organizations,.reference-section-chronicles) .atlas-reference-open .directory-card .archive-copy { color: #3c2d1c; }
+@media (max-width:760px) {
+  .reference-world-picker { margin-inline: 6px; }
+}
