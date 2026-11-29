@@ -1,4 +1,6 @@
 import { shortWikiDescription } from '../domain/wikiLinks'
+import { referenceHref } from '../domain/atlasRoute'
+import { referenceGroup } from '../domain/referenceGroups'
 import { WikiText } from './WikiText'
 import { sameHouse } from '../domain/houseTree'
 import { AppliedAbilities, AbilityPicker } from './AbilityPicker'
@@ -65,6 +67,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
   const entries = archiveSection ? [] : lore[section]
   const abilitySection = section === 'abilities'
   const spellSection = section === 'spells' || abilitySection
+  const pairedGroup = referenceGroup(section)
   const powerDetails = abilitySection ? lore.abilityDetails : lore.spellDetails
   const spellDetails = new Map(powerDetails?.map((spell) => [spell.name, spell]))
   const tableEntries = spellSection
@@ -345,8 +348,10 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
           </article>
         })}
         </div>
-        <section className={`directory-table${spellSection ? ' magic-catalog-panel' : ''}`} aria-label={label && t(label)} style={spellSection ? { '--magic-catalog-paper': `url("${import.meta.env.BASE_URL}spell-elements/catalog-parchment.png")`, '--magic-tab-green': `url("${import.meta.env.BASE_URL}spell-elements/tab-green.png")`, '--magic-tab-idle': `url("${import.meta.env.BASE_URL}spell-elements/tab-idle.png")` } as CSSProperties : undefined}>
-          {spellSection && <nav className="magic-catalog-tabs" aria-label={t('Заклинания и способности')}><a href="#lore?section=spells" aria-current={!abilitySection ? 'page' : undefined}><span>{t('Заклинания')}</span></a><a href="#lore?section=abilities" aria-current={abilitySection ? 'page' : undefined}><span>{t('Способности')}</span></a></nav>}
+        <section className={`directory-table${pairedGroup ? ' magic-catalog-panel' : ''}`} aria-label={label && t(label)} style={pairedGroup ? { '--magic-catalog-paper': `url("${import.meta.env.BASE_URL}spell-elements/catalog-parchment.png")`, '--magic-tab-green': `url("${import.meta.env.BASE_URL}spell-elements/tab-green.png")`, '--magic-tab-idle': `url("${import.meta.env.BASE_URL}spell-elements/tab-idle.png")` } as CSSProperties : undefined}>
+          {pairedGroup && <nav className="magic-catalog-tabs" aria-label={t(pairedGroup.label)}>
+            {pairedGroup.sections.map((member) => <a key={member.id} href={referenceHref(member.id)} aria-current={section === member.id ? 'page' : undefined}><span>{t(member.label)}</span></a>)}
+          </nav>}
           <div className="directory-actions">
             <button type="button" onClick={() => { setError(''); setEditing('') }}>{t(abilitySection ? 'Добавить способность' : spellSection ? 'Добавить заклинание' : 'Добавить запись')}</button>
           </div>

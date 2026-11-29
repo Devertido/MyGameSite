@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import App from '../App'
 import { t } from '../i18n'
 import { parseAtlasRoute, referenceHref } from '../domain/atlasRoute'
+import { referenceGroup } from '../domain/referenceGroups'
 import type { SavedTimeline } from '../data/timelineStorage'
 import '../ReferenceMigration.css'
 
@@ -12,13 +13,11 @@ const sections = [
   ['organizations', 'Организации', '⚑', 'Государства, фракции, союзы и организации вашего мира.', 'locations'],
   ['chronicles', 'Летописи', '▤', 'Статьи, легенды и записи о мире. Импорт заметок Obsidian и Markdown.', 'items'],
   ['surnames', 'Фамилии', '⚑', 'Родовые имена, их происхождение и влияние в мире.', 'surnames'],
-  ['races', 'Расы', '♟', 'Народы мира: их особенности, культура и место в истории.', 'races'],
   ['dynasties', 'Род', '♧', 'Знатные и древние роды, их ветви, традиции и союзы.', 'dynasties'],
   ['classes', 'Классы', '⚔', 'Пути занятий и ролей: от воинов и магов до редких призваний.', 'classes'],
   ['spells', 'Заклинания', '✧', 'Известные чары, школы магии, способности и принципы их действия.', 'spells'],
-  ['cultures', 'Культуры', '♜', 'Уклад, обычаи и ценности народов разных земель.', 'cultures'],
-  ['faiths', 'Верования', '☼', 'Боги, духовные учения и культы, определяющие мировоззрение.', 'faiths'],
-  ['bestiary', 'Бестиарий', '♞', 'Существа мира: от привычных зверей до легендарных созданий.', 'bestiary'],
+  ['cultures', 'Культуры и верования', '♜', 'Обычаи, ценности, боги и духовные учения народов мира.', 'cultures'],
+  ['bestiary', 'Бестиарий и расы', '♞', 'Существа и народы мира: их особенности, происхождение и место в истории.', 'bestiary'],
   ['items', 'Предметы', '⚱', 'Важные вещи, артефакты и редкости с особыми свойствами.', 'items'],
   ['locations', 'Локации', '⌖', 'Города, страны, регионы и примечательные места мира.', 'locations'],
 ] as const
@@ -35,10 +34,14 @@ export function StudyReference({ worldId, onWorldChange = () => {}, worlds = [],
   }, [])
   const route = parseAtlasRoute(hash)
   const selected = route.section
+  const selectedMenuSection = referenceGroup(selected)?.id ?? selected
   const title = selected === 'timeline' ? 'Хроника мира' : selected === 'events' ? 'События' : selected === 'organizations' ? 'Организации' : selected === 'chronicles' ? 'Летописи' : 'Справочник'
-  const intro = sections.find(([id]) => id === selected)?.[3]
+  const intro = sections.find(([id]) => id === selectedMenuSection)?.[3]
   const locale = english ? 'en' : 'ru'
-  const matching = sections.filter(([, title, , text]) => `${t(title)} ${t(text)}`.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale)))
+  const matching = sections.filter(([id, title, , text]) => {
+    const tabs = referenceGroup(id)?.sections.map(member => t(member.label)).join(' ') ?? ''
+    return `${t(title)} ${t(text)} ${tabs}`.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale))
+  })
   const page = selected === 'timeline' || selected === 'characters' || selected === 'events' || selected === 'organizations' || selected === 'chronicles' ? selected : 'lore'
 
   return <div className={`atlas-reference-layout atlas-reference-library-style reference-section-${selected || 'all'}`}>
@@ -52,7 +55,7 @@ export function StudyReference({ worldId, onWorldChange = () => {}, worlds = [],
       </label>
       {worldError && <p className="reference-world-error" role="alert">{worldError}</p>}
       <label className="study-search"><span className="sr-only">{t('Поиск раздела')}</span><input placeholder={t('⌕ Поиск по справочнику…')} value={query} onChange={event => setQuery(event.currentTarget.value)} /></label>
-      {matching.map(([id, title, icon]) => <a className={(selected === 'abilities' ? 'spells' : selected) === id ? 'active' : ''} aria-current={(selected === 'abilities' ? 'spells' : selected) === id ? 'page' : undefined} key={id} href={referenceHref(id)}><span aria-hidden="true">{icon}</span>{t(title)}</a>)}
+      {matching.map(([id, title, icon]) => <a className={selectedMenuSection === id ? 'active' : ''} aria-current={selectedMenuSection === id ? 'page' : undefined} key={id} href={referenceHref(id)}><span aria-hidden="true">{icon}</span>{t(title)}</a>)}
       <div className="study-sidebar-rule" /><div className="study-library-decoration" aria-hidden="true">✧<span>{t('Знания обретают форму')}</span>❧</div>
     </aside>
     <section className={`atlas-reference-paper${selected ? ' atlas-reference-open' : ''}${selected === 'timeline' ? ' atlas-world-chronicle' : ''}`}>

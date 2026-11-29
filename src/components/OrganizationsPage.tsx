@@ -8,6 +8,7 @@ import { TrashIcon } from './TrashIcon'
 import { ImageField } from './ImageField'
 import { useState, type FormEvent } from 'react'
 import { displayOrganizationType, organizationTypes as types, defaultOrganizationColor, validateOrganization, type Organization, type Timeline } from '../domain/timeline'
+import '../Organizations.css'
 
 
 export function OrganizationsPage({ timeline, save, organizationId }: {
@@ -59,10 +60,9 @@ export function OrganizationsPage({ timeline, save, organizationId }: {
   }
 
   return (
-    <main className="section-page">
+    <main className="section-page organizations-page">
       <h1>{t("Фракции и организации")}</h1>
       <p>{timeline.name}</p>
-      {organizationId !== undefined && !selected && <p>{t("Организация не найдена.")}</p>}
       {draft !== null && (
         <CreationDialog onCancel={() => { setDraft(null); setError('') }}>
           <form onSubmit={submit} onInput={() => setError('')}>
@@ -103,14 +103,13 @@ export function OrganizationsPage({ timeline, save, organizationId }: {
           </form>
         </CreationDialog>
       )}
-      {organizations.length === 0 && draft === null && <p>{t("В этом таймлайне пока нет организаций.")}</p>}
       <div className="directory-layout">
-        <section aria-label={t("Выбранная организация")}>
+        <section className="organization-details-pane" aria-label={t("Выбранная организация")}>
           {selected && (
-            <article className="directory-card">
+            <article className="directory-card organization-card">
               {selected.emblem && <img className="atlas-entry-image organization-emblem" src={selected.emblem} alt={t('Эмблема · ') + selected.name} />}
               <h2><span className="atlas-color" style={{ backgroundColor: selected.color ?? defaultOrganizationColor }} aria-hidden="true" />{selected.name}</h2>
-              <p>{displayOrganizationType(selected.type)} · {selected.startYear} — {selected.endYear ?? t('год окончания не указан')}</p>
+              <p className="organization-dates">{displayOrganizationType(selected.type)} · {selected.startYear} — {selected.endYear ?? t('год окончания не указан')}</p>
               {selected.description && <p><WikiText text={selected.description} /></p>}
               <EntryStatusLabel entry={selected} />
               <EntryGallery key={selected.id} entry={selected} />
@@ -144,6 +143,16 @@ export function OrganizationsPage({ timeline, save, organizationId }: {
               <button type="button" disabled={draft !== null} aria-label={t("Удалить организацию")} title={t("Удалить организацию")}
                 onClick={() => { setError(''); setDeleting(selected) }}><TrashIcon /></button>
             </article>
+          )}
+          {!selected && (
+            <div className="organization-empty-state">
+              <h2>{t("Фракции и организации")}</h2>
+              <p>{organizationId !== undefined
+                ? t("Организация не найдена.")
+                : organizations.length === 0
+                  ? t("В этом таймлайне пока нет организаций.")
+                  : t("Нет организаций, соответствующих фильтру.")}</p>
+            </div>
           )}
         </section>
         <section className="directory-table" aria-labelledby="organization-directory-title">

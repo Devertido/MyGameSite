@@ -7,6 +7,10 @@ export function setInterfaceLanguage(next: Language) {
 }
 
 const english: Readonly<Record<string, string>> = {
+  "Бестиарий и расы": "Bestiary and races",
+  "Культуры и верования": "Cultures and beliefs",
+  "Обычаи, ценности, боги и духовные учения народов мира.": "Customs, values, gods and spiritual teachings of the world's peoples.",
+  "Существа и народы мира: их особенности, происхождение и место в истории.": "Creatures and peoples of the world: their traits, origins and place in history.",
   "Не удалось прочитать записей:": "Could not read records:",
   "Локальное хранилище недоступно.": "Local storage is unavailable.",
   "Введите название календаря.": "Enter a calendar name.",
