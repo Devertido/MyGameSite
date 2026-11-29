@@ -16,6 +16,7 @@ import './Cabinet.css'
 import './Study.css'
 import './AgedPages.css'
 import './Items.css'
+import './Chronicle.css'
 
 function readWorldCatalog() {
   try {

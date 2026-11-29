@@ -406,14 +406,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
         />
       )
     }
-
-
-    return (
-      <main className={selected ? 'timeline-library' : 'start-screen'}>
-        <div className={selected ? "timeline-toolbar calendar-toolbar" : "timeline-toolbar"}>
-          {selected && (
-            <>
-            <label className="timeline-select">
+    const calendarControl = selected && <label className="timeline-select">
               <span>{t("Календарь")}</span>
               <select value={calendarIndex} onChange={(event) => selectTimeline(selectedId, Number(event.currentTarget.value))}>
                 {selected.timeline.calendars.map((calendar, index) => (
@@ -421,13 +414,12 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
                 ))}
               </select>
             </label>
-            <button className="calendar-action" type="button" title={t("Создать календарь в текущем таймлайне")} onClick={() => openForm(selected, selected.timeline.calendars.length)}>{t("Добавить календарь")}</button>
-            <button className="calendar-action" type="button" title={t("Выбрать событие для шкалы")} onClick={() => {
+    const addCalendarControl = selected && <button className="calendar-action" type="button" title={t("Создать календарь в текущем таймлайне")} onClick={() => openForm(selected, selected.timeline.calendars.length)}>{t("Добавить календарь")}</button>
+    const addEventControl = selected && <button className="calendar-action chronicle-add-event" type="button" title={t("Выбрать событие для шкалы")} onClick={() => {
               setEventPickerError('')
               eventPickerRef.current?.showModal()
             }}>{t("Добавить событие")}</button>
-            </>
-          )}
+    const managementControls = <>
           {selected && (
             <label className="timeline-select">
               <span>{t("Таймлайн")}</span>
@@ -452,6 +444,18 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
               <TrashIcon />
             </button>
           )}
+    </>
+
+    return (
+      <main className={selected ? 'timeline-library' : 'start-screen'}>
+        <div className={selected ? "timeline-toolbar calendar-toolbar" : "timeline-toolbar"}>
+          {chronicle ? <>
+            <div className="chronicle-toolbar-main">{calendarControl}{addEventControl}</div>
+            <details className="chronicle-management">
+              <summary>{t('Управление миром')}</summary>
+              <div className="chronicle-management-controls">{managementControls}{addCalendarControl}</div>
+            </details>
+          </> : <>{calendarControl}{addCalendarControl}{addEventControl}{managementControls}</>}
           {library.warning && <p role="status">{library.warning}</p>}
         </div>
 
