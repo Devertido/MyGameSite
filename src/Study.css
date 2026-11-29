@@ -508,3 +508,12 @@ svg.rpg-class-icon, .cabinet-home svg.rpg-class-icon { width: 1.25em; height: 1.
 @media(max-width:600px) { .spell-component-editor-row { grid-template-columns: 110px minmax(0,1fr); gap: 8px; } }
 img.rpg-class-image, .cabinet-home img.rpg-class-image { object-fit: contain; display: inline-block; vertical-align: -.25em; }
 .class-icon-picker .rpg-class-image { width: 36px; height: 36px; }
+.class-icon-current { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px; border: 1px solid #b59a62; background: #f7e9c966; border-radius: 5px; }
+.class-icon-current > img.rpg-class-icon, .class-icon-current > svg.rpg-class-icon { width: 54px; height: 54px; }
+.class-icon-picker .class-icon-current > button { display: inline-block; min-height: 0; width: auto; padding: 9px 14px; }
+.class-icon-picker > div > button { position: relative; }
+.class-icon-picker > div > button .rpg-class-image { width: 60px; height: 60px; }
+.class-icon-check { position: absolute; right: 5px; top: 3px; font-size: 18px; color: #f6d88e; }
+.class-icon-builtins { margin-top: 15px; }
+.class-icon-builtins > div { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
+.class-icon-save-hint { color: #685034; font-size: 13px; }
