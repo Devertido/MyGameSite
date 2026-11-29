@@ -90,16 +90,20 @@ function formatRaceMeasure(value: string, measure: RaceMeasure, unit: string) {
 }
 
 export function MagicDetails({ race }: { race?: RaceDetails }) {
-  return <>
-    {race?.image && <div className="item-image-frame race-image-frame"><img className="atlas-entry-image" src={race.image} alt="" /></div>}
-    {race?.speedFeet !== undefined && <p><strong>{t('Скорость')}</strong> · <SpeedValue movement={race} /></p>}
-    {race && raceMeasures.map(([key, label, unit]) => race[key] && (
-      <section key={key} className={'lore-' + key}>
-        <h3>{t(label)}</h3>
-        <p>{formatRaceMeasure(race[key], key, unit)}</p>
-      </section>
-    ))}
-    {race && raceFields.map(([key, label]) => {
+  if (!race) return null
+  return <div className="race-detail-sheet" data-illustrated={Boolean(race.image)}>
+    {race.image && <figure className="race-detail-art"><img src={race.image} alt={race.name} /></figure>}
+    <div className="race-detail-facts">
+      {race.speedFeet !== undefined && <section><h3>{t('Скорость')}</h3><p><SpeedValue movement={race} /></p></section>}
+      {raceMeasures.map(([key, label, unit]) => race[key] && (
+        <section key={key} className={'lore-' + key}>
+          <h3>{t(label)}</h3>
+          <p>{formatRaceMeasure(race[key], key, unit)}</p>
+        </section>
+      ))}
+      {race.size && <section><h3>{t('Размер')}</h3><p>{race.size}</p></section>}
+    </div>
+    <div className="race-detail-adjustments">{raceFields.filter(([key]) => key !== 'size').map(([key, label]) => {
       const adjustments = key === 'bonuses' ? race.abilityBonuses : key === 'debuffs' ? race.abilityPenalties : undefined
       const values = abilities.flatMap(([ability, name]) => {
         const score = adjustments?.[ability]
@@ -112,6 +116,6 @@ export function MagicDetails({ race }: { race?: RaceDetails }) {
           {values.length > 0 && <p>{values.join(' · ')}</p>}
         </section>
       )
-    })}
-  </>
+    })}</div>
+  </div>
 }

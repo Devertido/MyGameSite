@@ -165,7 +165,7 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
   const rowCount = (entries: { row: number }[]) => Math.max(1, ...entries.map(entry => entry.row + 1))
   const axis = <ol ref={axisRef} className="timeline-axis">{ticks.map(({ year, position }) => <li key={String(year)} className={year === 0n ? 'timeline-zero' : undefined} style={{ left: `${position}%` }}>{String(year)}</li>)}</ol>
   const slider = <div className="timeline-position"><div className="timeline-year-marker" tabIndex={0} role="slider"
-    aria-label={t('Маркер года')} aria-valuemin={timeline.startYear} aria-valuemax={timeline.endYear} aria-valuenow={selectedYear}
+    aria-label={t('Маркер года')} aria-orientation="horizontal" aria-valuemin={timeline.startYear} aria-valuemax={timeline.endYear} aria-valuenow={selectedYear}
     title={t('Маркер года') + ' · ' + selectedYear} style={{ left: `${markerPosition}%` }}
     onPointerDown={event => { if (event.isPrimary && event.button === 0) event.currentTarget.setPointerCapture(event.pointerId) }}
     onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) selectAt(event.clientX) }}
@@ -210,6 +210,9 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
     const character = timeline.characters?.find(character => character.id === id)
     return character ? [character] : []
   })
+  const relatedLocations = selectedEvent
+    ? (timeline.locations ?? []).filter(location => matchesStatus(location) && location.eventIds?.includes(selectedEvent.id))
+    : []
   const eventImage = selectedEvent?.gallery?.[0]
   return <section className="timeline-view chronicle-scale" aria-labelledby="timeline-title">
     <div className="chronicle-scale-heading"><div className="chronicle-world-title"><span>{timeline.name}</span><h2 id="timeline-title">{t('Хроника мира')}</h2><p>{t('Главные события, периоды и судьбы мира на одной временной шкале.')}</p></div>{yearPlaque}{zoomControls}</div>
@@ -218,15 +221,15 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
       <div className="timeline-track chronicle-track" style={{ width: `${100 * zoom}%`, minWidth: `${42 * zoom}rem` }}>
         <div className="chronicle-guide-field" aria-hidden="true"><span className="chronicle-guide" style={{ left: `${markerPosition}%` }} /></div>
         <div className="chronicle-lane chronicle-axis-row"><h3>{t('Годы')}</h3><div className="chronicle-lane-body">{axis}{slider}</div></div>
-        <div className="chronicle-lane chronicle-events-row" data-wiki-preview="off"><h3><span aria-hidden="true">◆</span>{t('События')}</h3><div className="chronicle-lane-body">
+        <div className="chronicle-lane chronicle-events-row" data-wiki-preview="off"><h3><ChronicleIcon name="event" />{t('События')}</h3><div className="chronicle-lane-body">
           {markers.length ? <ul className="timeline-markers" style={{ height: `${rowCount(markers) * 4.25}rem` }} aria-label={t('События на шкале')}>{markers.map(event => <li key={event.id} data-side={labelSideAt(event.position, 9, .6)} style={{ left: `${event.position}%`, top: `${event.row * 4.25 + .6}rem` }}>
             <a href={`#events?event=${encodeURIComponent(event.id)}`} data-highlighted={event.id === selectedEvent?.id} aria-label={`${event.title}${t(', системный год ')}${event.year}`} title={`${event.title} · ${event.year}`} style={{ '--chronicle-accent': event.color ?? '#426049', '--chronicle-marker-text': markerTextColor(event.color ?? '#426049') } as CSSProperties} onClick={click => { click.preventDefault(); chooseEvent(event) }}>
               <span className="chronicle-marker-diamond" aria-hidden="true" /><span className="chronicle-marker-label"><strong>{event.title}</strong><small>({event.year})</small></span>
             </a></li>)}</ul> : <p className="chronicle-lane-empty">{t('Событий на шкале пока нет.')} <a href="#events">{t('Открыть события')} →</a></p>}
         </div></div>
-        {periodMarkers.length > 0 && <div className="chronicle-lane chronicle-periods-row" data-wiki-preview="off"><h3><span aria-hidden="true">⌛</span>{t('Периоды')}</h3><div className="chronicle-lane-body"><ul className="timeline-periods" style={{ height: `${rowCount(periodMarkers) * 2.8}rem` }} aria-label={t('Исторические периоды')}>{periodMarkers.map(event => <li key={event.id} style={{ left: `${event.position}%`, width: `${event.width}%`, top: `${event.row * 2.8 + .25}rem` }}><a href={`#events?event=${encodeURIComponent(event.id)}`} data-highlighted={event.id === selectedEvent?.id} style={{ backgroundColor: event.color ?? '#7a8764', color: markerTextColor(event.color ?? '#7a8764') }} onClick={click => { click.preventDefault(); chooseEvent(event) }}>{event.title}<small> ({event.year} — {event.end!.year})</small></a></li>)}</ul></div></div>}
-        {organizationPeriods.length > 0 && <div className="chronicle-lane chronicle-organizations-row"><h3><span aria-hidden="true">⚑</span>{t('Организации')}</h3><div className="chronicle-lane-body"><ul className="timeline-organizations" style={{ height: `${rowCount(organizationPeriods) * 2.8}rem` }} aria-label={t('Периоды существования организаций')}>{organizationPeriods.map(organization => <li key={organization.id} style={{ left: `${organization.position}%`, width: `${organization.width}%`, top: `${organization.row * 2.8 + .25}rem` }}><a href={'#organizations?organization=' + encodeURIComponent(organization.id)} style={{ backgroundColor: organization.color ?? defaultOrganizationColor, color: markerTextColor(organization.color ?? defaultOrganizationColor) }} title={`${organization.name} · ${organization.startYear} — ${organization.endYear ?? '…'}`}>{organization.name}<small> ({organization.startYear} — {organization.endYear ?? '…'})</small></a></li>)}</ul></div></div>}
-        <div className="chronicle-lane chronicle-characters-row"><h3><span aria-hidden="true">♟</span>{t('Персонажи')}</h3><div className="chronicle-lane-body">
+        {periodMarkers.length > 0 && <div className="chronicle-lane chronicle-periods-row" data-wiki-preview="off"><h3><ChronicleIcon name="period" />{t('Периоды')}</h3><div className="chronicle-lane-body"><ul className="timeline-periods" style={{ height: `${rowCount(periodMarkers) * 2.8}rem` }} aria-label={t('Исторические периоды')}>{periodMarkers.map(event => <li key={event.id} style={{ left: `${event.position}%`, width: `${event.width}%`, top: `${event.row * 2.8 + .25}rem` }}><a href={`#events?event=${encodeURIComponent(event.id)}`} data-highlighted={event.id === selectedEvent?.id} title={`${event.title} · ${event.year} — ${event.end!.year}`} style={{ backgroundColor: event.color ?? '#7a8764', color: markerTextColor(event.color ?? '#7a8764') }} onClick={click => { click.preventDefault(); chooseEvent(event) }}>{event.title}<small> ({event.year} — {event.end!.year})</small></a></li>)}</ul></div></div>}
+        {organizationPeriods.length > 0 && <div className="chronicle-lane chronicle-organizations-row"><h3><ChronicleIcon name="flag" />{t('Организации')}</h3><div className="chronicle-lane-body"><ul className="timeline-organizations" style={{ height: `${rowCount(organizationPeriods) * 2.8}rem` }} aria-label={t('Периоды существования организаций')}>{organizationPeriods.map(organization => <li key={organization.id} style={{ left: `${organization.position}%`, width: `${organization.width}%`, top: `${organization.row * 2.8 + .25}rem` }}><a href={'#organizations?organization=' + encodeURIComponent(organization.id)} style={{ backgroundColor: organization.color ?? defaultOrganizationColor, color: markerTextColor(organization.color ?? defaultOrganizationColor) }} title={`${organization.name} · ${organization.startYear} — ${organization.endYear ?? '…'}`}>{organization.name}<small> ({organization.startYear} — {organization.endYear ?? '…'})</small></a></li>)}</ul></div></div>}
+        <div className="chronicle-lane chronicle-characters-row"><h3><ChronicleIcon name="person" />{t('Персонажи')}</h3><div className="chronicle-lane-body">
           {datedCharacters.length > 0 && <ul className="chronicle-life-lines" style={{ height: `${rowCount(datedCharacters) * 4.5}rem` }} aria-label={t('Годы жизни персонажей')}>{datedCharacters.map(character => <li key={character.id} style={{ left: `${character.position}%`, width: `${character.width}%`, top: `${character.row * 4.5 + .4}rem` }}><a data-side={character.labelSide} href={'#characters?character=' + encodeURIComponent(character.id)}>{character.portrait ? <img src={character.portrait} alt="" /> : <span className="chronicle-portrait-placeholder" aria-hidden="true">{character.name.slice(0, 1)}</span>}<span><strong>{character.name} {character.surname}</strong><small>({character.birth?.year ?? '?'} — {character.death?.year ?? '…'})</small></span></a>{character.birth && <span className="chronicle-life-bar" style={{ backgroundColor: character.color ?? '#8d9c72' }} />}</li>)}</ul>}
           {undatedCharacters.length > 0 && <div className="chronicle-undated-characters">{undatedCharacters.map(character => <a key={character.id} href={'#characters?character=' + encodeURIComponent(character.id)}>{character.portrait ? <img src={character.portrait} alt="" /> : <span className="chronicle-portrait-placeholder" aria-hidden="true">{character.name.slice(0, 1)}</span>}<span><strong>{character.name} {character.surname}</strong><small>{t('Даты не указаны')}</small></span></a>)}</div>}
           {!characters.length && <p className="chronicle-lane-empty">{t('Персонажи пока не добавлены.')}</p>}
@@ -234,10 +237,16 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
       </div>
     </div>
     {selectedEvent ? <article className={`chronicle-event-preview${eventImage ? ' chronicle-event-with-image' : ''}`} aria-labelledby="chronicle-event-title">
-      <div className="chronicle-event-art">{eventImage ? <img src={eventImage.image} alt={eventImage.caption || selectedEvent.title} /> : <span className="chronicle-event-seal" aria-hidden="true"><ChronicleSeal battle={selectedEvent.type === 'battle'} /></span>}</div>
+      <figure className="chronicle-event-art">{eventImage ? <><img src={eventImage.image} alt={eventImage.caption || selectedEvent.title} />{eventImage.caption && <figcaption>{eventImage.caption}</figcaption>}</> : <span className="chronicle-event-seal" aria-hidden="true"><ChronicleSeal battle={selectedEvent.type === 'battle'} /></span>}</figure>
       <div className="chronicle-event-story"><p className="chronicle-event-eyebrow">{(selectedYear < selectedEvent.year || selectedYear > (selectedEvent.end?.year ?? selectedEvent.year)) && <>{t('Ближайшее событие')} · </>}{t(selectedEvent.type === 'battle' ? 'Битва' : selectedEvent.end ? 'Исторический период' : 'Событие')}</p><h2 id="chronicle-event-title">{selectedEvent.title}</h2><p className="chronicle-event-year">{t('Год')} {selectedEvent.year}{selectedEvent.end ? ` — ${selectedEvent.end.year}` : ''} <span>· {calendar.name}</span></p>{selectedEvent.description ? <p className="chronicle-event-description"><WikiText text={selectedEvent.description} /></p> : <p className="chronicle-event-description chronicle-muted">{t('Описание события пока не добавлено.')}</p>}<a className="chronicle-open-article" data-wiki-preview="off" href={`#events?event=${encodeURIComponent(selectedEvent.id)}`}>{t('Открыть статью')} →</a></div>
-      <aside className="chronicle-event-facts"><h3>{t('Факты')}</h3><dl><div><dt>{t('Местный год')}</dt><dd>{String(toCalendarYear(selectedEvent.year, calendar.era))}{selectedEvent.end ? ` — ${String(toCalendarYear(selectedEvent.end.year, calendar.era))}` : ''}</dd></div>{selectedEvent.sides?.length ? <div><dt>{t('Стороны')}</dt><dd>{selectedEvent.sides.map((side, index) => <span key={side.id}>{index > 0 && ', '}<EventSideLink side={side} organizations={timeline.organizations} /></span>)}</dd></div> : null}{participants.length ? <div><dt>{t('Участники')}</dt><dd>{participants.map((character, index) => <span key={character.id}>{index > 0 && ', '}<a href={'#characters?character=' + encodeURIComponent(character.id)}>{character.name} {character.surname}</a></span>)}</dd></div> : null}<div><dt>{t('Тип')}</dt><dd>{t(selectedEvent.type === 'battle' ? 'Битва' : selectedEvent.end ? 'Период' : 'Событие')}</dd></div></dl></aside>
-    </article> : <div className="chronicle-event-empty"><span aria-hidden="true">⌛</span><h2>{t('История мира начинается здесь')}</h2><p>{t('Добавьте события на шкалу, чтобы открыть их историю и участников.')}</p><a href="#events">{t('Открыть события')} →</a></div>}
+      <aside className="chronicle-event-facts"><h3>{t('Факты')}</h3><dl>
+        <div><dt><ChronicleIcon name="calendar" />{t('Местный год')}</dt><dd>{String(toCalendarYear(selectedEvent.year, calendar.era))}{selectedEvent.end ? ` — ${String(toCalendarYear(selectedEvent.end.year, calendar.era))}` : ''}</dd></div>
+        {selectedEvent.sides?.length ? <div><dt><ChronicleIcon name="flag" />{t('Стороны')}</dt><dd>{selectedEvent.sides.map((side, index) => <span key={side.id}>{index > 0 && ', '}<EventSideLink side={side} organizations={timeline.organizations} /></span>)}</dd></div> : null}
+        {participants.length ? <div><dt><ChronicleIcon name="person" />{t('Участники')}</dt><dd>{participants.map((character, index) => <span key={character.id}>{index > 0 && ', '}<a href={'#characters?character=' + encodeURIComponent(character.id)}>{character.name} {character.surname}</a></span>)}</dd></div> : null}
+        {!!relatedLocations.length && <div><dt><ChronicleIcon name="pin" />{t('Локации')}</dt><dd>{relatedLocations.map((location, index) => <span key={location.id}>{index > 0 && ', '}<a href={'#lore?section=locations&entry=' + encodeURIComponent(location.id)}>{location.title}</a></span>)}</dd></div>}
+        <div><dt><ChronicleIcon name={selectedEvent.type === 'battle' ? 'battle' : selectedEvent.end ? 'period' : 'event'} />{t('Тип')}</dt><dd>{t(selectedEvent.type === 'battle' ? 'Битва' : selectedEvent.end ? 'Период' : 'Событие')}</dd></div>
+      </dl></aside>
+    </article> : <div className="chronicle-event-empty"><ChronicleIcon name="period" /><h2>{t('История мира начинается здесь')}</h2><p>{t('Добавьте события на шкалу, чтобы открыть их историю и участников.')}</p><a href="#events">{t('Открыть события')} →</a></div>}
   </section>
 }
 
@@ -252,6 +261,19 @@ function markerTextColor(color: string) {
 
 function ZoomIcon({ plus = false }: { plus?: boolean }) {
   return <span className="zoom-lens" aria-hidden="true">{plus ? '+' : '−'}</span>
+}
+
+function ChronicleIcon({ name }: { name: 'event' | 'period' | 'person' | 'flag' | 'calendar' | 'pin' | 'battle' }) {
+  const paths = {
+    event: 'm12 3 8 9-8 9-8-9Zm0 5v8m-4-4h8',
+    period: 'M5 3h14M5 21h14M7 3c0 5 3 6 5 9-2 3-5 4-5 9M17 3c0 5-3 6-5 9 2 3 5 4 5 9M9 18h6',
+    person: 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 21v-2a8 8 0 0 1 16 0v2Z',
+    flag: 'M5 22V3m0 1h14l-3 5 3 5H5m5-10v10',
+    calendar: 'M4 5h16v16H4ZM8 2v6m8-6v6M4 10h16M8 14h2m4 0h2m-8 4h2m4 0h2',
+    pin: 'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13ZM12 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+    battle: 'm4 3 6 4-3 3-4-6 1-1Zm3 7 13 12m-7-15 6-4 1 1-4 6-3-3Zm3 3L3 22M2 17l5 5m10-5 5 5',
+  }
+  return <svg className="chronicle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
 }
 
 function ChronicleSeal({ battle }: { battle: boolean }) {

@@ -12,9 +12,10 @@ export function ItemReferenceCard({ item, owner, ownerStrength, accent, edit, re
   edit: () => void; remove: () => void
 }) {
   return <article className="archive-card item-reference-card" style={accent}>
+    <svg className="item-rarity-frame" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M2 .5H98L99.5 2V98L98 99.5H2L.5 98V2Z" /><path d="M2.8 1.5H97.2L98.5 2.8V97.2L97.2 98.5H2.8L1.5 97.2V2.8Z" /></svg>
     <div className="item-reference-intro">
       <div className="item-reference-art">
-        {item.image ? <img src={item.image} alt={item.title} /> : <span role="img" aria-label="Изображение предмета не добавлено">
+        {item.image ? <img src={item.image} alt={item.title} /> : <span role="img" aria-label={t('Изображение предмета не добавлено')}>
           <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M17 48 45 7l9-3-1 10-29 41M12 42l16 13M10 56l7-8 7 7-7 7z" /></svg>
         </span>}
       </div>

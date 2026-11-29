@@ -4,22 +4,23 @@ import { t } from '../i18n'
 import { parseAtlasRoute, referenceHref } from '../domain/atlasRoute'
 import { referenceGroup } from '../domain/referenceGroups'
 import type { SavedTimeline } from '../data/timelineStorage'
+import { StudyIcon } from './StudyIcon'
 import '../ReferenceMigration.css'
 
 const sections = [
-  ['timeline', 'Хроника мира', '⌛', 'Главные события, эпохи и судьбы мира в единой временной шкале.', 'timeline'],
-  ['characters', 'Персонажи', '♟', 'Герои мира, их истории, характеристики и связи.', 'characters'],
-  ['events', 'События', '✦', 'События и периоды истории, их участники, стороны и последствия.', 'timeline'],
-  ['organizations', 'Организации', '⚑', 'Государства, фракции, союзы и организации вашего мира.', 'locations'],
-  ['chronicles', 'Летописи', '▤', 'Статьи, легенды и записи о мире. Импорт заметок Obsidian и Markdown.', 'items'],
-  ['surnames', 'Фамилии', '⚑', 'Родовые имена, их происхождение и влияние в мире.', 'surnames'],
-  ['dynasties', 'Род', '♧', 'Знатные и древние роды, их ветви, традиции и союзы.', 'dynasties'],
-  ['classes', 'Классы', '⚔', 'Пути занятий и ролей: от воинов и магов до редких призваний.', 'classes'],
-  ['spells', 'Заклинания', '✧', 'Известные чары, школы магии, способности и принципы их действия.', 'spells'],
-  ['cultures', 'Культуры и верования', '♜', 'Обычаи, ценности, боги и духовные учения народов мира.', 'cultures'],
-  ['bestiary', 'Бестиарий и расы', '♞', 'Существа и народы мира: их особенности, происхождение и место в истории.', 'bestiary'],
-  ['items', 'Предметы', '⚱', 'Важные вещи, артефакты и редкости с особыми свойствами.', 'items'],
-  ['locations', 'Локации', '⌖', 'Города, страны, регионы и примечательные места мира.', 'locations'],
+  ['timeline', 'Хроника мира', 'hourglass', 'Главные события, эпохи и судьбы мира в единой временной шкале.', 'timeline'],
+  ['characters', 'Персонажи', 'person', 'Герои мира, их истории, характеристики и связи.', 'characters'],
+  ['events', 'События', 'calendar', 'События и периоды истории, их участники, стороны и последствия.', 'timeline'],
+  ['organizations', 'Организации', 'flag', 'Государства, фракции, союзы и организации вашего мира.', 'locations'],
+  ['chronicles', 'Летописи', 'scroll', 'Статьи, легенды и записи о мире. Импорт заметок Obsidian и Markdown.', 'items'],
+  ['surnames', 'Фамилии', 'pencil', 'Родовые имена, их происхождение и влияние в мире.', 'surnames'],
+  ['dynasties', 'Род', 'tree', 'Знатные и древние роды, их ветви, традиции и союзы.', 'dynasties'],
+  ['classes', 'Классы', 'swords', 'Пути занятий и ролей: от воинов и магов до редких призваний.', 'classes'],
+  ['spells', 'Заклинания', 'spark', 'Известные чары, школы магии, способности и принципы их действия.', 'spells'],
+  ['cultures', 'Культуры и верования', 'temple', 'Обычаи, ценности, боги и духовные учения народов мира.', 'cultures'],
+  ['bestiary', 'Бестиарий и расы', 'paw', 'Существа и народы мира: их особенности, происхождение и место в истории.', 'bestiary'],
+  ['items', 'Предметы', 'gem', 'Важные вещи, артефакты и редкости с особыми свойствами.', 'items'],
+  ['locations', 'Локации', 'pin', 'Города, страны, регионы и примечательные места мира.', 'locations'],
 ] as const
 
 export function StudyReference({ worldId, onWorldChange = () => {}, worlds = [], worldError = '', english = false }: {
@@ -27,6 +28,7 @@ export function StudyReference({ worldId, onWorldChange = () => {}, worlds = [],
 }) {
   const [query, setQuery] = useState('')
   const [hash, setHash] = useState(window.location.hash)
+  const [menuOpen, setMenuOpen] = useState(false)
   useEffect(() => {
     const sync = () => setHash(window.location.hash)
     window.addEventListener('hashchange', sync)
@@ -45,8 +47,8 @@ export function StudyReference({ worldId, onWorldChange = () => {}, worlds = [],
   const page = selected === 'timeline' || selected === 'characters' || selected === 'events' || selected === 'organizations' || selected === 'chronicles' ? selected : 'lore'
 
   return <div className={`atlas-reference-layout atlas-reference-library-style reference-section-${selected || 'all'}`}>
-    <aside className="atlas-reference-sidebar study-library-sidebar" style={{ backgroundImage: `linear-gradient(to bottom, #10251bf5 0%, #10251bf2 52%, #10251bc9 68%, #10251b33 84%, #10251b11 100%), url("${import.meta.env.BASE_URL}study/kingdoms.png")` }}>
-      <h2>▥ {t('Справочник')}</h2><p>{t('Знания о вашем мире')}</p>
+    <aside className="atlas-reference-sidebar study-library-sidebar">
+      <h2><StudyIcon name="compass" />{t('Справочник')}</h2><p>{t('Знания о вашем мире')}</p>
       <label className="reference-world-picker">{t('Мир')}
         <select value={worldId ?? ''} disabled={!worlds.length} onChange={event => onWorldChange(event.currentTarget.value)}>
           {!worlds.length && <option value="">{t('Нет сохранённых миров')}</option>}
@@ -54,12 +56,15 @@ export function StudyReference({ worldId, onWorldChange = () => {}, worlds = [],
         </select>
       </label>
       {worldError && <p className="reference-world-error" role="alert">{worldError}</p>}
-      <label className="study-search"><span className="sr-only">{t('Поиск раздела')}</span><input placeholder={t('⌕ Поиск по справочнику…')} value={query} onChange={event => setQuery(event.currentTarget.value)} /></label>
-      {matching.map(([id, title, icon]) => <a className={selectedMenuSection === id ? 'active' : ''} aria-current={selectedMenuSection === id ? 'page' : undefined} key={id} href={referenceHref(id)}><span aria-hidden="true">{icon}</span>{t(title)}</a>)}
-      <div className="study-sidebar-rule" /><div className="study-library-decoration" aria-hidden="true">✧<span>{t('Знания обретают форму')}</span>❧</div>
+      <label className="study-search reference-section-search"><span className="sr-only">{t('Поиск раздела')}</span><StudyIcon name="search" /><input placeholder={t('Поиск по справочнику…')} value={query} onChange={event => { setQuery(event.currentTarget.value); setMenuOpen(true) }} /></label>
+      <button type="button" className="reference-menu-toggle" aria-expanded={menuOpen} aria-controls="reference-section-links" aria-label={t(menuOpen ? 'Закрыть разделы справочника' : 'Открыть разделы справочника')} onClick={() => setMenuOpen(open => !open)}><span>{t(sections.find(([id]) => id === selectedMenuSection)?.[1] ?? 'Разделы')}</span><StudyIcon name="chevron" /></button>
+      <nav id="reference-section-links" className="reference-section-links" data-open={menuOpen} aria-label={t('Разделы справочника')}>
+        {matching.map(([id, title, icon]) => <a className={selectedMenuSection === id ? 'active' : ''} aria-current={selectedMenuSection === id ? 'page' : undefined} key={id} href={referenceHref(id)} onClick={() => setMenuOpen(false)}><StudyIcon name={icon} /><span>{t(title)}</span></a>)}
+      </nav>
+      <div className="study-sidebar-rule" /><div className="reference-sidebar-seal" aria-hidden="true"><StudyIcon name="tree" /></div>
     </aside>
     <section className={`atlas-reference-paper${selected ? ' atlas-reference-open' : ''}${selected === 'timeline' ? ' atlas-world-chronicle' : ''}`}>
-      <header className="study-parchment study-library-intro"><h1>{t(title)}</h1><p>{t(selected === 'timeline' || selected === 'events' || selected === 'organizations' || selected === 'chronicles' ? intro ?? '' : 'Систематизированный каталог знаний о мире: его народах, родах, культурах, верованиях, силах, существах, местах и вещах.')}</p></header>
+      <header className={`study-parchment study-library-intro${selected && selected !== 'timeline' ? ' reference-detail-heading' : ''}`}><h1>{t(title)}</h1><p>{t(selected === 'timeline' || selected === 'events' || selected === 'organizations' || selected === 'chronicles' ? intro ?? '' : 'Систематизированный каталог знаний о мире: его народах, родах, культурах, верованиях, силах, существах, местах и вещах.')}</p></header>
       {selected ? <App key={JSON.stringify([worldId, route, english])} page={page}
         worldId={worldId} onWorldChange={onWorldChange} characterId={route.characterId} organizationId={route.organizationId}
         eventId={route.eventId} eventYear={route.eventYear} familyOpen={route.familyOpen} loreSection={selected}

@@ -1,0 +1,56 @@
+/* Readable articles, location plates and Markdown preview share the book material. */
+.cabinet-home .atlas-reference-open .archive-directory > section:first-child {
+  min-width: 0;
+  padding: clamp(14px, 1.6vw, 24px);
+  color: var(--atlas-ink, #382719);
+}
+.cabinet-home .atlas-reference-open :is(.locations-page, .chronicles-page) > :is(h1, h2, a) { display: none; }
+.cabinet-home .atlas-reference-open :is(.locations-page, .chronicles-page) .archive-card {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  padding-top: 30px;
+  overflow-wrap: anywhere;
+}
+.cabinet-home .atlas-reference-open :is(.locations-page, .chronicles-page) .archive-card > h2 { padding-right: 58px; margin: 0 0 14px; }
+.cabinet-home .atlas-reference-open .locations-page .archive-card > .item-image-frame {
+  display: block;
+  float: none;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin: 0 0 22px;
+  border: 4px double #9d7d47;
+  border-radius: 7px 2px;
+  overflow: hidden;
+  background: #d6bf97;
+}
+.cabinet-home .atlas-reference-open .locations-page .archive-card > .item-image-frame:empty { display: none; }
+.cabinet-home .atlas-reference-open .locations-page .item-image-frame > .atlas-entry-image { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.cabinet-home .atlas-reference-open .locations-page .archive-card > .item-rarity { display: inline-block; margin: 0 0 14px; padding: 4px 12px; color: #37513b; background: #8c9d6c24; border: 1px solid #8e996b70; border-radius: 5px 1px; font: .9rem Georgia, serif; }
+.cabinet-home .atlas-reference-open :is(.locations-page, .chronicles-page) .archive-body { margin-top: 24px; padding-top: 16px; border-top: 1px solid #ad8e5966; }
+.cabinet-home .atlas-reference-open :is(.locations-page, .chronicles-page) .archive-body > h3 { margin: 0 0 16px; color: #6c3523; font-size: 1.25rem; }
+.cabinet-home .atlas-reference-open .chronicles-page .archive-card > .archive-copy { padding-bottom: 18px; border-bottom: 1px solid #ad8e5966; font-style: italic; color: #705437; }
+.cabinet-home .chronicle-prose { color: #392b1c; font: 1rem/1.7 Georgia, serif; }
+.cabinet-home .chronicle-prose > :first-child { margin-top: 0; }
+.cabinet-home .chronicle-prose > :last-child { margin-bottom: 0; }
+.cabinet-home .chronicle-prose :is(h2,h3,h4) { padding: 0; margin: 26px 0 12px; color: #274333; font: bold 1.4rem/1.2 Georgia, serif; }
+.cabinet-home .chronicle-prose h3 { font-size: 1.2rem; color: #743c27; }
+.cabinet-home .chronicle-prose h4 { font-size: 1.05rem; }
+.cabinet-home .chronicle-prose p { margin: 0 0 16px; white-space: pre-wrap; }
+.cabinet-home .chronicle-prose :is(ul,ol) { padding-left: 24px; margin-block: 12px 20px; }
+.cabinet-home .chronicle-prose li { margin-block: 7px; }
+.cabinet-home .chronicle-prose li::marker { color: #7b422b; }
+.cabinet-home .chronicle-prose blockquote { margin: 20px 0; padding: 8px 16px; border-left: 2px solid #8c4b31; color: #5b4029; font-style: italic; white-space: pre-wrap; background: #b89d6920; }
+.cabinet-home .chronicle-prose pre { padding: 14px; max-width: 100%; overflow: auto; border: 1px solid #b49a6b66; background: #fbf2df66; color: #493321; font: .85rem/1.55 monospace; }
+.cabinet-home .chronicle-prose hr { border: 0; height: 1px; margin: 24px 0; background: linear-gradient(90deg,transparent,#987b49,transparent); }
+.cabinet-home .chronicle-editor-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 18px; margin-block: 18px; }
+.cabinet-home .chronicle-editor-grid > label { min-width: 0; }
+.cabinet-home .creation-dialog .chronicle-editor-grid textarea { min-height: 400px; font: .9rem/1.6 monospace; }
+.cabinet-home .chronicle-editor-preview { padding: 18px; min-width: 0; max-height: 500px; overflow: auto; border: 1px solid #b29561; border-radius: 5px 1px; background: #fff1d149; }
+.cabinet-home .chronicle-editor-preview > h3 { margin: 0 0 20px; font: .85rem Georgia,serif; color: #7a6240; letter-spacing: .04em; }
+.cabinet-home .creation-dialog .archive-form { width: 100%; max-width: none; border: 0; padding: 0; background: transparent; }
+@media(max-width:760px) {
+  .cabinet-home .chronicle-editor-grid { grid-template-columns: minmax(0,1fr); }
+  .cabinet-home .creation-dialog .chronicle-editor-grid textarea { min-height: 240px; }
+}

@@ -1,0 +1,234 @@
+/* Shared materials and type. Page-specific compositions build on these tokens. */
+.cabinet-home {
+  --atlas-ink: #382719;
+  --atlas-ink-soft: #70583a;
+  --atlas-green: #203b2b;
+  --atlas-green-deep: #10251b;
+  --atlas-gold: #ac8951;
+  --atlas-rule: #ad8e595c;
+  --atlas-paper: #f0dfbb;
+  --atlas-rust: #88422a;
+  --atlas-header-height: 76px;
+  font-size: 1rem;
+  line-height: 1.5;
+  font-family: Georgia, 'Times New Roman', serif;
+  text-rendering: optimizeLegibility;
+}
+
+/* The root font setting already enlarges rem units; avoid multiplying it twice. */
+.atlas-large-text .cabinet-home { font-size: 1rem; }
+.cabinet-home :is(button, input, select, textarea) { font-family: inherit; }
+.cabinet-home :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #bb8339;
+  outline-offset: 3px;
+}
+.cabinet-home :is(button, a) { -webkit-tap-highlight-color: #a8884c33; }
+.cabinet-home button { cursor: pointer; }
+.cabinet-home button:disabled { cursor: default; }
+.cabinet-home :is(.directory-table-scroll, .creation-dialog, .study-reader-body, .study-reader-rich) {
+  scrollbar-width: thin;
+  scrollbar-color: #9d8355 #dec79d;
+}
+
+.study-page-reference, .study-page-book, .study-page-reader, .study-page-desk {
+  background-color: #382214;
+  background-image: linear-gradient(#160c052b, #160c052b), var(--study-wood-image);
+  background-size: auto, 1600px auto;
+  background-repeat: repeat;
+}
+.cabinet-home .atlas-reference-library-style { background: transparent; align-items: start; }
+.cabinet-home .atlas-reference-paper { min-width: 0; color: var(--atlas-ink); }
+.cabinet-home .atlas-library-layout .study-library-sidebar { overflow-x: hidden; }
+.cabinet-home .atlas-library-layout .study-library-sidebar > h2 { gap: 6px; font-size: clamp(20px, 1.65vw, 25px); }
+.cabinet-home .atlas-library-layout .study-library-sidebar :is(label, div, nav) { box-sizing: border-box; min-width: 0; max-width: 100%; }
+.cabinet-home .study-world-picker { box-sizing: border-box; min-width: 0; }
+.cabinet-home .study-world-picker select { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
+.cabinet-home .study-library-intro {
+  padding: clamp(18px, 2vw, 28px);
+  margin-bottom: 18px;
+}
+.cabinet-home .study-library-intro h1 {
+  margin: 0 0 8px;
+  color: #4f2b1a;
+  font-size: clamp(1.9rem, 3vw, 2.65rem);
+  line-height: 1.1;
+}
+.cabinet-home .study-library-intro p { max-width: 85ch; font-size: 1rem; line-height: 1.55; }
+
+/* A single outer sheet for the catalogue; the small tiles are book plates. */
+.cabinet-home .atlas-reference-paper:not(.atlas-reference-open) {
+  padding: clamp(10px, 1.4vw, 22px);
+  border: 18px solid transparent;
+  border-image: url('/ui/aged-book-page.png') 100 fill / 1 / 0 stretch;
+  background: transparent;
+  filter: drop-shadow(0 5px 8px #160b0570);
+}
+.cabinet-home .atlas-reference-paper:not(.atlas-reference-open) > .study-library-intro {
+  padding: 2px 4px 22px;
+  margin: 0 0 18px;
+  border: 0;
+  border-image: none;
+  border-bottom: 1px solid var(--atlas-rule);
+  background: transparent;
+  box-shadow: none;
+  filter: none;
+}
+.cabinet-home .atlas-reference-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.cabinet-home .atlas-reference-cards > a {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 5px 7px 12px;
+  color: var(--atlas-ink);
+  text-decoration: none;
+  transition: transform 160ms ease, filter 160ms ease;
+}
+.cabinet-home .atlas-reference-cards > a:hover { transform: translateY(-3px); filter: drop-shadow(0 5px 5px #6b431f3b); }
+.cabinet-home .atlas-reference-art {
+  width: 100%;
+  aspect-ratio: 1.2;
+  min-height: 0;
+  height: auto;
+  margin: 0 0 12px;
+  border: 1px solid #ad8d5959;
+  border-radius: 5px 2px;
+  background-size: cover;
+  background-position: center;
+}
+.cabinet-home .atlas-reference-cards h2 {
+  margin: 0 0 8px;
+  font: bold clamp(1.15rem, 1.55vw, 1.4rem)/1.16 Georgia, serif;
+  color: #4a2c19;
+  overflow-wrap: anywhere;
+}
+.cabinet-home .atlas-reference-cards p { margin: 0; font-size: .9rem; line-height: 1.45; }
+
+.cabinet-home .atlas-reference-open .directory-layout { gap: 20px; align-items: start; }
+.cabinet-home .atlas-reference-open .directory-layout > :is(div:first-child, .event-list, .directory-table),
+.cabinet-home .organizations-page .directory-layout > .organization-details-pane {
+  min-height: 540px;
+  padding: clamp(14px, 1.6vw, 24px);
+  border-width: 16px;
+}
+.cabinet-home .atlas-reference-open .directory-layout :is(.directory-card, .archive-card, .bestiary-page) {
+  color: var(--atlas-ink);
+  line-height: 1.55;
+}
+.cabinet-home .atlas-reference-open .directory-card h2,
+.cabinet-home .atlas-reference-open .archive-card h2 {
+  font-size: clamp(1.55rem, 2.3vw, 2.2rem);
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+}
+.cabinet-home .atlas-reference-open :is(.directory-card, .archive-card) p { font-size: 1rem; line-height: 1.6; }
+.cabinet-home .atlas-reference-open :is(.directory-card, .archive-card) a { text-underline-offset: 3px; }
+.cabinet-home .atlas-reference-open .directory-table > h2 { margin: 4px 0 18px; color: #4b2d1c; font-size: 1.8rem; line-height: 1.2; }
+.cabinet-home .directory-actions { gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.cabinet-home .directory-actions button {
+  min-height: 38px;
+  padding: 8px 16px;
+  border: 1px solid #b99257;
+  border-radius: 4px 1px;
+  background: linear-gradient(#a15632, #7c3923);
+  color: #fff1d2;
+  box-shadow: inset 0 0 0 2px #d6b37722, 0 2px 3px #3b210b2b;
+  font: bold .9rem/1.3 Georgia, serif;
+}
+.cabinet-home .directory-actions button:hover:enabled { background: linear-gradient(#b1693d, #88442a); }
+.cabinet-home .directory-table-scroll { max-width: 100%; overflow: auto; }
+.cabinet-home .directory-table table { width: 100%; border-collapse: collapse; font: .9rem/1.4 Georgia, serif; }
+.cabinet-home .directory-table :is(th, td) { padding: 11px 10px; border-color: var(--atlas-rule); vertical-align: middle; overflow-wrap: normal; word-break: normal; }
+.cabinet-home .directory-table:not(.items-directory-panel) :is(th, td):first-child { min-width: 9rem; }
+.cabinet-home .directory-table th { color: #f7e8c5; background: #203b2b; font-weight: 500; line-height: 1.25; }
+.cabinet-home .directory-table th button { font: inherit; color: inherit; }
+.cabinet-home .directory-table td { font: .9rem/1.4 Georgia, serif; }
+.cabinet-home .directory-table tr[data-selected='true'] { background: #b8603533; }
+.cabinet-home .directory-table tbody tr:hover { background: #ab835019; }
+.cabinet-home .directory-table tr[data-selected='true']:hover { background: #b8603544; }
+.cabinet-home .directory-table .directory-select { background: transparent; color: #4b2c1b; font: inherit; font-weight: bold; text-decoration: none; text-align: left; overflow-wrap: normal; word-break: normal; }
+.cabinet-home .reference-section-bestiary .directory-table table { min-width: 540px; }
+.cabinet-home .reference-section-bestiary .directory-table :is(th, td):first-child { min-width: 180px; }
+.atlas-large-text .cabinet-home .directory-table :is(td, th) { font-size: .95rem; }
+
+.cabinet-home .directory-table > label:has(input),
+.cabinet-home .directory-table > .directory-actions > label:has(input) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-block: 12px;
+  color: var(--atlas-ink-soft);
+  font-size: .9rem;
+}
+.cabinet-home .directory-table input[type='search'],
+.cabinet-home .directory-table input[type='text'] {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #ad8d59;
+  border-radius: 5px 2px;
+  background: #fff6e185;
+  color: var(--atlas-ink);
+  font: .95rem/1.3 Georgia, serif;
+  box-shadow: inset 0 1px 3px #71502112;
+}
+
+.cabinet-home .creation-dialog {
+  width: min(900px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  padding: clamp(14px, 2.2vw, 28px);
+  color: var(--atlas-ink);
+}
+.cabinet-home .creation-dialog h2 { margin: 0 0 24px; font-size: clamp(1.6rem, 3vw, 2.1rem); color: #4f2b1a; }
+.cabinet-home .creation-dialog :is(label, legend) { font-size: .95rem; line-height: 1.4; }
+.cabinet-home .creation-dialog label:has(> :is(input:not([type='checkbox']):not([type='radio']), textarea, select)) { display: grid; gap: 6px; }
+.cabinet-home .creation-dialog :is(input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']), textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  color: var(--atlas-ink);
+  border: 1px solid #ab8a53;
+  border-radius: 4px 1px;
+  background: #fff7e59e;
+  font: 1rem/1.4 Georgia, serif;
+  box-shadow: inset 0 1px 3px #68491b13;
+}
+.cabinet-home .creation-dialog textarea { min-height: 100px; resize: vertical; }
+.cabinet-home .creation-dialog fieldset { min-width: 0; margin-block: 18px; padding: 14px; border-color: var(--atlas-rule); }
+.cabinet-home .creation-dialog :is(input[type='checkbox'], input[type='radio']) { accent-color: #31533b; }
+.cabinet-home .creation-dialog button[type='submit'] { min-height: 40px; padding: 9px 20px; font-size: 1rem; }
+.cabinet-home .creation-dialog button:disabled { opacity: .5; }
+.cabinet-home .creation-dialog [role='alert'] { color: #822f23; background: #f2d8c7; padding: 10px; border-left: 3px solid #9b4932; }
+
+@media (max-width: 1350px) and (min-width: 761px) {
+  .cabinet-home .atlas-reference-open .directory-layout { grid-template-columns: minmax(0, 1.12fr) minmax(290px, 1fr); gap: 14px; }
+  .cabinet-home .atlas-reference-open .directory-layout > :is(div:first-child, .event-list, .directory-table),
+  .cabinet-home .organizations-page .directory-layout > .organization-details-pane { padding: 14px; border-width: 14px; }
+}
+@media (max-width: 1050px) {
+  .cabinet-home .atlas-reference-open .directory-layout { grid-template-columns: minmax(0, 1fr); }
+  .cabinet-home .atlas-reference-open .directory-layout > :is(div:first-child, .event-list, .directory-table),
+  .cabinet-home .organizations-page .directory-layout > .organization-details-pane { min-height: 0; }
+}
+@media (max-width: 760px) {
+  .cabinet-home .atlas-reference-paper:not(.atlas-reference-open) { border-width: 12px; padding: 8px; }
+  .cabinet-home .atlas-reference-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+  .cabinet-home .study-library-intro { padding: 14px; }
+  .cabinet-home .atlas-reference-open .directory-layout > :is(div:first-child, .event-list, .directory-table),
+  .cabinet-home .organizations-page .directory-layout > .organization-details-pane { padding: 12px; border-width: 12px; }
+  .cabinet-home .creation-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); border-width: 12px; }
+  .cabinet-home .directory-actions button { padding: 8px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cabinet-home .atlas-reference-cards > a { transition: none; }
+}

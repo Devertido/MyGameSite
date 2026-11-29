@@ -1,0 +1,93 @@
+/* A settings folio uses the same page stock as the reference, with real controls. */
+.cabinet-home dialog.cabinet-settings {
+  width: min(1180px, calc(100vw - 36px));
+  max-width: calc(100vw - 36px);
+  max-height: 92dvh;
+  box-sizing: border-box;
+  padding: 0;
+  border: 18px solid transparent;
+  border-image: url('/ui/aged-book-page.png') 100 fill / 1 / 0 stretch;
+  border-radius: 0;
+  background: transparent;
+  color: #392919;
+  box-shadow: 0 18px 70px #0f0a0780;
+  scrollbar-width: thin;
+  scrollbar-color: #a58b5d #e6d0a8;
+}
+
+.cabinet-home dialog.cabinet-settings::backdrop { background: #10170fc2; backdrop-filter: blur(4px); }
+.cabinet-home .atlas-settings-layout { grid-template-columns: 230px minmax(0, 1fr); gap: 30px; padding: 27px 28px 30px; color: #3f2d1d; font: 16px/1.55 Georgia, serif; }
+.cabinet-home .atlas-settings-layout > aside { min-width: 0; padding-right: 25px; border-right: 1px solid #ad8b576b; }
+.cabinet-home .atlas-settings-layout > aside > h2 { margin: 0 0 12px; color: #4f2d1b; font: bold 32px/1.15 Georgia, serif; }
+.cabinet-home .atlas-settings-layout > aside > p { margin: 0 0 24px; color: #7a6041; font: 14px/1.5 Georgia, serif; }
+.cabinet-home .atlas-settings-layout > section { min-width: 0; min-height: 450px; padding-top: 0; }
+.cabinet-home .atlas-settings-layout > section > h2 { margin: 0 25px 12px 0; color: #304b32; font: bold 34px/1.15 Georgia, serif; }
+.cabinet-home .atlas-settings-layout h3 { margin: 22px 0 14px; color: #5a3820; font: bold 22px/1.2 Georgia, serif; }
+.cabinet-home .atlas-settings-layout p { margin: 0 0 18px; }
+.cabinet-home .atlas-settings-layout hr { height: 1px; margin: 25px 0 20px; border: 0; background: linear-gradient(90deg, #ac8b5d88, #ac8b5d44); }
+.cabinet-home .atlas-settings-layout nav { display: grid; gap: 3px; margin-top: 0; }
+.cabinet-home .atlas-settings-layout nav button { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 47px; padding: 11px 10px; border: 1px solid transparent; border-bottom-color: #ad8b573b; border-radius: 4px 1px; background: transparent; color: #3e5637; font: 17px/1.25 Georgia, serif; text-align: left; }
+.cabinet-home .atlas-settings-layout nav button > svg { flex: 0 0 22px; width: 22px; height: 22px; color: #6f7d50; }
+.cabinet-home .atlas-settings-layout nav button > .atlas-settings-menu-label { flex: 1; min-width: 0; margin: 0; overflow-wrap: normal; }
+.cabinet-home .atlas-settings-layout nav button > span:last-child { flex: 0 0 auto; margin-left: auto; color: #8a754c; font-size: 24px; line-height: 1; }
+.cabinet-home .atlas-settings-layout nav button:hover { background: #7e8a5220; }
+.cabinet-home .atlas-settings-layout nav button[aria-pressed='true'] { border: 1px solid #a98b50; border-radius: 5px 1px; background: linear-gradient(#36573b, #203f2c); box-shadow: inset 0 0 0 2px #315136; color: #fff0c9; }
+.cabinet-home .atlas-settings-layout nav button[aria-pressed='true'] > svg, .cabinet-home .atlas-settings-layout nav button[aria-pressed='true'] > span:last-child { color: #d8bd7f; }
+.cabinet-home .atlas-settings-layout .atlas-settings-close { position: absolute; top: 5px; right: 6px; display: grid; place-items: center; width: 29px; height: 29px; min-height: 0; padding: 0; border: 1px solid #9d7f4a44; border-radius: 4px; background: #f4e4c666; color: #705135; font: 27px/1 Georgia, serif; }
+.cabinet-home .atlas-settings-preferences { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0 0; padding: 15px 0 0; border-top: 1px solid #ad8b5750; }
+.cabinet-home .atlas-settings-layout .atlas-preference-toggle { gap: 10px; margin: 0; color: #435236; font: 16px/1.4 Georgia, serif; }
+.cabinet-home .atlas-settings-layout .atlas-preference-toggle input { width: 18px; height: 18px; accent-color: #31563b; }
+.cabinet-home .atlas-settings-layout .atlas-fullscreen-button { min-height: 39px; padding: 9px 14px; color: #52603d; border-color: #b1976a; border-radius: 4px 1px; background: #fff1d67a; font: 14px/1.3 Georgia, serif; }
+.cabinet-home .atlas-settings-layout .atlas-fullscreen-button:hover:enabled { background: #e5d5af; }
+.cabinet-home .atlas-settings-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.cabinet-home .atlas-settings-themes > button { position: relative; min-width: 0; padding: 0 0 10px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #563a22; text-align: center; }
+.cabinet-home .atlas-settings-themes > button > img { display: block; box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 1.9; object-fit: cover; margin-bottom: 10px; border: 3px double #b59a6b; border-radius: 7px; box-shadow: 0 3px 6px #53351633; }
+.cabinet-home .atlas-settings-themes > button > strong { display: block; padding-inline: 6px; color: inherit; font: bold 17px/1.3 Georgia, serif; }
+.cabinet-home .atlas-settings-themes > button[aria-pressed='true'] { background: #687c4d13; color: #2b4b31; }
+.cabinet-home .atlas-settings-themes > button[aria-pressed='true'] > img { outline: 2px solid #5a794c; outline-offset: 2px; border-color: #c7b27d; }
+.cabinet-home .atlas-settings-themes .atlas-theme-check { position: absolute; top: -7px; right: -6px; display: grid; place-items: center; width: 27px; height: 27px; border: 2px solid #f1deb5; border-radius: 50%; background: #365a3d; color: #fff0c9; font: 18px/1 Georgia, serif; box-shadow: 0 1px 3px #4d311f44; }
+.cabinet-home .atlas-settings-room { display: block; box-sizing: border-box; width: min(100%, 500px); max-height: 190px; aspect-ratio: 2.4; object-fit: cover; object-position: center; margin: 0 0 9px; border: 3px double #a68a56; border-radius: 6px 1px; }
+.cabinet-home .atlas-settings-library-link { display: inline-flex; align-items: center; gap: 12px; margin-top: 7px; padding: 10px 20px; border: 3px double #b29760; border-radius: 6px 1px; background: linear-gradient(#36553b, #1d3b29); color: #f4e3bd; font: 17px Georgia, serif; text-decoration: none; }
+.cabinet-home .atlas-settings-layout .atlas-language-buttons { gap: 10px; }
+.cabinet-home .atlas-settings-layout .atlas-language-buttons button { min-height: 40px; padding: 10px 20px; border-radius: 5px 1px; font: 16px Georgia, serif; }
+.cabinet-home .atlas-settings-layout .atlas-language-buttons button[aria-pressed='true'] { background: #31543a; color: #fff0ca; }
+.cabinet-home .atlas-settings-layout .atlas-help-content { color: #584128; line-height: 1.65; }
+.cabinet-home .atlas-settings-layout .atlas-help-content li { margin-bottom: 12px; }
+.cabinet-home .atlas-settings-layout .atlas-preference-error { margin-bottom: 18px; padding: 10px 12px; border: 1px solid #aa744d66; border-left: 3px solid #9d4d32; border-radius: 3px; background: #f4dfc49c; color: #7d3723; font: 14px/1.45 Georgia, serif; }
+.cabinet-home .atlas-settings-layout > section > div[hidden] { display: none; }
+.cabinet-home .atlas-settings-layout > section > div:not([hidden]) > .atlas-preference-toggle { margin-bottom: 20px; }
+.cabinet-home .atlas-settings-layout fieldset { min-width: 0; padding: 14px 16px; border: 1px solid #af936259; border-radius: 5px 1px; background: #fff3d329; }
+.cabinet-home .atlas-settings-layout fieldset legend { padding-inline: 7px; color: #675137; font: bold 17px Georgia, serif; }
+.cabinet-home .atlas-settings-layout input[type='range'] { width: min(290px, 65%); vertical-align: middle; accent-color: #31563b; }
+.cabinet-home .atlas-settings-layout input[type='file'] { box-sizing: border-box; max-width: 100%; color: #765b3c; font-size: 13px; }
+.cabinet-home .atlas-settings-layout input[type='file']::file-selector-button { margin-right: 10px; padding: 8px 10px; border: 1px solid #a88b57; border-radius: 4px 1px; background: #e8d5ae; color: #4b3e26; font: 13px Georgia, serif; }
+
+@media (max-width: 980px) {
+  .cabinet-home dialog.cabinet-settings { width: calc(100vw - 24px); max-width: calc(100vw - 24px); border-width: 14px; }
+  .cabinet-home .atlas-settings-layout { grid-template-columns: 195px minmax(0, 1fr); gap: 22px; padding: 22px 20px; }
+  .cabinet-home .atlas-settings-layout > aside { padding-right: 17px; }
+  .cabinet-home .atlas-settings-layout nav button { gap: 8px; padding-inline: 7px; font-size: 16px; }
+  .cabinet-home .atlas-settings-layout nav button > svg { width: 20px; height: 20px; flex-basis: 20px; }
+  .cabinet-home .atlas-settings-themes { gap: 13px; }
+}
+
+@media (max-width: 760px) {
+  .cabinet-home dialog.cabinet-settings { width: calc(100vw - 16px); max-width: calc(100vw - 16px); max-height: 94dvh; border-width: 11px; }
+  .cabinet-home .atlas-settings-layout { display: block; padding: 18px 13px; font-size: 15px; }
+  .cabinet-home .atlas-settings-layout > aside { padding: 0 0 17px; margin: 0 0 21px; border: 0; border-bottom: 1px solid #ad8b5766; }
+  .cabinet-home .atlas-settings-layout > aside > h2 { margin-right: 28px; font-size: 29px; }
+  .cabinet-home .atlas-settings-layout > aside > p { display: none; }
+  .cabinet-home .atlas-settings-layout nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-top: 16px; }
+  .cabinet-home .atlas-settings-layout nav button { justify-content: flex-start; min-height: 40px; padding: 8px 7px; font-size: 14px; border: 1px solid #b198683d; }
+  .cabinet-home .atlas-settings-layout nav button > svg { flex-basis: 17px; width: 17px; height: 17px; }
+  .cabinet-home .atlas-settings-layout nav button > span:last-child { display: none; }
+  .cabinet-home .atlas-settings-layout > section { min-height: 300px; }
+  .cabinet-home .atlas-settings-layout > section > h2 { font-size: 29px; }
+  .cabinet-home .atlas-settings-layout h3 { font-size: 20px; }
+  .cabinet-home .atlas-settings-preferences { gap: 14px; }
+  .cabinet-home .atlas-settings-themes { grid-template-columns: 1fr; gap: 14px; }
+  .cabinet-home .atlas-settings-themes > button { padding-bottom: 9px; }
+  .cabinet-home .atlas-settings-themes > button > img { max-height: 180px; aspect-ratio: 2; }
+  .cabinet-home .atlas-settings-layout .atlas-preference-toggle { font-size: 15px; }
+  .cabinet-home .atlas-settings-layout fieldset { padding: 12px 10px; }
+}

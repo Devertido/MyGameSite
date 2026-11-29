@@ -127,7 +127,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId }: {
   }
 
   return (
-    <main className="section-page">
+    <main className="section-page atlas-events-page">
       <h1>{yearFilter === undefined ? t('События') : `${t("События за системный год ")}${yearFilter}`}</h1>
       {(yearFilter !== undefined || eventId !== undefined) && <p><a href="#events">{t("Все события")}</a></p>}
       <p>{timeline.name}{t(" · системные годы ")}{timeline.startYear} — {timeline.endYear}</p>
@@ -168,26 +168,26 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId }: {
       )}
 
       {deleting && (
-        <section aria-labelledby="delete-event-heading">
+        <CreationDialog titleId="delete-event-heading" onCancel={() => { setDeleting(null); setError('') }}>
           <h2 id="delete-event-heading">{t("Удалить событие «")}{deleting.title}»?</h2>
+          {error && <p role="alert">{error}</p>}
           <button type="button" autoFocus onClick={() => { setDeleting(null); setError('') }}>{t("Отмена")}</button>{' '}
           <button type="button" onClick={() => persist(events.filter(({ id }) => id !== deleting.id))}>{t("Удалить")}</button>
-        </section>
+        </CreationDialog>
       )}
 
-      {draft === null && error && <p role="alert">{error}</p>}
+      {draft === null && deleting === null && error && <p role="alert">{error}</p>}
       <div className="directory-layout">
         <div>
           {selected ? [selected].map((entry) => (
-            <article key={entry.id} className="directory-card">
+            <article key={entry.id} className="directory-card atlas-event-card">
+              <header className="event-article-heading">
+                <h2>{entry.color && <span className="atlas-color" style={{ backgroundColor: entry.color }} aria-hidden="true" />}{entry.title}</h2>
+                <p className="event-article-dates"><span>{entry.year}{entry.end && ` — ${entry.end.year}`} · {displayCalendarName(calendar.name)} · {formatEndpoint(entry, calendar)}{entry.end && ` → ${formatEndpoint(entry.end, calendar)}`}</span><span className="event-article-type"><EventTypeMark battle={entry.type === 'battle'} />{t(eventTypes[entry.type ?? 'other'].label)}</span></p>
+              </header>
               <EntryStatusLabel entry={entry} />
-              <EntryGallery entry={entry} />
-              <LoreLinks timeline={timeline} kind="events" id={entry.id} />
-              <h2>{entry.color && <span className="atlas-color" style={{ backgroundColor: entry.color }} aria-hidden="true" />}{entry.year}{entry.end && ` — ${entry.end.year}`} · {entry.title}</h2>
-              <p>
-                {displayCalendarName(calendar.name)} · {formatEndpoint(entry, calendar)}
-                {entry.end && ` → ${formatEndpoint(entry.end, calendar)}`}
-              </p>
+              <div className="event-hero-gallery"><EntryGallery key={entry.id} entry={entry} /></div>
+              {entry.description && <p className="atlas-event-description"><WikiText text={entry.description} /></p>}
               {(entry.sides?.length ?? 0) > 0 && (
                 <div className="event-sides" aria-label={t("Стороны события")}>
                   {entry.sides?.map((side) => (
@@ -201,7 +201,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId }: {
               {renderParticipants((entry.characterIds ?? []).filter((id) =>
                 !entry.sides?.some((side) => side.characterIds.includes(id))
               ), true)}
-              {entry.description && <p><WikiText text={entry.description} /></p>}
+              <LoreLinks timeline={timeline} kind="events" id={entry.id} />
               {timeline.chronicles?.some(({ eventIds }) => eventIds?.includes(entry.id)) && (
                 <section>
                   <h3>{t("Связанные летописи")}</h3>
@@ -218,16 +218,15 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId }: {
           )) : <p>{t("События по этим условиям не найдены.")}</p>}
         </div>
         <section className="directory-table" aria-label={t("Список событий")}>
+          <h2>{t('События')}</h2>
           <div className="directory-actions">
+            {deleting === null && <button type="button" onClick={() => { setPeriod(false); setDraft('new') }}>{t("Добавить событие")}</button>}
             <fieldset className="catalog-filters">
         <legend>{t("Фильтры событий")}</legend>
         <label>{t("Поиск ")}<input type="search" value={search} onChange={(event) => setSearch(event.currentTarget.value)} /></label>
         <label>{t("С года ")}<input type="number" value={from} onChange={(event) => setFrom(event.currentTarget.value)} /></label>
         <label>{t("По год ")}<input type="number" value={to} onChange={(event) => setTo(event.currentTarget.value)} /></label>
       </fieldset>
-      {deleting === null && (
-        <button type="button" onClick={() => { setPeriod(false); setDraft('new') }}>{t("Добавить событие")}</button>
-      )}
           </div>
           <div className="directory-table-scroll">
             <table>
@@ -237,7 +236,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId }: {
                 return (
                 <tr key={entry.id} data-selected={entry.id === selected?.id}>
                   <td><button className="directory-select" type="button" aria-pressed={entry.id === selected?.id}
-                    onClick={() => setSelectedId(entry.id)}><span className="event-type-icon" role="img" aria-label={t(type.label)} title={t(type.label)}>{type.icon}</span> {entry.title}</button></td>
+                    onClick={() => setSelectedId(entry.id)}><span className="event-directory-title">{entry.gallery?.[0] ? <img className="event-table-image" src={entry.gallery[0].image} alt="" loading="lazy" /> : <span className="event-type-icon" role="img" aria-label={t(type.label)} title={t(type.label)}><EventTypeMark battle={entry.type === 'battle'} /></span>}<span>{entry.title}</span></span></button></td>
                   <td>{entry.year}{entry.end && ' — ' + entry.end.year}</td>
                 </tr>
               )})}</tbody>
@@ -253,6 +252,12 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId }: {
       </dialog>
     </main>
   )
+}
+
+function EventTypeMark({ battle }: { battle: boolean }) {
+  return <svg className="atlas-event-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={battle
+    ? 'm3 2 6 3-3 3-4-5 1-1Zm3 6 15 14m-7-17 6-3 1 1-4 5-3-3Zm3 3L3 22M2 17l5 5m10-5 5 5'
+    : 'M12 2 15 9l7 3-7 3-3 7-3-7-7-3 7-3Z'} /></svg>
 }
 
 function formatEndpoint({ year, date }: EventEndpoint, calendar: TimelineCalendar) {

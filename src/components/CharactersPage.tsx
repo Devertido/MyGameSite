@@ -6,6 +6,7 @@ import { AppliedAbilities } from './AbilityPicker'
 import { SpeedValue } from './MovementFields'
 import { AbilityDetails } from './AbilityScores'
 import { ClassName } from './ClassIcon'
+import { CreationDialog } from './CreationDialog'
 import { FamilyTree } from './FamilyTree'
 import { LoreLinks } from './LoreLinks'
 import { appliedAbilityEffects, glossaryDescription, raceDetailsFor, surnameTooltip } from '../domain/lore'
@@ -35,10 +36,12 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
   const [draft, setDraft] = useState<TimelineCharacter | 'new' | null>(null)
   const [deleting, setDeleting] = useState<TimelineCharacter | null>(null)
   const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
   const [sort, setSort] = useState<{ key: typeof columns[number]['key']; descending: boolean }>({
     key: 'name', descending: false,
   })
-  const sortedCharacters = characters.filter(matchesStatus).sort((left, right) => {
+  const sortedCharacters = characters.filter(character => matchesStatus(character) &&
+    `${character.name} ${character.surname ?? ''}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).sort((left, right) => {
     const a = left[sort.key] ?? ''
     const b = right[sort.key] ?? ''
     if (!a || !b) return Number(!a) - Number(!b)
@@ -70,25 +73,25 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
   }
 
   return (
-    <main className="section-page">
+    <main className="section-page atlas-characters-page">
       <h1>{t("Персонажи")}</h1>
       <p>{timeline.name}</p>
-      {characterId !== undefined && !characters.some(({ id }) => id === characterId) && <p>{t("Персонаж не найден.")}</p>}
       {draft !== null && (
         <CharacterEditor timeline={timeline} original={original} save={save} cancel={cancel} />
       )}
       {deleting && (
-        <section aria-labelledby="delete-character-title">
+        <CreationDialog titleId="delete-character-title" onCancel={cancel}>
           <h2 id="delete-character-title">{t("Удалить персонажа «")}{deleting.name}»?</h2>
           <p>{t("Связи этого персонажа с событиями будут удалены.")}</p>
+          {error && <p role="alert">{error}</p>}
           <button type="button" autoFocus onClick={cancel}>{t("Отмена")}</button>{' '}
           <button type="button" onClick={() => persist(characters.filter(({ id }) => id !== deleting.id))}>{t("Удалить")}</button>
-        </section>
+        </CreationDialog>
       )}
-      {draft === null && error && <p role="alert">{error}</p>}
-      {characters.length === 0 && <p>{t("В этом таймлайне пока нет персонажей.")}</p>}
+      {draft === null && deleting === null && error && <p role="alert">{error}</p>}
       <div className="directory-layout">
         <ul className="event-list">
+          {!selected && <li className="atlas-entry-empty"><h2>{t('Персонажи')}</h2><p>{t(characterId !== undefined ? 'Персонаж не найден.' : 'В этом таймлайне пока нет персонажей.')}</p></li>}
           {(selected ? [selected] : []).map((character) => {
             const fullName = [character.name, character.surname].filter(Boolean).join(' ')
             const raceDetails = raceDetailsFor(timeline.lore, character.race)
@@ -102,7 +105,7 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
                 <div className="character-overview">
                   {character.portrait ? (
                     <img className="character-portrait" src={character.portrait} alt={fullName} loading="lazy" />
-                  ) : <div className="character-portrait character-portrait-placeholder" aria-label="Портрет не добавлен">{character.name.slice(0, 1)}</div>}
+                  ) : <div className="character-portrait character-portrait-placeholder" aria-label={t('Портрет не добавлен')}>{character.name.slice(0, 1)}</div>}
                   <div className="character-summary">
                     <div className="character-heading">
                       {character.color && <span className="atlas-color" style={{ backgroundColor: character.color }} aria-hidden="true" />}
@@ -212,6 +215,7 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
           {!deleting && <button type="button" onClick={() => editCharacter('new')}>{t("Добавить персонажа")}</button>}
           </div>
           <h2 id="character-directory-title">{t("Все персонажи")}</h2>
+          <label className="atlas-entry-search"><span className="sr-only">{t('Поиск по имени или фамилии')}</span><input type="search" placeholder={t('Поиск по имени или фамилии')} value={search} onChange={event => setSearch(event.currentTarget.value)} /></label>
           <div className="directory-table-scroll">
             <table>
               <thead>
@@ -228,6 +232,7 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
                 ))}</tr>
               </thead>
               <tbody>
+                {sortedCharacters.length === 0 && <tr><td colSpan={3}>{t('Нет записей.')}</td></tr>}
                 {sortedCharacters.map((character) => (
                   <tr key={character.id} data-selected={character.id === selected?.id}>
                     <td>

@@ -1,0 +1,41 @@
+/* Diagram layers retain world coordinates; only toolbar icons use icon sizing. */
+.cabinet-home .house-tree-chart > svg.house-tree-lines { width: 100%; height: 100%; }
+.cabinet-home .location-map-edit-view svg.location-map-corners { width: 100%; height: 100%; max-width: none; }
+.cabinet-home :is(.world-map-viewport, .timeline-location-viewport, .location-map-zoom-viewport) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  border: 4px double #a68a54;
+  border-radius: 5px 1px;
+  background: #d9c298;
+  box-shadow: inset 0 0 16px #65431f33;
+  scrollbar-width: thin;
+  scrollbar-color: #92764b #d7be92;
+}
+.cabinet-home :is(.location-map-zoom-controls, .location-map-editor-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  color: #594329;
+}
+.cabinet-home :is(.location-map-zoom-controls, .location-map-editor-actions) button,
+.cabinet-home .location-map-generator > button {
+  padding: 7px 12px;
+  color: #fff0cc;
+  background: linear-gradient(#31503b,#1d3829);
+  border: 1px solid #ac8c56;
+  border-radius: 4px 1px;
+  font: .9rem/1.3 Georgia,serif;
+}
+.cabinet-home .location-map-editor > summary { padding: 11px 14px; color: #36513c; border-block: 1px solid #ac8d5955; background: #dec79f33; font: bold 1rem Georgia,serif; cursor: pointer; }
+.cabinet-home .location-map-generator { padding: 16px; border: 1px solid #af8e5b77; border-radius: 5px 1px; background: #ead3a835; }
+.cabinet-home .location-map-generator label { min-width: 0; }
+.cabinet-home .location-map-zoom-sheet > img { display: block; width: 100%; height: auto; }
+.cabinet-home .location-map-pin { max-width: 180px; padding: 4px 9px; border: 1px solid #927449; border-radius: 3px 1px; background: #f0dfbce8; color: #51311f; font: .8rem/1.25 Georgia,serif; box-shadow: 0 2px 4px #2e190d33; overflow-wrap: anywhere; }
+.cabinet-home .creation-dialog.creation-dialog-wide { width: min(1440px, calc(100vw - 32px)); }
+@media(max-width:760px) {
+  .cabinet-home .creation-dialog.creation-dialog-wide { width: calc(100vw - 16px); }
+  .cabinet-home .location-map-generator { padding: 10px; }
+}

@@ -1,5 +1,5 @@
 .cabinet-home { --study-gold: #ad8952; --study-ink: #302515; --study-green: #172d20; --study-wood-image: none; }
-.cabinet-home svg { width: 1.5rem; height: 1.5rem; vertical-align: middle; flex-shrink: 0; }
+.cabinet-home svg:where(:not([width]):not([height]):not(.location-map-corners):not(.house-tree-lines):not(.study-desk-links)) { width: 1.5rem; height: 1.5rem; vertical-align: middle; flex-shrink: 0; }
 .cabinet-header { height: 4.25rem; grid-template-columns: minmax(0, 1fr) 21rem minmax(0, 1fr); grid-template-rows: 100%; padding-inline: 1.6rem; border: 1px solid #665337; border-bottom: 2px solid #c0a36c; background: radial-gradient(ellipse at 50% 0, #23332499, transparent 65%), repeating-linear-gradient(35deg, #ffffff01 0 2px, #00000003 3px 4px), #112116; }
 .cabinet-header nav { gap: 1rem; min-width: 0; }
 .cabinet-header nav a { padding: 0.45rem 1rem; font-size: 1.2rem; }

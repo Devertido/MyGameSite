@@ -1,0 +1,193 @@
+/* The magic catalogue is the reference for the Atlas's facing-page layout. */
+.cabinet-home .atlas-reference-open .atlas-magic-page .atlas-magic-layout {
+  grid-template-columns: minmax(0, 1.18fr) minmax(350px, 1fr);
+  gap: clamp(12px, 1.2vw, 22px);
+  align-items: start;
+}
+
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-detail-page,
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel {
+  min-width: 0;
+  min-height: 620px;
+}
+
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-parchment-card {
+  container: magic-card / inline-size;
+  position: relative;
+  padding-top: 37px;
+  color: #372819;
+  font: 17px/1.5 Georgia, 'Times New Roman', serif;
+  overflow-wrap: anywhere;
+}
+
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-intro {
+  display: grid;
+  grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+  align-items: start;
+  gap: clamp(16px, 1.7vw, 28px);
+}
+
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-art.magic-card-framed {
+  position: relative;
+  align-self: start;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  isolation: isolate;
+  background: transparent;
+  filter: drop-shadow(0 3px 4px #4b2e1555);
+}
+
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-framed > :is(img, span) {
+  position: absolute;
+  inset: 5%;
+  display: grid;
+  place-items: center;
+  width: 90%;
+  height: 90%;
+  max-height: 90%;
+  object-fit: cover;
+  border-radius: 0;
+  clip-path: polygon(4% 0,96% 0,100% 4%,100% 96%,96% 100%,4% 100%,0 96%,0 4%);
+}
+
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-framed::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background: var(--spell-image-frame) center / 100% 100% no-repeat;
+}
+
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-framed .magic-art-placeholder {
+  background: radial-gradient(ellipse at 45% 35%, #35463d, #16251e 75%);
+  color: #c9b076;
+}
+
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-art-placeholder .magic-glyph { width: 44%; height: 44%; opacity: .78; stroke-width: .65; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-facts { min-width: 0; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-facts .magic-record-kind { margin: 0 0 8px; color: #80623c; font: 12px/1.3 Georgia, serif; letter-spacing: .09em; text-transform: uppercase; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-facts h2 { margin: 0 0 17px; color: #602e1d; font: bold clamp(27px, 2.25vw, 43px)/1.08 Georgia, serif; text-wrap: balance; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-school { display: inline-block; margin: 0 0 12px; padding: 5px 10px; border: 1px solid #b69a66; border-radius: 4px 1px; background: #d6bd8c26; color: #50371f; line-height: 1.45; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-school > span { margin-right: 5px; color: #6b573b; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-school strong { font-weight: 600; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-costs,
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-times { display: flex; flex-wrap: wrap; gap: 0 20px; padding: 9px 0; border-block: 1px solid #ac8d5555; }
+.cabinet-home .atlas-reference-open .atlas-magic-page :is(.magic-card-costs, .magic-card-times) p { display: flex; align-items: center; gap: 8px; margin: 4px 0; color: #392919; font: inherit; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-glyph { flex: 0 0 23px; width: 23px; height: 27px; vertical-align: middle; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-mana .magic-glyph { fill: #75bddb88; stroke: #347c9b; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-stamina .magic-glyph { fill: #88a959aa; stroke: #5d7c37; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-times .magic-glyph { color: #6b4b2b; width: 22px; height: 24px; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-costs strong { font-size: 1.17em; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-times strong { font-weight: 600; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .item-damage { padding: 10px 0; margin: 0; color: #3b2918; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .item-damage > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 9px; margin: 0; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .item-damage output { color: #3b2918; font: bold 1.35em Georgia, serif; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .item-damage code { flex-basis: 100%; font: italic .88em/1.5 Georgia, serif; color: #796347; white-space: normal; overflow-wrap: anywhere; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .item-damage label { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 8px; font-size: .88em; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .item-damage input { width: 60px; }
+
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-component-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 12px;
+  margin: 25px 0 21px;
+  padding: 0;
+  list-style: none;
+}
+
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-component-cards li {
+  position: relative;
+  min-width: 0;
+  padding: 14px 10px;
+  border: 3px double #a3834c;
+  border-radius: 9px 2px;
+  background: linear-gradient(110deg, #c7a6730d, #fff8e433 50%, #ba955d0e);
+  box-shadow: inset 0 0 0 2px #f8e8c333;
+  text-align: center;
+}
+
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-component-cards li > div { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px; color: #63351e; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-component-cards .spell-component-icon { flex: 0 0 30px; width: 30px; height: 30px; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-component-cards strong { font-size: 1.07em; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-component-cards li p { margin: 9px 0 0; color: #493723; font: italic .94em/1.45 Georgia, serif; white-space: pre-wrap; }
+.cabinet-home .atlas-reference-open .atlas-magic-page :is(.magic-description, .magic-effects) { margin-top: 20px; padding-top: 14px; border-top: 1px solid #aa895858; }
+.cabinet-home .atlas-reference-open .atlas-magic-page :is(.magic-description, .magic-effects) h3 { margin: 0 0 9px; color: #294830; font: bold 26px/1.2 Georgia, serif; }
+.cabinet-home .atlas-reference-open .atlas-magic-page :is(.magic-description, .magic-effects) p { margin: 0 0 10px; color: #3b2a1b; line-height: 1.55; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-description p { white-space: pre-wrap; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-empty-state { display: grid; justify-items: center; align-content: center; min-height: 350px; padding: 25px; text-align: center; color: #765e3d; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-empty-state > span { font-size: 60px; color: #a48850; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-empty-state h2 { color: #5a3821; margin: 15px 0 0; }
+
+/* Reuse the pair tabs in the bestiary and traditions without spell mechanics. */
+.cabinet-home .lore-page .magic-catalog-tabs { min-width: 0; gap: 3px; margin-bottom: 15px; }
+.cabinet-home .lore-page .magic-catalog-tabs a { min-width: 0; min-height: 49px; padding: 10px 11px; font-size: clamp(17px, 1.45vw, 23px); line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.cabinet-home .lore-page .magic-catalog-tabs a[aria-current='page'] { color: #fff0c8; background-image: var(--magic-tab-green); }
+.cabinet-home .lore-page .magic-catalog-tabs a:focus-visible { outline: 2px solid #8d4b2b; outline-offset: 3px; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel .directory-actions { margin-bottom: 14px; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel .directory-actions > button { padding: 7px 13px; font: 14px/1.3 Georgia, serif; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-search { display: flex; flex-wrap: nowrap; box-sizing: border-box; min-height: 43px; margin: 0 0 15px; padding: 5px 11px; border: 1px solid #a88c5d; border-radius: 7px 2px; background: #fff9eb55; color: #5d472b; box-shadow: inset 0 1px 4px #83643e1a; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-search:focus-within { border-color: #547047; outline: 2px solid #54704733; outline-offset: 2px; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-search > input { width: 100%; min-width: 0; min-height: 0; padding: 5px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; font: 16px/1.35 Georgia, serif; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-search > svg { flex: 0 0 21px; width: 21px; height: 21px; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-search > input::placeholder { color: #806c50; opacity: 1; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-search > button { display: grid; place-items: center; width: 25px; height: 25px; min-height: 0; padding: 0; border: 0; color: #6a573d; background: transparent; box-shadow: none; line-height: 1; flex: 0 0 25px; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-search > button:focus-visible { outline: 2px solid #78603b; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel .directory-table-scroll { max-height: min(650px, 72dvh); margin-top: 0; scrollbar-gutter: stable; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel table { min-width: 340px; width: 100%; border-collapse: collapse; table-layout: auto; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel thead th { position: sticky; top: 0; z-index: 2; padding: 8px 9px; background: #e8d4af; color: #4a341f; font: 15px/1.3 Georgia, serif; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel thead th button { min-height: 0; padding: 1px; color: inherit; font: inherit; border: 0; box-shadow: none; background: transparent; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel td { padding: 9px 8px; color: #3b2b1c; border-bottom: 1px solid #ac8e5655; font: 16px/1.35 Georgia, serif; overflow-wrap: anywhere; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel tr[data-selected='true'] { background: linear-gradient(90deg, #c8835b66, #d89c7055); }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel tbody tr:hover { background-color: #ac874324; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel button.directory-select-link { width: 100%; min-width: 0; min-height: 48px; padding: 0; gap: 10px; color: #3d2918; background: transparent; border: 0; box-shadow: none; font: 600 17px/1.3 Georgia, serif; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-name { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-icon { flex: 0 0 48px; width: 48px; height: 48px; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-school { color: #6d4e30; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-school:is([data-school*='огн'], [data-school*='fire']) { color: #8b3e23; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-school:is([data-school*='льд'], [data-school*='лёд'], [data-school*='ice']) { color: #315e83; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-school:is([data-school*='жизн'], [data-school*='life']) { color: #3c6534; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-school:is([data-school*='возду'], [data-school*='air']) { color: #4b6481; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-school:is([data-school*='разум'], [data-school*='mind']) { color: #715180; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-resource-cost { gap: 6px 11px; font-variant-numeric: tabular-nums; }
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-resource-cost svg { width: 17px; height: 22px; }
+.atlas-large-text .cabinet-home .atlas-reference-open .atlas-magic-page .magic-parchment-card { font-size: 19px; }
+.atlas-large-text .cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel td { font-size: 18px; }
+.atlas-large-text .cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel button.directory-select-link { font-size: 18px; }
+
+@container magic-card (max-width: 470px) {
+  .cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-intro { grid-template-columns: 1fr; gap: 20px; }
+  .cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-art.magic-card-framed { width: min(100%, 320px); margin-inline: auto; }
+  .cabinet-home .atlas-reference-open .atlas-magic-page .magic-card-facts h2 { font-size: clamp(28px, 7cqi, 39px); }
+}
+
+@media (max-width: 1150px) {
+  .cabinet-home .atlas-reference-open .atlas-magic-page .atlas-magic-layout { grid-template-columns: 1fr; }
+  .cabinet-home .atlas-reference-open .atlas-magic-page .magic-detail-page,
+  .cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel { min-height: 0; }
+  .cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel .directory-table-scroll { max-height: 540px; }
+}
+
+@media (max-width: 600px) {
+  .cabinet-home .atlas-reference-open .atlas-magic-page .magic-parchment-card { font-size: 17px; }
+  .cabinet-home .atlas-reference-open .atlas-magic-page .magic-component-cards { grid-template-columns: 1fr; gap: 10px; margin-block: 20px; }
+  .cabinet-home .atlas-reference-open .atlas-magic-page .magic-component-cards li { padding: 12px; }
+  .cabinet-home .atlas-reference-open .atlas-magic-page .magic-component-cards li > div { flex-wrap: nowrap; }
+  .cabinet-home .atlas-reference-open .atlas-magic-page .magic-empty-state { min-height: 260px; padding: 15px; }
+  .cabinet-home .atlas-reference-open .atlas-magic-page .magic-catalog-panel { padding-inline: 10px; }
+}
+
+/* Empty illustrated plates keep their corner detail around localized text. */
+.cabinet-home .atlas-reference-open .atlas-magic-page .magic-component-cards > li {
+  box-sizing: border-box;
+  padding: 8px 4px;
+  border: 8px solid transparent;
+  border-image: url('/ui/component-plaque.svg') 24 fill / 1 / 0 stretch;
+  border-radius: 0;
+  box-shadow: none;
+}

@@ -1,5 +1,7 @@
 import { shortWikiDescription } from '../domain/wikiLinks'
 import { WikiText } from './WikiText'
+import { ChronicleArticle } from './ChronicleArticle'
+import '../AtlasArticles.css'
 import { itemMaterials, itemTypes, parseDamageFormula } from '../domain/itemDamage'
 import { appliedAbilityEffects, raceDetailsFor } from '../domain/lore'
 import { ItemReferenceCard } from './ItemReferenceCard'
@@ -98,7 +100,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
   }
 
   return (
-    <Wrapper className={[embedded ? '' : 'section-page', kind === 'items' ? 'items-page' : ''].filter(Boolean).join(' ') || undefined}>
+    <Wrapper className={[embedded ? '' : 'section-page', kind + '-page'].filter(Boolean).join(' ')}>
       {kind === 'items' ? <header className="items-page-header"><h1>{title}</h1><p>{t('Важные вещи мира: оружие, артефакты, реликвии и иные значимые предметы.')}</p></header> : embedded ? <h2>{title}</h2> : <h1>{title}</h1>}
       {entryId !== undefined && kind !== 'items' && <p><a href={'#' + route}>{!location && <span aria-hidden="true">← </span>}
         {location ? t('Все локации') : chronicle ? t('Назад к летописям') : t('Назад к предметам')}
@@ -144,7 +146,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
               </>
             )}
             <label>{chronicle ? t('Краткая справка') : t('Краткое описание')}<textarea name="summary" rows={3} defaultValue={original?.summary} /></label>
-            <label>{location ? t('История локации') : chronicle ? t('Текст летописи') : t('Свойства и история')}<textarea name="body" rows={8} defaultValue={original?.body} /></label>
+            {chronicle ? <ChronicleBodyEditor key={original?.id ?? 'new'} initial={original?.body ?? ''} /> : <label>{location ? t('История локации') : t('Свойства и история')}<textarea name="body" rows={8} defaultValue={original?.body} /></label>}
             {chronicle ? (
               <>
                 <RelativePicker name="events" label={t('Связанные события')} optionsLabel="Выбрать события"
@@ -195,7 +197,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
               {selected.body && (
                 <section className="archive-body">
                   <h3>{location ? t('История локации') : chronicle ? t('Хроника') : t('Свойства и история')}</h3>
-                  <p className="archive-copy"><WikiText text={selected.body} /></p>
+                  {chronicle ? <ChronicleArticle text={selected.body} /> : <p className="archive-copy"><WikiText text={selected.body} /></p>}
                 </section>
               )}
               {selected.eventIds?.length ? (
@@ -288,6 +290,17 @@ function ItemImage({ entry }: { entry: ArchiveEntry }) {
       {entry.image && <img className="atlas-entry-image" src={entry.image} alt={entry.title} />}
     </div>
   )
+}
+
+function ChronicleBodyEditor({ initial }: { initial: string }) {
+  const [body, setBody] = useState(initial)
+  return <div className="chronicle-editor-grid">
+    <label>{t('Текст летописи')}<textarea name="body" rows={14} value={body} onChange={event => setBody(event.currentTarget.value)} /></label>
+    <section className="chronicle-editor-preview" aria-label={t('Предпросмотр летописи')}>
+      <h3>{t('Предпросмотр')}</h3>
+      {body.trim() ? <ChronicleArticle text={body} /> : <p>{t('Здесь появится текст вашей летописи.')}</p>}
+    </section>
+  </div>
 }
 
 function itemAccent(entry: ArchiveEntry): CSSProperties {

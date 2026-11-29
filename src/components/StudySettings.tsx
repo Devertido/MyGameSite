@@ -4,9 +4,23 @@ import { NameLibraryManager } from './NameLibraryManager'
 import { t } from '../i18n'
 import type { InterfacePreferences, SetInterfacePreference } from '../data/uiPreferences'
 import '../ArchiveSettings.css'
+import '../AtlasSettings.css'
 
 type SettingsSection = 'Оформление' | 'Библиотека' | 'База имён' | 'Данные' | 'Звук' | 'Язык' | 'Справка'
-const sections: [SettingsSection, string][] = [['Оформление', '✥'], ['Библиотека', '▥'], ['База имён', '✎'], ['Данные', '▤'], ['Звук', '♫'], ['Язык', '文'], ['Справка', '?']]
+const settingsGlyphs = {
+  palette: 'M12 2a10 10 0 1 0 0 20h2a2 2 0 0 0 1-4 2 2 0 0 1 0-4h4c5 0 3-12-7-12ZM7 8h.01M12 6h.01M17 8h.01M6 13h.01',
+  library: 'M3 3h4v18H3zM9 3h4v18H9zM15 4l4-1 4 17-4 1zM3 7h4m2 0h4',
+  names: 'M4 3h14v18H4zM8 8h6M8 12h6M8 16h4M18 5h3v16',
+  data: 'M21 5c0 2-4 3-9 3S3 7 3 5s4-3 9-3 9 1 9 3Zm0 0v14c0 2-4 3-9 3s-9-1-9-3V5m0 7c0 2 4 3 9 3s9-1 9-3',
+  music: 'M8 18V4l13-2v14M8 8l13-2M8 18c0 2-2 3-4 3s-3-1-3-2 2-3 4-3 3 1 3 2Zm13-2c0 2-2 3-4 3s-3-1-3-2 2-3 4-3 3 1 3 2',
+  language: 'M2 5h12M8 2v3M4 5c1 6 5 9 9 11M12 5c-1 6-5 9-9 11m11 5 5-12 5 12m-8-4h6',
+  help: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM9 8a3 3 0 0 1 6 0c0 2-3 2-3 5m0 4h.01',
+} as const
+const sections: [SettingsSection, keyof typeof settingsGlyphs][] = [['Оформление', 'palette'], ['Библиотека', 'library'], ['База имён', 'names'], ['Данные', 'data'], ['Звук', 'music'], ['Язык', 'language'], ['Справка', 'help']]
+
+function SettingsGlyph({ name }: { name: keyof typeof settingsGlyphs }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={settingsGlyphs[name]} /></svg>
+}
 
 function readVolume() {
   try {
@@ -46,15 +60,15 @@ export function StudySettings({ close, preferences, setPreference, preferenceErr
   return <div className="atlas-settings-layout archive-settings-migrated">
     <button className="atlas-settings-close" onClick={close} aria-label={t('Закрыть настройки')}>×</button>
     <aside><h2 id="cabinet-settings-title">{t('Настройки')}</h2><p>{t('Внешний вид, библиотека, данные и звук Атласа.')}</p>
-      <nav aria-label={t('Разделы настроек')}>{sections.map(([name, icon]) => <button type="button" key={name} aria-pressed={section === name} onClick={() => { setSection(name); setLocalError('') }}><span aria-hidden="true">{icon}</span>{t(name)}<span aria-hidden="true">›</span></button>)}</nav>
+      <nav aria-label={t('Разделы настроек')}>{sections.map(([name, icon]) => <button type="button" key={name} aria-pressed={section === name} onClick={() => { setSection(name); setLocalError('') }}><SettingsGlyph name={icon} /><span className="atlas-settings-menu-label">{t(name)}</span><span aria-hidden="true">›</span></button>)}</nav>
     </aside>
     <section>
       <h2>{t(section)}</h2>
       {(preferenceError || localError) && <p className="atlas-preference-error" role="alert">{t(preferenceError || localError)}</p>}
       {section === 'Оформление' && <>
         <p>{t('Настройте внешний вид Атласа под свой стиль работы.')}</p>
-        <label className="atlas-preference-toggle"><input type="checkbox" checked={preferences.largeText} onChange={event => setPreference('largeText', event.currentTarget.checked)} />{t('Увеличенный текст')}</label>
-        <button type="button" className="atlas-fullscreen-button" disabled={!document.fullscreenEnabled} aria-pressed={fullscreen} onClick={() => void toggleFullscreen()}>{t(fullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран')}</button>
+        <div className="atlas-settings-preferences"><label className="atlas-preference-toggle"><input type="checkbox" checked={preferences.largeText} onChange={event => setPreference('largeText', event.currentTarget.checked)} />{t('Увеличенный текст')}</label>
+        <button type="button" className="atlas-fullscreen-button" disabled={!document.fullscreenEnabled} aria-pressed={fullscreen} onClick={() => void toggleFullscreen()}>{t(fullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран')}</button></div>
         <hr /><h3>{t('Пейзаж за окном')}</h3>
         <div className="atlas-settings-themes">{[['world-portal', 'Долина замков'], ['constellation', 'Небесный мир']].map(([id, title]) => <button type="button" key={id} aria-pressed={scene === id} onClick={() => {
           setScene(id)
@@ -64,7 +78,7 @@ export function StudySettings({ close, preferences, setPreference, preferenceErr
         }}><img src={`${import.meta.env.BASE_URL}backgrounds/${id}.png`} alt="" /><strong>{t(title)}</strong>{scene === id && <span className="atlas-theme-check" aria-hidden="true">✓</span>}</button>)}</div>
         <hr /><h3>{t('Фон кабинета')}</h3><img className="atlas-settings-room" src={`${import.meta.env.BASE_URL}backgrounds/cabinet-room-wide.png`} alt={t('Кабинет библиотекаря')} /><p>{t('Кабинет хранителя мира')}</p>
       </>}
-      {section === 'Библиотека' && <><p>{t('Ваши книги и заметки о мире.')}</p><a href="#book" onClick={close}>{t('Открыть библиотеку')} →</a></>}
+      {section === 'Библиотека' && <><p>{t('Ваши книги и заметки о мире.')}</p><a className="atlas-settings-library-link" href="#book" onClick={close}>{t('Открыть библиотеку')} →</a></>}
       {section === 'Данные' && (dataTools ?? <p>{t('Резервные копии миров доступны в панели данных Атласа.')}</p>)}
       {section === 'База имён' && <NameLibraryManager />}
       {section === 'Язык' && <><p>{t('Выберите язык интерфейса. Имена и тексты ваших записей не переводятся.')}</p>

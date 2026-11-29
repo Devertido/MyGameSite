@@ -17,6 +17,9 @@ import './Study.css'
 import './AgedPages.css'
 import './Items.css'
 import './Chronicle.css'
+import './AtlasFoundation.css'
+import './AtlasMaps.css'
+import './AtlasShell.css'
 
 function readWorldCatalog() {
   try {
@@ -109,38 +112,41 @@ export default function SiteEntry() {
     try { localStorage.setItem(studyStorageKey, JSON.stringify(next)); setStorageError('') }
     catch { setStorageError('Не удалось сохранить изменения в браузере. Экспортируйте копию стола перед закрытием страницы.') }
   }
-  return <main className={`cabinet-home study-page-${page}`} aria-label="Кабинет хранителя мира"
+  const displayedWorldError = t(worldSelectionError) || (catalog.skipped
+    ? `${t('Не удалось прочитать записей миров:')} ${catalog.skipped}. ${t('Исходные данные не изменены.')}`
+    : t(catalog.error))
+  return <main className={`cabinet-home study-page-${page}`} aria-label={t('Кабинет хранителя мира')}
     style={{ '--study-wood-image': `url("${import.meta.env.BASE_URL}study/walnut-4k.png")` } as CSSProperties}>
     <header className="cabinet-header">
-      <nav aria-label="Пространства Атласа">
-        <a className={page === 'cabinet' ? 'cabinet-nav-active' : ''} href="#cabinet" aria-current={page === 'cabinet' ? 'page' : undefined}>{t('Кабинет')}</a>
-        <a className={page === 'book' ? 'cabinet-nav-active' : ''} href="#book" aria-current={page === 'book' ? 'page' : undefined}>{t('Библиотека')}</a>
-        <a className={page === 'desk' ? 'cabinet-nav-active' : ''} href="#desk" aria-current={page === 'desk' ? 'page' : undefined}>{t('Стол')}</a>
-        <a className={page === 'reader' ? 'cabinet-nav-active' : ''} href="#reader" aria-current={page === 'reader' ? 'page' : undefined}>{t('Книга')}</a>
-        <a className={page === 'reference' ? 'cabinet-nav-active' : ''} href="#reference" aria-current={page === 'reference' ? 'page' : undefined}>{t('Справочник')}</a>
+      <nav aria-label={t('Пространства Атласа')}>
+        <a className={page === 'cabinet' ? 'cabinet-nav-active' : ''} href="#cabinet" aria-current={page === 'cabinet' ? 'page' : undefined}><StudyIcon name="home" /><span>{t('Кабинет')}</span></a>
+        <a className={page === 'book' ? 'cabinet-nav-active' : ''} href="#book" aria-current={page === 'book' ? 'page' : undefined}><StudyIcon name="library" /><span>{t('Библиотека')}</span></a>
+        <a className={page === 'desk' ? 'cabinet-nav-active' : ''} href="#desk" aria-current={page === 'desk' ? 'page' : undefined}><StudyIcon name="desk" /><span>{t('Стол')}</span></a>
+        <a className={page === 'reader' ? 'cabinet-nav-active' : ''} href="#reader" aria-current={page === 'reader' ? 'page' : undefined}><StudyIcon name="book" /><span>{t('Книга')}</span></a>
+        <a className={page === 'reference' ? 'cabinet-nav-active' : ''} href="#reference" aria-current={page === 'reference' ? 'page' : undefined}><StudyIcon name="compass" /><span>{t('Справочник')}</span></a>
       </nav>
-      <div className="cabinet-brand"><StudyIcon name="castle" /><h1>Атлас</h1><p>— кабинет хранителя мира —</p></div>
+      <div className="cabinet-brand"><StudyIcon name="tree" /><h1>{t('Атлас')}</h1><p>{t('— кабинет хранителя мира —')}</p></div>
       <div className="cabinet-tools"><span lang="en">Version {version}</span>
         <button type="button" aria-label={t('Настройки')} title={t('Настройки')} onClick={() => settings.current?.showModal()}><StudyIcon name="gear" /></button>
       </div>
     </header>
-    {storageError && <p className="study-storage-error" role="alert">{storageError}</p>}
-    {page === 'reference' ? <StudyReference worldId={worldId} onWorldChange={chooseWorld} worlds={catalog.entries} worldError={worldSelectionError || catalog.error} english={preferences.language === 'en'} /> : <>
-    {page === 'book' || page === 'reader' ? <StudyLibrary key={`${page}:${preferences.language}`} reading={page === 'reader'} study={study} onChange={saveStudy} worlds={catalog.entries} worldId={worldId} onWorldChange={chooseWorld} worldError={worldSelectionError || catalog.error} /> : page === 'desk' ? <StudyDesk study={study} onChange={saveStudy} /> : <div className="cabinet-room">
+    {storageError && <p className="study-storage-error" role="alert">{t(storageError)}</p>}
+    {page === 'reference' ? <StudyReference worldId={worldId} onWorldChange={chooseWorld} worlds={catalog.entries} worldError={displayedWorldError} english={preferences.language === 'en'} /> : <>
+    {page === 'book' || page === 'reader' ? <StudyLibrary key={`${page}:${preferences.language}`} reading={page === 'reader'} study={study} onChange={saveStudy} worlds={catalog.entries} worldId={worldId} onWorldChange={chooseWorld} worldError={displayedWorldError} /> : page === 'desk' ? <StudyDesk study={study} onChange={saveStudy} /> : <div className="cabinet-room">
       <CabinetLivingBook />
       <a className="cabinet-entry cabinet-entry-library" href="#book">
         <span className="cabinet-entry-icon"><StudyIcon name="book" /></span>
-        <span><strong>Библиотека</strong><span>Собрание знаний о мире: народы,<br />земли, история, магия и многое другое.</span></span>
+        <span><strong>{t('Библиотека')}</strong><span>{t('Собрание знаний о мире: народы, земли, история, магия и многое другое.')}</span></span>
         <span className="cabinet-entry-arrow" aria-hidden="true">›</span>
       </a>
       <a className="cabinet-entry cabinet-entry-book" href="#reader">
         <span className="cabinet-entry-icon"><StudyIcon name="book" /></span>
-        <span><strong>Книга</strong><span>Главная книга мира:<br />собранное описание,<br />связанное в единое целое.</span></span>
+        <span><strong>{t('Книга')}</strong><span>{t('Главная книга мира: собранное описание, связанное в единое целое.')}</span></span>
         <span className="cabinet-entry-arrow" aria-hidden="true">›</span>
       </a>
       <a className="cabinet-entry cabinet-entry-desk" href="#desk">
         <span className="cabinet-entry-icon"><StudyIcon name="desk" /></span>
-        <span><strong>Рабочий стол</strong><span>Планы, заметки, карты и текущие<br />замыслы по развитию мира.</span></span>
+        <span><strong>{t('Рабочий стол')}</strong><span>{t('Планы, заметки, карты и текущие замыслы по развитию мира.')}</span></span>
         <span className="cabinet-entry-arrow" aria-hidden="true">›</span>
       </a>
     </div>}

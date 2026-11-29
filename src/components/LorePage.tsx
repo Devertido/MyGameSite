@@ -25,6 +25,7 @@ import { MagicDetails, RaceFields, SpellFields } from './LoreDetails'
 import { CreationDialog } from './CreationDialog'
 import { appliedAbilityEffects, emptyLore, glossaryDescription, isGlossarySection, beastCombatFields, legacyBeastSpeed, readMovement, readRaceMeasure, surnameOrigins, spellComponents, validSpellDuration, formatSpellDuration, loreTargets, surnameInheritanceRules, updateLoreAbilityLinks, validHouseYears, validLore, type HouseDetails, type LinkKind, type WorldLore } from '../domain/lore'
 import type { Timeline } from '../domain/timeline'
+import '../MagicReference.css'
 
 const sections = [
   ['surnames', 'Фамилии'], ['races', 'Расы'], ['dynasties', 'Род'],
@@ -258,7 +259,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
   }
 
   return (
-    <main className="section-page lore-page">
+    <main className={`section-page lore-page${spellSection ? ' atlas-magic-page' : ''}`}>
       <h1>{t("Справочник мира")}</h1>
       <nav className="directory-actions lore-sections" aria-label={t("Разделы справочника")}>
         {sections.map(([key, title]) => (
@@ -269,9 +270,9 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
       </nav>
       {archiveSection ? archive : <>
       {error && editing === null && <p role="alert">{error}</p>}
-      <div className={section === 'bestiary' ? "directory-layout bestiary-layout" : "directory-layout"}>
-        <div>
-        {selected === undefined ? <p>{t("В разделе пока нет записей.")}</p> : [selected].map((entry) => {
+      <div className={`directory-layout${section === 'bestiary' ? ' bestiary-layout' : ''}${spellSection ? ' atlas-magic-layout' : ''}`}>
+        <div className={spellSection ? 'magic-detail-page' : undefined}>
+        {selected === undefined ? <div className={spellSection ? 'magic-empty-state' : undefined}>{spellSection && <><span aria-hidden="true">✧</span><h2>{label && t(label)}</h2></>}<p>{t("В разделе пока нет записей.")}</p></div> : [selected].map((entry) => {
           const id = entryId(entry)
           const controls = <>
             <button type="button" aria-label={t('Редактировать')} title={t('Редактировать')}
@@ -382,9 +383,9 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
                   return <tr key={entryId(entry)} data-selected={entry === selected}>
                     <td><button className={spellSection ? 'directory-select directory-select-link' : 'directory-select'} type="button" aria-pressed={entry === selected}
                       title={spellSection ? shortWikiDescription(glossaryDescription(lore, abilitySection ? 'abilities' : 'spells', name)) : undefined}
-                      onClick={() => setSelectedId(entryId(entry))}>{spellSection && <span className="magic-catalog-icon">{spell?.image ? <img src={spell.image} alt="" /> : '✧'}</span>}{section === 'classes' ? <ClassName name={name} lore={lore} /> : name}</button></td>
+                      onClick={() => setSelectedId(entryId(entry))}>{spellSection && <span className="magic-catalog-icon" aria-hidden="true">{spell?.image ? <img src={spell.image} alt="" /> : '✧'}</span>}{section === 'classes' ? <ClassName name={name} lore={lore} /> : spellSection ? <span className="magic-catalog-name">{name}</span> : name}</button></td>
                     {spellSection && <>
-                      <td>{spell?.school || '—'}</td>
+                      <td className="magic-catalog-school" data-school={spell?.school?.toLocaleLowerCase()}>{spell?.school || '—'}</td>
                       <td><MagicCost mana={spell?.mana} stamina={spell?.stamina} ability={abilitySection} /></td>
                     </>}
                     {section === 'dynasties' && typeof entry === 'string' && <>
@@ -410,7 +411,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
           <h2 id="creation-dialog-title">{label && t(label)}</h2>
           <form onSubmit={submit}>
             <p><label>{t("Название ")}<input name="name" required defaultValue={tradition?.name ?? beast?.name ?? editing} /></label></p>
-            {section === 'classes' && <ClassIconPicker key={editing} initial={lore.classBadges?.find(entry => entry.name === editing)?.icon} />}
+            {section === 'classes' && <ClassIconPicker key={'class-icon:' + editing} initial={lore.classBadges?.find(entry => entry.name === editing)?.icon} />}
             {section === 'classes' && <fieldset className="class-primary-abilities"><legend>Основные характеристики класса</legend><p>Можно выбрать несколько характеристик.</p><div>{abilities.map(([key, title]) => <label key={key}><input type="checkbox" name="class-primary-ability" value={key} defaultChecked={lore.classPrimaryAbilities?.find(entry => entry.name === editing)?.abilities.includes(key) ?? false} />{t(title)}</label>)}</div></fieldset>}
             {isGlossarySection(section) && (
               <p><label>{t("Описание")}<br /><textarea name="description" rows={4}
@@ -455,7 +456,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
               <RaceFields race={lore.raceDetails?.find(({ name }) => name === editing)} />
               <AbilityPicker initial={lore.raceDetails?.find(({ name }) => name === editing)?.abilityNames} options={lore.abilities} />
             </>}
-            {section === 'classes' && <ClassProgressionFields key={editing}
+            {section === 'classes' && <ClassProgressionFields key={'class-progression:' + editing}
               initial={lore.classProgression?.find(({ name }) => name === editing)?.levels} spells={lore.spells} abilities={lore.abilities} />}
             {spellSection && <SpellFields ability={abilitySection} spell={editing ? spellDetails.get(editing) : undefined} />}
             {traditionKind && (

@@ -11,9 +11,12 @@ import { cleanBookHtml, readBookDocument } from '../domain/bookRichText'
 import { BookEditor } from './BookEditor'
 import { EditIcon } from './EditIcon'
 import { TrashIcon } from './TrashIcon'
+import '../AtlasLibrary.css'
+
+const categoryIcons = ['book', 'temple', 'flag', 'paw', 'pencil'] as const
 
 export function BookCover({ book, small = false }: { book: StudyBook; small?: boolean }) {
-  return <div className={`study-book-cover${small ? ' study-book-cover-small' : ''}`} style={{ backgroundImage: `url("${studyImage(book.cover)}")` }}>
+  return <div className={`study-book-cover${small ? ' study-book-cover-small' : ''}`} data-cover={book.cover} data-long-title={book.title.length > 45} style={{ backgroundImage: `url("${studyImage(book.cover)}")` }}>
     <span className="study-book-corner study-book-corner-a" aria-hidden="true">❧</span>
     {book.author && <small className="study-book-author">{book.author}</small>}
     <strong>{book.title}</strong><span className="study-book-corner study-book-corner-b" aria-hidden="true">❧</span>
@@ -25,6 +28,7 @@ export function StudyLibrary({ study, onChange, worlds, worldId, onWorldChange, 
   onWorldChange: (id: string) => void; worldError?: string; reading?: boolean
 }) {
   const [query, setQuery] = useState('')
+  const [libraryMenuOpen, setLibraryMenuOpen] = useState(false)
   const documentInput = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState(false)
   const [deleting, setDeleting] = useState<StudyBook | null>(null)
@@ -98,28 +102,33 @@ export function StudyLibrary({ study, onChange, worlds, worldId, onWorldChange, 
   }
 
   return <>
-    <div className="study-library-layout">
+    <div className="study-library-layout atlas-library-layout" data-reading={reading} data-opened={opened}>
       <aside className="study-library-sidebar">
         <h2><StudyIcon name="library" /> {t(reading ? 'Моя книга' : 'Библиотека')}</h2>{!reading && <p>{t('Мои книги о мире')}</p>}
-        <label className="study-search"><span className="sr-only">{t('Поиск по библиотеке')}</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder={`⌕  ${t('Поиск по библиотеке…')}`} /></label>
-        {reading && <><button className="study-write-book" type="button" onClick={() => { setCreating(true); setError('') }}>＋ {t('Написать книгу')}</button><button className="study-write-book" type="button" disabled={importing} onClick={() => documentInput.current?.click()}>{t(importing ? 'Открытие…' : 'Открыть Word-файл')}</button><input ref={documentInput} hidden type="file" accept=".docx,.doc" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void importDocument(file) }} /><nav aria-label={t('Мои документы')}>{visible.map(book => <button key={book.id} aria-pressed={selected?.id === book.id} onClick={() => { setSelectedId(book.id); setOpened(true); setEditing(false) }}>{book.title}</button>)}</nav></>}
+        <label className="study-search"><StudyIcon name="search" /><span className="sr-only">{t('Поиск по библиотеке')}</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder={t('Поиск по библиотеке…')} /></label>
+        <button type="button" className="study-library-menu-toggle" aria-expanded={libraryMenuOpen} aria-controls="study-library-controls" onClick={() => setLibraryMenuOpen(open => !open)}><span>{t(reading ? 'Мои документы' : 'Разделы библиотеки')}</span><StudyIcon name="chevron" /></button>
+        <div id="study-library-controls" className="study-library-controls" data-open={libraryMenuOpen}>
+        {reading && <><button className="study-write-book" type="button" onClick={() => { setCreating(true); setError(''); setLibraryMenuOpen(false) }}>＋ {t('Написать книгу')}</button><button className="study-write-book" type="button" disabled={importing} onClick={() => documentInput.current?.click()}>{t(importing ? 'Открытие…' : 'Открыть Word-файл')}</button><input ref={documentInput} hidden type="file" accept=".docx,.doc" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) { setLibraryMenuOpen(false); void importDocument(file) } }} /><nav aria-label={t('Мои документы')}>{visible.map(book => <button key={book.id} aria-pressed={selected?.id === book.id} onClick={() => { setSelectedId(book.id); setOpened(true); setEditing(false); setLibraryMenuOpen(false) }}>{book.title}</button>)}</nav></>}
         {!reading && <><nav aria-label={t('Разделы библиотеки')}>{['Все книги', ...bookCategories].map((name, index) => <button key={name} type="button" aria-pressed={category === name}
-          className={category === name && !collection ? 'study-category-active' : ''} onClick={() => { setCategory(name); setCollection(''); setOpened(false) }}><span aria-hidden="true">{['▤', '♜', '⚑', '♧', '✎'][index]}</span>{t(name)}</button>)}</nav>
+          className={category === name && !collection ? 'study-category-active' : ''} onClick={() => { setCategory(name); setCollection(''); setOpened(false); setLibraryMenuOpen(false) }}><StudyIcon name={categoryIcons[index]} />{t(name)}</button>)}</nav>
         <div className="study-sidebar-rule" />
         <p className="study-library-count">{t('Книг в библиотеке')}: {books.length}</p>
         <label className="study-world-picker">{t('Записи мира')}<select value={worldId} onChange={e => onWorldChange(e.target.value)} disabled={!worlds.length}>
           {!worlds.length && <option value="">{t('Нет сохранённых миров')}</option>}
           {worlds.map(entry => <option key={entry.id} value={entry.id}>{entry.id === 'independent-reference' ? t('Независимые записи') : entry.timeline.name}</option>)}
         </select></label>
-        {worldError && <p role="status">{t(worldError)}</p>}</>}
-        {!reading && <div className="study-library-collections"><details open><summary>★ {t('Мои подборки')}</summary>{['Основное о мире', 'Для кампании', 'В разработке'].map(name => <button key={name} type="button" aria-pressed={collection === name} onClick={() => { setCollection(collection === name ? '' : name); setCategory('Все книги'); setOpened(false) }}>{t(name)}</button>)}</details><img src={`${import.meta.env.BASE_URL}study/library-globe.png`} alt="" /></div>}
+        </>}
+        {!reading && <div className="study-library-collections"><details open><summary>★ {t('Мои подборки')}</summary>{['Основное о мире', 'Для кампании', 'В разработке'].map(name => <button key={name} type="button" aria-pressed={collection === name} onClick={() => { setCollection(collection === name ? '' : name); setCategory('Все книги'); setOpened(false); setLibraryMenuOpen(false) }}>{t(name)}</button>)}</details><img src={`${import.meta.env.BASE_URL}study/library-globe.png`} alt="" /></div>}
+        </div>
+        {!reading && worldError && <p role="status">{t(worldError)}</p>}
       </aside>
       {opened && !selected ? <section className="study-book-reader study-parchment" aria-label={t('Книга')}>
+        <div className="study-empty-message"><StudyIcon name="book" /><h1>{t('Моя книга')}</h1><p>{t('Добавьте первую книгу.')}</p></div>
       </section> : opened && selected ? <section className="study-book-reader study-parchment" aria-label={t('Открытая книга')}>
         {!reading && <button className="study-subtle-button" onClick={() => { setOpened(false); setEditing(false) }}>‹ {t('К библиотеке')}</button>}
-        <h1>{selected.title}</h1><p className="study-reader-description">{selected.description}</p>
+        {selected.author && <p className="study-reader-byline">{t('Автор')}: {selected.author}</p>}<h1>{selected.title}</h1>{selected.description && <p className="study-reader-description">{selected.description}</p>}
         {!selected.source && !editing && <button className="study-reader-edit" aria-label={t('Редактировать документ')} title={t('Редактировать')} onClick={() => setEditing(true)}><EditIcon /></button>}
-        {!selected.source && !editing && <button type="button" onClick={() => downloadBookDocument(selected.title, selected.body, selected.bodyHtml)}>{t('Скачать Word (.docx)')}</button>}
+        {!selected.source && !editing && <button type="button" className="study-reader-download" onClick={() => downloadBookDocument(selected.title, selected.body, selected.bodyHtml)}>{t('Скачать Word (.docx)')}</button>}
         <button type="button" className="study-delete-book" aria-label={t(reading ? 'Удалить документ' : 'Удалить книгу')} title={t('Удалить')} onClick={() => setDeleting(selected)}><TrashIcon /></button>
         {editing ? <BookEditor key={selected.id} book={selected} save={saveBook} cancel={() => setEditing(false)} /> : <>
           {selected.bodyHtml ? <div className="study-reader-rich" dangerouslySetInnerHTML={{ __html: cleanBookHtml(selected.bodyHtml) }} /> : selected.body && <div className="study-reader-body">{selected.body}</div>}
@@ -144,8 +153,8 @@ export function StudyLibrary({ study, onChange, worlds, worldId, onWorldChange, 
       </section>}
       {(!reading || selected) && <aside className="study-library-inspector study-parchment">
         {selected ? <><div className="study-cover-delete-wrap"><BookCover book={selected} small /><button type="button" className="study-cover-edit" aria-label={`${t('Редактировать книгу')} «${selected.title}»`} title={t('Название, описание и автор')} onClick={() => setMetadataBook(selected)}><EditIcon /></button><button type="button" className="study-shelf-delete" aria-label={`${t('Удалить книгу')} «${selected.title}»`} title={t('Удалить книгу')} onClick={() => setDeleting(selected)}><TrashIcon /></button></div><h2>{selected.title}</h2><p>{selected.description || t('Описание книги пока не добавлено.')}</p>
-          <div className="study-inspector-facts"><p>▤ {t('Раздел')}: {t(selected.category)}</p><p>▥ {t('Записей')}: {selected.source ? chapters.length : selected.body ? 1 : 0}</p>
-            {selected.updated && <p>◷ {t('Обновлено')}: {new Date(selected.updated).toLocaleDateString()}</p>}</div>
+          <div className="study-inspector-facts"><p><StudyIcon name="book" /><span>{t('Раздел')}: {t(selected.category)}</span></p><p><StudyIcon name="library" /><span>{t('Записей')}: {selected.source ? chapters.length : selected.body ? 1 : 0}</span></p>
+            {selected.updated && <p><StudyIcon name="calendar" /><span>{t('Обновлено')}: {new Date(selected.updated).toLocaleDateString()}</span></p>}</div>
           <button className="study-primary-button" onClick={() => { setOpened(true); setEditing(false) }}><StudyIcon name="book" /> {t('Открыть книгу')}</button>
         </> : <p>{t('Добавьте первую книгу.')}</p>}
       </aside>}

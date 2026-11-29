@@ -186,3 +186,37 @@
   .reference-section-items .item-reference-art { width: min(100%, 220px); margin-inline: auto; }
   .reference-section-items .atlas-reference-open .archive-directory > section:first-child .item-reference-card { padding-inline: 14px; }
 }
+
+/* The artifact's metalwork follows its rarity, including the outer frame. */
+.cabinet-home .reference-section-items .atlas-reference-open .archive-directory > section:first-child .item-reference-card {
+  border-image: none;
+  border-color: transparent;
+  box-shadow: 0 5px 15px #1e160d70;
+}
+.cabinet-home .reference-section-items .item-reference-card > .item-rarity-frame {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--item-accent, #b9a26a);
+}
+.reference-section-items .item-rarity-frame path { fill: none; stroke: currentColor; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.reference-section-items .item-rarity-frame path + path { stroke-width: .8px; opacity: .6; }
+.cabinet-home .reference-section-items .item-reference-art { outline: 1px solid var(--item-accent); outline-offset: -3px; }
+.cabinet-home .reference-section-items .item-reference-card .item-reference-intro { align-items: start; }
+.cabinet-home .reference-section-items .items-directory-panel .items-search > input { padding: 0; background: transparent; border: 0; box-shadow: none; }
+.cabinet-home .reference-section-items .items-directory-panel .items-search { margin-top: 14px; }
+.cabinet-home .reference-section-items .items-directory-panel > .items-search { flex-wrap: nowrap; }
+.cabinet-home .reference-section-items .items-directory-panel .directory-table-scroll { margin-top: 18px; }
+@media (max-width: 1250px) {
+  .cabinet-home .reference-section-items .atlas-reference-open .items-page .archive-directory { grid-template-columns: minmax(0, 1fr); }
+  .cabinet-home .reference-section-items .item-reference-intro { grid-template-columns: minmax(150px, .8fr) minmax(0, 1.2fr); }
+  .cabinet-home .reference-section-items .item-reference-art { width: 100%; max-width: 310px; }
+}
+@media (max-width: 540px) {
+  .cabinet-home .reference-section-items .item-reference-intro { grid-template-columns: minmax(0,1fr); }
+  .cabinet-home .reference-section-items .item-reference-art { max-width: 260px; margin-inline: auto; }
+}

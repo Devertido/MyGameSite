@@ -1,0 +1,181 @@
+/* Reference sheets share one quiet ink, brass and parchment language. */
+.cabinet-home .atlas-reference-open :is(.character-parchment-card, .bestiary-page, .atlas-event-card) {
+  color: var(--atlas-ink, #352819);
+  font: 16px/1.5 Georgia, 'Times New Roman', serif;
+}
+
+.cabinet-home .atlas-reference-open .atlas-entry-empty {
+  list-style: none;
+  margin: 0;
+  padding: 18px 4px;
+  color: #6e5738;
+  border: 0;
+  background: transparent;
+}
+
+.cabinet-home .atlas-reference-open .atlas-entry-empty h2 { color: #5d3924; margin-top: 0; }
+
+/* Bestiary: the illustration fades into the same paper as the narrative. */
+.cabinet-home .atlas-reference-open .bestiary-intro[data-illustrated='true'] {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+  gap: 12px;
+  min-height: 330px;
+  margin-bottom: 18px;
+}
+
+.cabinet-home .atlas-reference-open .bestiary-art {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: stretch;
+  width: 100%;
+  height: 100%;
+  min-height: 330px;
+  max-height: 500px;
+  object-fit: cover;
+  object-position: center;
+  border: 0;
+  border-radius: 3px 9px 3px 2px;
+  mask-image: linear-gradient(90deg, transparent, #000 20%), linear-gradient(#000 85%, transparent);
+  mask-composite: intersect;
+}
+
+.cabinet-home .atlas-reference-open .bestiary-lore { position: relative; z-index: 1; min-width: 0; }
+.cabinet-home .atlas-reference-open .bestiary-lore h2 { margin: 0 0 15px; padding: 0; color: #5c2d1e; font: bold clamp(27px,2.35vw,40px)/1.1 Georgia,serif; }
+.cabinet-home .atlas-reference-open .bestiary-lore .archive-copy { font: 16px/1.5 Georgia,serif; }
+.cabinet-home .atlas-reference-open .bestiary-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 18px; }
+.cabinet-home .atlas-reference-open .bestiary-badges > span { display: inline-block; margin: 0; padding: 4px 9px; font: 13px/1.4 Georgia,serif; border-radius: 7px 2px; }
+.cabinet-home .atlas-reference-open .bestiary-badges .bestiary-danger { color: #fff0d0; background: #94452f; border: 1px solid #a96f4d; }
+.cabinet-home .atlas-reference-open .bestiary-stat-block { margin-top: 15px; padding: 17px; border: 4px double #854731; border-radius: 9px 2px; background: #fff3d62b; }
+.cabinet-home .atlas-reference-open .bestiary-stat-summary { gap: 0; margin: 0 0 14px; padding-bottom: 14px; border-bottom: 1px solid #b2936055; }
+.cabinet-home .atlas-reference-open .bestiary-stat-summary > div { min-width: 0; padding-inline: 10px; }
+.cabinet-home .atlas-reference-open .bestiary-stat-summary > div:last-child { border-right: 0; }
+.cabinet-home .atlas-reference-open .bestiary-stat-summary dt { display: flex; align-items: center; gap: 7px; color: #713823; font: bold 13px Georgia,serif; }
+.cabinet-home .atlas-reference-open .bestiary-stat-summary dd { margin-top: 8px; color: #352619; font-size: 19px; overflow-wrap: anywhere; }
+.cabinet-home .atlas-reference-open .bestiary-combat-icon { width: 23px; height: 23px; flex: 0 0 23px; color: #7b3728; }
+.cabinet-home .atlas-reference-open .bestiary-stat-block .ability-grid { margin-top: 12px; }
+.cabinet-home .atlas-reference-open .bestiary-stat-block .ability-grid dd { font-size: 15px; }
+.cabinet-home .atlas-reference-open .bestiary-stat-block .ability-grid dd strong { font-size: 20px; }
+.cabinet-home .atlas-reference-open .bestiary-actions section { min-width: 0; }
+.cabinet-home .atlas-reference-open .bestiary-actions section h3 { color: #fff1d3; font: bold 18px/1.3 Georgia,serif; padding: 6px 12px; border-radius: 7px 1px; }
+.cabinet-home .atlas-reference-open .bestiary-actions .archive-copy { font: 15px/1.5 Georgia,serif; }
+
+/* Character portraits, framed facts and the six compact ability tiles. */
+.cabinet-home .atlas-reference-open .character-overview { grid-template-columns: minmax(140px,.8fr) minmax(0,1.2fr); align-items: start; gap: 18px; }
+.cabinet-home .atlas-reference-open .character-overview .character-portrait { width: 100%; max-width: none; height: auto; min-height: 280px; aspect-ratio: .74; max-height: 460px; border: 4px double #a68a53; border-radius: 8px 2px; box-shadow: 0 3px 7px #4c2d1526; }
+.cabinet-home .atlas-reference-open .character-summary .character-name { margin: 9px 0 15px; color: #512e1c; font-size: clamp(25px,2vw,36px); line-height: 1.12; }
+.cabinet-home .atlas-reference-open .character-facts { padding: 10px 12px; border: 3px double #af905c; border-radius: 7px 2px; background: #fff5dc2b; }
+.cabinet-home .atlas-reference-open .character-facts > div { padding: 5px 0; grid-template-columns: minmax(64px,.7fr) minmax(0,1.3fr); }
+.cabinet-home .atlas-reference-open .character-facts dt { font: bold 13px Georgia,serif; color: #31503a; }
+.cabinet-home .atlas-reference-open .character-facts dd { font: 14px/1.35 Georgia,serif; overflow-wrap: anywhere; }
+.cabinet-home .atlas-reference-open .character-summary .ability-grid { gap: 4px; margin-top: 14px; }
+.cabinet-home .atlas-reference-open .character-summary .ability-grid > div { padding: 8px 2px; border-color: #b69760; border-radius: 6px 1px; background: #fff1d23b; }
+.cabinet-home .atlas-reference-open .character-summary .ability-grid dt { font: bold 10px Georgia,serif; }
+.cabinet-home .atlas-reference-open .character-summary .ability-grid dd strong { font-size: 19px; }
+.cabinet-home .atlas-reference-open .character-fold { border: 1px solid #b69863; border-radius: 5px 1px; background: #f7e8c536; overflow: clip; }
+.cabinet-home .atlas-reference-open .character-fold > summary { padding: 9px 12px; color: #50331e; font: bold 18px/1.3 Georgia,serif; background: linear-gradient(90deg,#dbc0922b,transparent); cursor: pointer; }
+.cabinet-home .atlas-reference-open .character-fold[open] > summary { color: #294b35; border-bottom: 1px solid #b6986355; }
+.cabinet-home .atlas-reference-open .character-fold > :not(summary) { font-size: 15px; line-height: 1.55; }
+.cabinet-home .atlas-reference-open .character-table-portrait { flex: 0 0 42px; width: 42px; height: 48px; border: 2px double #ac8b55; object-fit: cover; }
+.cabinet-home .atlas-reference-open .atlas-characters-page .directory-table table { min-width: 350px; }
+.cabinet-home .atlas-reference-open .atlas-characters-page .directory-table th:not(:first-child) { white-space: nowrap; }
+
+/* Search and event article details stay readable on the same page surface. */
+.cabinet-home .atlas-reference-open .atlas-entry-search { position: relative; display: block; margin: 14px 0 18px; }
+.cabinet-home .atlas-reference-open .atlas-entry-search::before { content: ''; position: absolute; top: 50%; left: 13px; width: 12px; height: 12px; border: 2px solid #6a5130; border-radius: 50%; transform: translateY(-60%); pointer-events: none; }
+.cabinet-home .atlas-reference-open .atlas-entry-search::after { content: ''; position: absolute; top: calc(50% + 5px); left: 25px; width: 7px; height: 2px; background: #6a5130; transform: rotate(45deg); pointer-events: none; }
+.cabinet-home .atlas-reference-open .atlas-characters-page .atlas-entry-search input { box-sizing: border-box; width: 100%; min-height: 42px; padding: 9px 12px 9px 39px; border: 1px solid #b29360; border-radius: 5px 1px; color: #45321f; background: #fff7e354; font: 15px Georgia,serif; }
+.cabinet-home .atlas-reference-open .atlas-events-page .directory-table > h2 { margin: 3px 0 15px; color: #57321f; font: bold 28px Georgia,serif; }
+.cabinet-home .atlas-reference-open .atlas-events-page .directory-actions { flex-wrap: wrap; }
+.cabinet-home .atlas-reference-open .atlas-events-page .catalog-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #b69a6855; border-radius: 5px 1px; }
+.cabinet-home .atlas-reference-open .atlas-events-page .catalog-filters legend { padding-inline: 5px; color: #775b38; font-size: 13px; }
+.cabinet-home .atlas-reference-open .atlas-events-page .catalog-filters label { display: grid; gap: 6px; min-width: 0; font-size: 13px; }
+.cabinet-home .atlas-reference-open .atlas-events-page .catalog-filters label:first-of-type { grid-column: 1/-1; }
+.cabinet-home .atlas-reference-open .atlas-events-page .catalog-filters input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 36px; }
+.cabinet-home .atlas-reference-open .atlas-event-card .event-article-heading > h2 { margin: 0 0 12px; color: #5e3020; font: bold clamp(28px,2.5vw,42px)/1.1 Georgia,serif; }
+.cabinet-home .atlas-reference-open .atlas-event-card .event-article-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid #b69a68; color: #6c5130; font: 14px/1.5 Georgia,serif; }
+.cabinet-home .atlas-reference-open .atlas-event-card .event-article-type { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border: 1px solid #a98c5c66; border-radius: 5px 1px; background: #d8bd8a33; white-space: nowrap; }
+.cabinet-home .atlas-reference-open .atlas-event-mark { display: inline-block; flex: 0 0 20px; width: 20px; height: 20px; color: #7b5633; vertical-align: -.25em; }
+.cabinet-home .atlas-reference-open .event-hero-gallery { margin: 14px 0 20px; }
+.cabinet-home .atlas-reference-open .event-hero-gallery > section > h3 { display: none; }
+.cabinet-home .atlas-reference-open .event-hero-gallery .entry-gallery { gap: 9px; }
+.cabinet-home .atlas-reference-open .event-hero-gallery .entry-gallery figure:first-child { width: 100%; }
+.cabinet-home .atlas-reference-open .event-hero-gallery .entry-gallery figure:first-child img { width: 100%; height: auto; max-height: 360px; aspect-ratio: 2.1; object-fit: cover; }
+.cabinet-home .atlas-reference-open .event-hero-gallery .entry-gallery button { padding: 3px; border: 1px solid #a98a55; border-radius: 5px 1px; background: #fff1ce44; }
+.cabinet-home .atlas-reference-open .event-hero-gallery .entry-gallery figcaption { margin-top: 5px; color: #7d6441; font: italic 12px/1.4 Georgia,serif; }
+.cabinet-home .atlas-reference-open .atlas-event-description { white-space: pre-wrap; font: 16px/1.6 Georgia,serif; }
+.cabinet-home .atlas-reference-open .atlas-event-card .event-sides { margin: 22px 0; gap: 12px; }
+.cabinet-home .atlas-reference-open .atlas-event-card .event-sides > section { padding: 13px; border: 1px solid #b69a6877; border-radius: 5px 1px; background: #fff3d52b; }
+.cabinet-home .atlas-reference-open .atlas-event-card .event-sides h3 { font: bold 19px Georgia,serif; color: #6f3623; }
+.cabinet-home .atlas-reference-open .atlas-event-card .event-people { padding: 0; margin: 10px 0; list-style: none; }
+.cabinet-home .atlas-reference-open .atlas-event-card .event-people button { color: #31513b; background: #fff3d542; border: 1px solid #ad905d55; border-radius: 4px 1px; text-align: left; padding: 7px 10px; font: 14px Georgia,serif; }
+.cabinet-home .atlas-reference-open .event-directory-title { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.cabinet-home .atlas-reference-open .event-table-image { width: 64px; height: 42px; flex: 0 0 64px; object-fit: cover; border: 2px double #ab8d58; border-radius: 4px 1px; }
+.cabinet-home .atlas-reference-open .atlas-events-page .directory-select { text-decoration: none; }
+
+/* Races retain their own data while using the paired catalog's page framing. */
+.cabinet-home .atlas-reference-open .race-detail-sheet { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; margin: 16px 0 20px; }
+.cabinet-home .atlas-reference-open .race-detail-sheet[data-illustrated='true'] { grid-template-columns: minmax(120px,.8fr) minmax(0,1.2fr); }
+.cabinet-home .atlas-reference-open .race-detail-art { margin: 0; min-width: 0; }
+.cabinet-home .atlas-reference-open .race-detail-art img { display: block; width: 100%; height: auto; max-height: 440px; aspect-ratio: .75; object-fit: cover; object-position: center top; border: 3px double #ad8c56; border-radius: 8px 2px; box-sizing: border-box; }
+.cabinet-home .atlas-reference-open .race-detail-facts { display: grid; gap: 0; align-content: start; min-width: 0; border: 3px double #b19460; border-radius: 6px 1px; background: #fff3d336; }
+.cabinet-home .atlas-reference-open .race-detail-facts:empty { display: none; }
+.cabinet-home .atlas-reference-open .race-detail-facts > section { padding: 10px 12px; border-bottom: 1px solid #b1946044; }
+.cabinet-home .atlas-reference-open .race-detail-facts > section:last-child { border-bottom: 0; }
+.cabinet-home .atlas-reference-open .race-detail-facts h3 { margin: 0 0 5px; color: #725532; font: 13px Georgia,serif; }
+.cabinet-home .atlas-reference-open .race-detail-facts p { margin: 0; color: #44301f; font: bold 16px/1.4 Georgia,serif; }
+.cabinet-home .atlas-reference-open .race-detail-adjustments { grid-column: 1/-1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.cabinet-home .atlas-reference-open .race-detail-adjustments:empty { display: none; }
+.cabinet-home .atlas-reference-open .race-detail-adjustments > section { padding: 12px; border: 1px solid #9da36a66; border-radius: 6px 1px; background: #b9c3892b; min-width: 0; }
+.cabinet-home .atlas-reference-open .race-detail-adjustments .lore-debuffs { border-color: #ba8a6c77; background: #d09d7924; }
+.cabinet-home .atlas-reference-open .race-detail-adjustments h3 { margin: 0 0 10px; font: bold 19px Georgia,serif; color: #3e5330; }
+.cabinet-home .atlas-reference-open .race-detail-adjustments .lore-debuffs h3 { color: #843f2a; }
+.cabinet-home .atlas-reference-open .race-detail-adjustments p { color: #4b3523; font: 15px/1.5 Georgia,serif; }
+.cabinet-home .atlas-reference-open .rpg-class-name > .rpg-class-icon { width: 24px; height: 24px; min-width: 24px; max-width: 24px; max-height: 24px; flex: 0 0 24px; object-fit: contain; }
+.cabinet-home .atlas-reference-open .class-progression-table { font-size: 14px; border-collapse: collapse; }
+.cabinet-home .atlas-reference-open .class-progression-table th { color: #fff0cc; background: #294532; }
+.cabinet-home .atlas-reference-open .class-progression-table :is(th,td) { padding: 10px; border: 1px solid #b5966255; vertical-align: top; }
+
+/* Fixed chart geometry belongs to the genealogy; only its presentation changes. */
+.cabinet-home .atlas-reference-open .house-tree-scroll { border: 1px solid #b19460; border-radius: 6px 1px; background: linear-gradient(#fff1d755,#dfc69822); scrollbar-color: #927444 #ead9b6; }
+.cabinet-home .atlas-reference-open .house-tree-person { padding: 7px; color: #46301e; border: 3px double #9e804b; border-top: 4px solid var(--house-person-color,#8e774b); border-radius: 8px 2px; background: linear-gradient(110deg,#e3cda4,#fff2d4 35%,#ebd8b4); box-shadow: 0 3px 6px #63432226; font: 13px Georgia,serif; }
+.cabinet-home .atlas-reference-open .house-tree-person img { border: 1px solid #af925b; border-radius: 4px 1px; }
+.cabinet-home .atlas-reference-open .house-tree-lines { stroke: #36503b; }
+.cabinet-home .atlas-reference-open .house-tree-relationship-label { padding: 3px 7px; color: #715332; border: 1px solid #ac8d59; border-radius: 4px 1px; background: #f4e4c2; font: 11px Georgia,serif; }
+.cabinet-home .family-tree .family-focus { color: #fff0cc; background: #2a4933; border-color: #b59861; }
+.cabinet-home .family-generation { padding: 10px 12px; color: #45321f; border: 1px solid #b59b6b66; border-radius: 5px 1px; background: #fff1d144; }
+
+@media (max-width: 1250px) {
+  .cabinet-home .atlas-reference-open .character-overview { grid-template-columns: minmax(0,1fr); }
+  .cabinet-home .atlas-reference-open .character-overview .character-portrait { width: min(100%,260px); max-height: 350px; min-height: 230px; margin-inline: auto; }
+  .cabinet-home .atlas-reference-open .bestiary-intro[data-illustrated='true'] { grid-template-columns: minmax(0,1fr); }
+  .cabinet-home .atlas-reference-open .bestiary-art { grid-column: 1; grid-row: 1; width: 100%; height: 260px; min-height: 0; max-height: none; mask-image: linear-gradient(#000 78%,transparent); }
+  .cabinet-home .atlas-reference-open .bestiary-lore { grid-column: 1; grid-row: 2; }
+  .cabinet-home .atlas-reference-open .race-detail-sheet[data-illustrated='true'] { grid-template-columns: minmax(0,1fr); }
+  .cabinet-home .atlas-reference-open .race-detail-art img { width: min(100%,280px); max-height: 350px; margin-inline: auto; }
+}
+
+@media (max-width: 760px) {
+  .cabinet-home .atlas-reference-open .character-overview { grid-template-columns: minmax(130px,.8fr) minmax(0,1.2fr); }
+  .cabinet-home .atlas-reference-open .character-overview .character-portrait { width: 100%; }
+  .cabinet-home .atlas-reference-open .bestiary-intro[data-illustrated='true'] { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .cabinet-home .atlas-reference-open .bestiary-art { grid-column: 2; grid-row: 1; height: 100%; min-height: 300px; mask-image: linear-gradient(90deg,transparent,#000 15%),linear-gradient(#000 85%,transparent); }
+  .cabinet-home .atlas-reference-open .bestiary-lore { grid-column: 1; grid-row: 1; }
+}
+
+@media (max-width: 520px) {
+  .cabinet-home .atlas-reference-open .character-overview { grid-template-columns: minmax(0,1fr); }
+  .cabinet-home .atlas-reference-open .character-overview .character-portrait { width: min(100%,240px); min-height: 240px; max-height: 310px; }
+  .cabinet-home .atlas-reference-open .bestiary-intro[data-illustrated='true'] { grid-template-columns: minmax(0,1fr); }
+  .cabinet-home .atlas-reference-open .bestiary-art { grid-column: 1; grid-row: 1; min-height: 0; height: 250px; mask-image: linear-gradient(#000 80%,transparent); }
+  .cabinet-home .atlas-reference-open .bestiary-lore { grid-column: 1; grid-row: 2; }
+  .cabinet-home .atlas-reference-open .bestiary-stat-summary { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .cabinet-home .atlas-reference-open .bestiary-stat-summary > div { border-right: 0; padding-bottom: 10px; border-bottom: 1px solid #b69a6855; }
+  .cabinet-home .atlas-reference-open .bestiary-stat-summary > div:last-child { padding-bottom: 0; border-bottom: 0; }
+  .cabinet-home .atlas-reference-open .bestiary-stat-block .ability-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px 3px; }
+  .cabinet-home .atlas-reference-open .bestiary-actions { grid-template-columns: minmax(0,1fr); }
+  .cabinet-home .atlas-reference-open .race-detail-adjustments { grid-template-columns: minmax(0,1fr); }
+  .cabinet-home .atlas-reference-open .event-table-image { width: 44px; height: 36px; flex-basis: 44px; }
+}
