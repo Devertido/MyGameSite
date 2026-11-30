@@ -1,7 +1,7 @@
 import { TimelineLocationMap } from './components/TimelineLocationMap'
 import { applyLoreRename } from './domain/loreRename'
 import { t } from './i18n.ts'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { StatusFilter } from './components/entryMetadata'
 import { TrashIcon } from './components/TrashIcon'
 import { displayCalendarName, displayMonthName, displayWeekdayName, standardYear, validateMonths, validateWeek } from './domain/calendar'
@@ -16,7 +16,8 @@ import { removeMissingLoreLinks } from './domain/lore'
 import { readReference, writeReference, referenceId } from './data/referenceStorage'
 import { loadWorldLibrary, notifyWorldLibrary } from './data/worldLibrary'
 import { validateCalendarEra } from './domain/calendarYear'
-import { calendarDay, validateEvent, validateTimelineBounds, type Timeline, type TimelineCalendar, type TimelineEvent, type TimelineCharacter } from './domain/timeline'
+import { validateCalendarSettings } from './domain/calendarSettings'
+import { calendarDay, validateTimelineBounds, type Timeline, type TimelineCalendar, type TimelineEvent, type TimelineCharacter } from './domain/timeline'
 import { deleteTimeline, loadTimelines, rememberSelection, restoreSelection, saveTimeline, timelineSnapshot } from './data/timelineStorage'
 
 function App({ page, eventYear, eventId, characterId, organizationId, entryId, loreSection, familyOpen, chronicle = false, worldId, onWorldChange }: { page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'; loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string; chronicle?: boolean; worldId?: string; onWorldChange?: (id: string) => void }) {
@@ -26,8 +27,10 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
   const deleteDialogRef = useRef<HTMLDialogElement>(null)
   const createButtonRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const calendarMessageRef = useRef<HTMLParagraphElement>(null)
   const nextId = useRef(2)
   const [yearMode, setYearMode] = useState<'standard' | 'custom'>('standard')
+  const [daysPerYearDraft, setDaysPerYearDraft] = useState('')
   const [monthIds, setMonthIds] = useState([1])
   const [weekdays, setWeekdays] = useState([{ id: 1, name: '' }])
   const [library, setLibrary] = useState(() => {
@@ -52,7 +55,12 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
   const [editCalendarIndex, setEditCalendarIndex] = useState(0)
   const originalCalendar = original?.calendars[editCalendarIndex]
   const addingCalendar = Boolean(original && !originalCalendar)
-  const fixedYearLength = addingCalendar || (original?.calendars.length ?? 0) > 1
+  const enteredYearLength = yearMode === 'standard' ? standardYear.daysPerYear : Number(daysPerYearDraft)
+  const yearLengthChanged = Boolean(original && Number.isSafeInteger(enteredYearLength) && enteredYearLength > 0 && enteredYearLength !== original.daysPerYear)
+  const otherCalendars = original?.calendars.flatMap((calendar, index) => index !== editCalendarIndex ? [{ calendar, index }] : []) ?? []
+  useEffect(() => {
+    if (message) calendarMessageRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [message])
 
   function selectTimeline(id: string, calendarIndex = 0) {
     const selection = { id, calendarIndex }
@@ -66,6 +74,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
     setEditCalendarIndex(index)
     setEditing(entry)
     setYearMode(entry ? 'custom' : 'standard')
+    setDaysPerYearDraft(entry ? String(entry.timeline.daysPerYear) : '')
     setMonthIds(calendar?.months.map((_, index) => index + 1) ?? [1])
     setWeekdays(calendar?.weekdayNames.map((name, index) => ({ id: index + 1, name })) ?? [{ id: 1, name: '' }])
     nextId.current = Math.max(calendar?.months.length ?? 1, calendar?.weekdayNames.length ?? 1) + 1
@@ -81,8 +90,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
     const startYear = Number(fields.get('startYear'))
     const endYear = Number(fields.get('endYear'))
     const useStandardYear = yearMode === 'standard'
-    const daysPerYear = (fixedYearLength ? original?.daysPerYear : undefined) ??
-      (useStandardYear ? standardYear.daysPerYear : Number(fields.get('daysPerYear')))
+    const daysPerYear = useStandardYear ? standardYear.daysPerYear : Number(fields.get('daysPerYear'))
     const enteredCalendarName = String(fields.get('calendarName') ?? '').trim()
     const previousName = originalCalendar?.name ?? (addingCalendar ? '' : 'Основной календарь')
     const calendarName = enteredCalendarName === displayCalendarName(previousName) ? previousName : enteredCalendarName
@@ -141,6 +149,13 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
     const calendar: TimelineCalendar = { name: calendarName, months, weekdayNames, firstWeekday, epochWeekday, era }
     const calendars: Timeline['calendars'] = original ? [...original.calendars] : [calendar]
     if (original) calendars[editCalendarIndex] = calendar
+    if (yearLengthChanged) {
+      for (const { calendar: other, index } of otherCalendars) {
+        calendars[index] = { ...other, months: other.months.map((month, monthIndex) => ({
+          ...month, days: Number(fields.get(`other-month-days-${index}-${monthIndex}`)),
+        })) }
+      }
+    }
 
     const timeline: Timeline = {
       ...original,
@@ -151,8 +166,9 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
       calendars,
     }
 
-    if (timeline.events?.some((event) => validateEvent(event, timeline))) {
-      setMessage(t('Новые настройки года выходят за пределы дат существующих событий.'))
+    const calendarChangeError = validateCalendarSettings(timeline)
+    if (calendarChangeError) {
+      setMessage(calendarChangeError)
       return
     }
 
@@ -527,7 +543,6 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
                   type="radio"
                   name="yearMode"
                   checked={yearMode === 'standard'}
-                  disabled={fixedYearLength && original?.daysPerYear !== standardYear.daysPerYear}
                   onChange={() => setYearMode('standard')}
                 />
                 {' '}{t("Стандартный год")}</label>
@@ -549,7 +564,8 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
             <fieldset hidden={yearMode !== 'custom'} disabled={yearMode !== 'custom'}>
               <legend>{t("Свой календарь")}</legend>
               <p>
-                <label>{t("Дней в году")}<br /><input name="daysPerYear" defaultValue={original?.daysPerYear} readOnly={fixedYearLength} type="number" min={1} step={1} required /></label>
+                <label>{t("Дней в году")}<br /><input name="daysPerYear" value={daysPerYearDraft} onChange={event => setDaysPerYearDraft(event.currentTarget.value)} type="number" min={1} max={Number.MAX_SAFE_INTEGER} step={1} required /></label>
+                {original && <small>{t('Длина года общая для всех календарей мира. Даты записей сохраняют свой порядковый день.')}</small>}
               </p>
 
               <fieldset>
@@ -609,6 +625,18 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
               </fieldset>
             </fieldset>
 
+            {otherCalendars.length > 0 && <fieldset hidden={!yearLengthChanged} disabled={!yearLengthChanged}>
+              <legend>{t('Дни в остальных календарях')}</legend>
+              <p>{t('Вы изменили общую длину года. Укажите длину месяцев остальных календарей, чтобы сумма дней в каждом совпадала с новым годом.')}</p>
+              {otherCalendars.map(({ calendar, index }) => <fieldset key={index}>
+                <legend>{displayCalendarName(calendar.name)}</legend>
+                {calendar.months.map((month, monthIndex) => <p key={monthIndex}><label>
+                  {displayMonthName(month.name)}<br />
+                  <input name={`other-month-days-${index}-${monthIndex}`} aria-label={`${displayCalendarName(calendar.name)}: ${displayMonthName(month.name)}`} type="number" min={1} max={Number.MAX_SAFE_INTEGER} step={1} defaultValue={month.days} required />
+                </label></p>)}
+              </fieldset>)}
+            </fieldset>}
+
             <fieldset>
               <legend>{t("Летосчисление календаря")}</legend>
               <p>
@@ -628,7 +656,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
               </p>
             </fieldset>
 
-            <p role="status">{message}</p>
+            <p ref={calendarMessageRef} role="status">{message}</p>
             <button type="submit">{addingCalendar ? t('Добавить календарь') : editing ? t('Сохранить изменения') : t('Создать таймлайн')}</button>{' '}
             <button type="button" onClick={() => dialogRef.current?.close()}>{t("Закрыть")}</button>
           </form>

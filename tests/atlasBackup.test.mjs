@@ -127,6 +127,22 @@ test('legacy single-calendar values round trip without migration or source rewri
   assert.deepEqual(storage.data, initial)
 })
 
+test('retired landscape selection and new winter scenes round trip in full backups without rewriting saved values', async () => {
+  const landscapeKey = 'arena-atlas:cabinet-landscape:v1'
+  for (const id of ['constellation', 'winter-fjord', 'winter-ice-wall']) {
+    const initial = values()
+    initial.set(landscapeKey, id)
+    const source = memoryStorage(initial)
+    const json = await exportFullAtlasBackup({ storage: source, music: memoryMusic() })
+    assert.equal(source.writes.length, 0)
+    assert.equal(JSON.parse(json).storage.find(entry => entry.key === landscapeKey).value, id)
+    assert.ok(previewFullAtlasBackup(json))
+    const restored = memoryStorage(values('Старый мир'))
+    await restoreFullAtlasBackup(json, { storage: restored, music: memoryMusic() })
+    assert.equal(restored.data.get(landscapeKey), id)
+  }
+})
+
 test('structured names retain every classification and original JSON through full export and restore', async () => {
   const names = { version: 2, entries: [
     { name: 'Арен', people: 'Люди', gender: 'male', kind: 'given', note: 'Северные земли' },

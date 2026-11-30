@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "timeline": {
+    "name": "Проверка календарей",
+    "startYear": -10,
+    "endYear": 100,
+    "daysPerYear": 365,
+    "calendars": [
+      {
+        "name": "Основной",
+        "months": [
+          {
+            "name": "Снег",
+            "days": 365
+          }
+        ],
+        "weekdayNames": [
+          "Первый"
+        ],
+        "firstWeekday": 0,
+        "epochWeekday": 0,
+        "era": {
+          "systemAnchorYear": 0,
+          "calendarAnchorYear": 0,
+          "hasYearZero": true
+        }
+      },
+      {
+        "name": "Древний",
+        "months": [
+          {
+            "name": "Снег",
+            "days": 365
+          }
+        ],
+        "weekdayNames": [
+          "Первый"
+        ],
+        "firstWeekday": 0,
+        "epochWeekday": 0,
+        "era": {
+          "systemAnchorYear": 0,
+          "calendarAnchorYear": 0,
+          "hasYearZero": true
+        }
+      }
+    ],
+    "events": [
+      {
+        "id": "dated-event",
+        "title": "Солнцестояние",
+        "description": "",
+        "year": 0,
+        "date": {
+          "first": 300,
+          "last": 300
+        }
+      }
+    ],
+    "characters": [
+      {
+        "id": "dated-character",
+        "name": "Ирис",
+        "description": "",
+        "birth": {
+          "year": 0,
+          "dayOfYear": 365
+        }
+      }
+    ]
+  }
+}

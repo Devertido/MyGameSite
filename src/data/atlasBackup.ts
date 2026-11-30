@@ -2,7 +2,7 @@ import { importTimeline } from './timelineStorage.ts'
 import { readReference, referenceId, referenceKey } from './referenceStorage.ts'
 import { parseStudy, studyStorageKey } from '../domain/study.ts'
 import { parseNameLibrary } from '../domain/nameLibrary.ts'
-import { cabinetLandscapes, cabinetLandscapeStorageKey } from '../domain/cabinetLandscapes.ts'
+import { isStoredCabinetLandscapeId, cabinetLandscapeStorageKey } from '../domain/cabinetLandscapes.ts'
 import type { Timeline } from '../domain/timeline.ts'
 import { t } from '../i18n.ts'
 
@@ -122,7 +122,7 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
         if (['arena-atlas:ui:large-text', 'arena-atlas:ui:music-animation'].includes(entry.key) && !['true', 'false'].includes(entry.value)) throw new Error(t('Некорректная настройка интерфейса.'))
         if (['arena-atlas:music-volume', 'arena-atlas:ui:music-volume'].includes(entry.key) &&
           (!entry.value.trim() || !Number.isFinite(Number(entry.value)) || Number(entry.value) < 0 || Number(entry.value) > 100)) throw new Error(t('Некорректная громкость.'))
-        if (entry.key === cabinetLandscapeStorageKey && !cabinetLandscapes.some(scene => scene.id === entry.value)) throw new Error(t('Неподдерживаемый пейзаж.'))
+        if (entry.key === cabinetLandscapeStorageKey && !isStoredCabinetLandscapeId(entry.value)) throw new Error(t('Неподдерживаемый пейзаж.'))
       }
     } catch (issue) {
       throw new Error(`${t('Не удалось проверить запись')} «${entry.key}». ${issue instanceof Error ? issue.message : t('Данные повреждены.')}`)

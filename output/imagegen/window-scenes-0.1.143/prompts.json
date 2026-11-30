@@ -1,0 +1,86 @@
+{
+  "generator": "built-in image_gen",
+  "version": "0.1.143",
+  "images": [
+    {
+      "id": "winter-fjord",
+      "path": "C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-4c5e0ace-036a-43ea-b6e4-c98f2cc885f4.png",
+      "prompt": "Use case: stylized-concept. Asset type: standalone fantasy landscape illustration used as scenery outside an arched window in an old-world RPG library website. Generate one original image, portrait 4:5 composition, detailed painterly fantasy book illustration with natural rich textures and convincing depth. Scene: A majestic snowbound Norwegian-like fjord, steep dark rocky cliffs thick with snow rising on both sides, deep turquoise water with small ice floes, a tiny timber fishing settlement with glowing amber windows on the shore, distant layered snowy peaks under clear cold morning light. Composition: striking readable scenery from top to bottom, key landmark in central 70 percent safe for an arched window crop, distinct foreground middle distance and background; crisp detailed snowy silhouettes and strong cool/warm contrast. No window, no interior, no book, no frame, no text, no UI, no watermark. Snow must retain blue and grey detail, avoid whiteout, foggy blank sky or large empty white areas.",
+      "savedOriginal": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-fjord.png",
+      "websiteImage": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-fjord.jpg",
+      "thumbnail": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-fjord-thumb.jpg"
+    },
+    {
+      "id": "winter-christmas-town",
+      "path": "C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-98834979-317d-453a-8be6-4c0dd1f57183.png",
+      "prompt": "Use case: stylized-concept. Asset type: standalone fantasy landscape illustration used as scenery outside an arched window in an old-world RPG library website. Generate one original image, portrait 4:5 composition, detailed painterly fantasy book illustration with natural rich textures and convincing depth. Scene: A cozy Christmas fantasy medieval town at blue hour, deep snow on steep timber rooftops, a grand fir tree decorated with warm golden lanterns in the central square, glowing windows, garlands and gentle falling snow, distant illuminated castle and pine forest. Enchanting and welcoming, no modern buildings. Composition: striking readable scenery from top to bottom, key landmark in central 70 percent safe for an arched window crop, distinct foreground middle distance and background; crisp detailed snowy silhouettes and strong cool/warm contrast. No window, no interior, no book, no frame, no text, no UI, no watermark. Snow must retain blue and grey detail, avoid whiteout, foggy blank sky or large empty white areas.",
+      "savedOriginal": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-christmas-town.png",
+      "websiteImage": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-christmas-town.jpg",
+      "thumbnail": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-christmas-town-thumb.jpg"
+    },
+    {
+      "id": "winter-polar-ice",
+      "path": "C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-a2d9737a-f25b-4097-b1ee-0654de36dc7c.png",
+      "prompt": "Use case: stylized-concept. Asset type: standalone fantasy landscape illustration used as scenery outside an arched window in an old-world RPG library website. Generate one original image, portrait 4:5 composition, detailed painterly fantasy book illustration with natural rich textures and convincing depth. Scene: An Antarctic-like fantasy polar coast, towering sculptural blue icebergs in a dark sapphire sea, jagged white mountains and immense glacier cliffs, clear low golden polar sunlight illuminating ice facets, a few tiny penguins on a foreground snow shelf for scale. Pristine dramatic polar wilderness, not a blank white expanse. Composition: striking readable scenery from top to bottom, key landmark in central 70 percent safe for an arched window crop, distinct foreground middle distance and background; crisp detailed snowy silhouettes and strong cool/warm contrast. No window, no interior, no book, no frame, no text, no UI, no watermark. Snow must retain blue and grey detail, avoid whiteout, foggy blank sky or large empty white areas.",
+      "savedOriginal": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-polar-ice.png",
+      "websiteImage": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-polar-ice.jpg",
+      "thumbnail": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-polar-ice-thumb.jpg"
+    },
+    {
+      "id": "winter-ice-wall",
+      "path": "C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-c46ef004-aec6-4459-84c5-6799583ed3f9.png",
+      "prompt": "Use case: stylized-concept. Asset type: standalone fantasy landscape for the view outside an arched window in an old-world RPG library website. Generate one original image, portrait 4:5 composition. Detailed painterly fantasy book illustration, rich natural textures, atmospheric depth, sharp readable landmarks. Scene: An immense ancient ice wall hundreds of meters high crossing a snowy continent, monumental translucent blue ice with vertical frozen striations, small medieval stone watch fortress and timber gate at its foot, tiny torch lights, snow-covered pine forest in foreground, mountains receding into the distance. Epic northern fantasy barrier reminiscent of the vast Wall in Game of Thrones but an original environment design, no recognizable emblems or characters. Perspective from an elevated snowy hillside shows the wall towering diagonally into the distance. Composition: subject clearly visible in the central 70 percent safe for an arched window crop, foreground middle distance and background. Keep snow luminous with detailed blue and grey shadows and strong contrast, not overexposed. No window, no interior, no book, no frame, no text, no UI, no watermark. Avoid a blank white field or empty washed-out sky.",
+      "savedOriginal": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-ice-wall.png",
+      "websiteImage": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-ice-wall.jpg",
+      "thumbnail": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-ice-wall-thumb.jpg"
+    },
+    {
+      "id": "winter-aurora-village",
+      "path": "C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-7e644138-9ed7-4526-90e8-9961237f2630.png",
+      "prompt": "Use case: stylized-concept. Asset type: standalone fantasy landscape for the view outside an arched window in an old-world RPG library website. Generate one original image, portrait 4:5 composition. Detailed painterly fantasy book illustration, rich natural textures, atmospheric depth, sharp readable landmarks. Scene: A secluded Nordic fantasy village beneath vivid emerald and violet aurora borealis, timber longhouses with deep snowy roofs, amber windows around a winding frozen river, snow-heavy pines, tall dark mountain silhouettes and a star-filled indigo sky. Rich saturated polar night, tranquil magical mood. Composition: subject clearly visible in the central 70 percent safe for an arched window crop, foreground middle distance and background. Keep snow luminous with detailed blue and grey shadows and strong contrast, not overexposed. No window, no interior, no book, no frame, no text, no UI, no watermark. Avoid a blank white field or empty washed-out sky.",
+      "savedOriginal": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-aurora-village.png",
+      "websiteImage": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-aurora-village.jpg",
+      "thumbnail": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-aurora-village-thumb.jpg"
+    },
+    {
+      "id": "winter-frozen-castle",
+      "path": "C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-124267dc-f1ea-44b8-92ae-5f3e9fdd00ef.png",
+      "prompt": "Use case: stylized-concept. Asset type: standalone fantasy landscape for the view outside an arched window in an old-world RPG library website. Generate one original image, portrait 4:5 composition. Detailed painterly fantasy book illustration, rich natural textures, atmospheric depth, sharp readable landmarks. Scene: A formidable grey-stone medieval castle on a snowy rocky island in a partly frozen alpine lake, warm firelight in narrow windows and red banners, a gracefully arched stone bridge over vivid blue water, sharp snowy mountains and silver clouds, soft golden late afternoon light. Grand winter fantasy kingdom, crystalline detail. Composition: subject clearly visible in the central 70 percent safe for an arched window crop, foreground middle distance and background. Keep snow luminous with detailed blue and grey shadows and strong contrast, not overexposed. No window, no interior, no book, no frame, no text, no UI, no watermark. Avoid a blank white field or empty washed-out sky.",
+      "savedOriginal": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-frozen-castle.png",
+      "websiteImage": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-frozen-castle.jpg",
+      "thumbnail": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-frozen-castle-thumb.jpg"
+    },
+    {
+      "id": "winter-snowy-forest",
+      "path": "C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-c0574257-5716-4b9e-b5d9-7ace2c8a990f.png",
+      "prompt": "Use case: stylized-concept. Asset type: standalone fantasy landscape for the view outside an arched window in an old-world RPG library website. Generate one original image, portrait 4:5 composition. Detailed painterly fantasy book illustration, rich natural textures, atmospheric depth, sharp readable landmarks. Scene: An enchanted ancient pine forest in deep winter, tall snow-heavy evergreen trees arching above a narrow turquoise stream, delicate ice crystals and glowing blue magical motes, a small ancient stone shrine half covered with moss and snow in middle distance, sunbeams between dark branches. Quiet wonder, intricate forest textures, no people. Composition: subject clearly visible in the central 70 percent safe for an arched window crop, foreground middle distance and background. Keep snow luminous with detailed blue and grey shadows and strong contrast, not overexposed. No window, no interior, no book, no frame, no text, no UI, no watermark. Avoid a blank white field or empty washed-out sky.",
+      "savedOriginal": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-snowy-forest.png",
+      "websiteImage": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-snowy-forest.jpg",
+      "thumbnail": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-snowy-forest-thumb.jpg"
+    },
+    {
+      "id": "winter-glacier-valley",
+      "path": "C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-bd776f82-06a9-45c7-8b58-066e3e7dc343.png",
+      "prompt": "Use case: stylized-concept. Asset type: standalone fantasy landscape for the view outside an arched window in an old-world RPG library website. Generate one original image, portrait 4:5 composition. Detailed painterly fantasy book illustration, rich natural textures, atmospheric depth, sharp readable landmarks. Scene: A sweeping high alpine glacial valley with an enormous winding blue glacier, intensely turquoise meltwater lake in the middle distance and fractured ice spires, jagged black and white mountain ranges, a tiny ancient stone bridge crossing a foreground gorge, pink dawn sunlight touching mountain tops. Clear layered winter fantasy panorama with dramatic readable shapes. Composition: subject clearly visible in the central 70 percent safe for an arched window crop, foreground middle distance and background. Keep snow luminous with detailed blue and grey shadows and strong contrast, not overexposed. No window, no interior, no book, no frame, no text, no UI, no watermark. Avoid a blank white field or empty washed-out sky.",
+      "savedOriginal": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-glacier-valley.png",
+      "websiteImage": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-glacier-valley.jpg",
+      "thumbnail": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-glacier-valley-thumb.jpg"
+    },
+    {
+      "id": "winter-dragon-peaks",
+      "path": "C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-a2f7ca25-dcb7-46fd-abf7-825db5c16061.png",
+      "prompt": "Use case: stylized-concept. Asset type: standalone fantasy landscape for the view outside an arched window in an old-world RPG library website. Generate one original image, portrait 4:5 composition. Detailed painterly fantasy book illustration, rich natural textures, atmospheric depth, sharp readable landmarks. Scene: Epic winter fantasy mountain peaks above the clouds, a majestic pale silver dragon with clearly readable broad wings gliding through the central valley, ancient ruined stone towers on snow-covered crags, dark pine forests below, luminous snowy ridges under a golden sunset. Dragon is a natural integrated part of the scene, elegant anatomy, striking silhouette. Composition: subject clearly visible in the central 70 percent safe for an arched window crop, foreground middle distance and background. Keep snow luminous with detailed blue and grey shadows and strong contrast, not overexposed. No window, no interior, no book, no frame, no text, no UI, no watermark. Avoid a blank white field or empty washed-out sky.",
+      "savedOriginal": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-dragon-peaks.png",
+      "websiteImage": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-dragon-peaks.jpg",
+      "thumbnail": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-dragon-peaks-thumb.jpg"
+    },
+    {
+      "id": "winter-ice-palace",
+      "path": "C:\\Users\\novor\\.codex\\generated_images\\01a1da12-b32c-7372-8007-d11dd0041ecf\\exec-000f70b4-55ac-477a-a5d1-955c2d012238.png",
+      "prompt": "Use case: stylized-concept. Asset type: standalone fantasy landscape for the view outside an arched window in an old-world RPG library website. Generate one original image, portrait 4:5 composition. Detailed painterly fantasy book illustration, rich natural textures, atmospheric depth, sharp readable landmarks. Scene: An ethereal fantasy palace sculpted from blue ice and translucent crystal on an island in a frozen lake, elegant towers and arched bridges lit from within by soft golden light, snow-heavy pines, intricate frost patterns and jagged alpine peaks, lavender twilight and stars. Magical winter fairytale, richly detailed, distinct strong central palace silhouette. Composition: subject clearly visible in the central 70 percent safe for an arched window crop, foreground middle distance and background. Keep snow luminous with detailed blue and grey shadows and strong contrast, not overexposed. No window, no interior, no book, no frame, no text, no UI, no watermark. Avoid a blank white field or empty washed-out sky.",
+      "savedOriginal": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-ice-palace.png",
+      "websiteImage": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-ice-palace.jpg",
+      "thumbnail": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/winter-ice-palace-thumb.jpg"
+    }
+  ]
+}

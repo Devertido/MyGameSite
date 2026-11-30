@@ -1,4 +1,4 @@
-param([string]$Version = '0.1.139')
+param([string]$Version = '0.1.139', [ValidateSet('original', 'winter')][string]$Set = 'original')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -6,7 +6,18 @@ $sourceDirectory = Join-Path $projectRoot 'public/backgrounds/window-scenes'
 $previewDirectory = Join-Path $projectRoot ('output/imagegen/window-scenes-' + $Version)
 if (-not [System.IO.Path]::GetFullPath($previewDirectory).StartsWith($projectRoot + [System.IO.Path]::DirectorySeparatorChar)) { throw 'Invalid preview directory.' }
 [System.IO.Directory]::CreateDirectory($previewDirectory) | Out-Null
-$scenes = @(
+$scenes = if ($Set -eq 'winter') { @(
+  @('winter-fjord', 'Снежный фьорд'),
+  @('winter-christmas-town', 'Рождественский город'),
+  @('winter-polar-ice', 'Полярные льды'),
+  @('winter-ice-wall', 'Великая ледяная стена'),
+  @('winter-aurora-village', 'Северное сияние'),
+  @('winter-frozen-castle', 'Зимняя крепость'),
+  @('winter-snowy-forest', 'Заснеженный лес'),
+  @('winter-glacier-valley', 'Долина ледников'),
+  @('winter-dragon-peaks', 'Вершины драконов'),
+  @('winter-ice-palace', 'Ледяной дворец')
+) } else { @(
   @('elven-forest', 'Эльфийский лес'),
   @('floating-islands', 'Парящие острова'),
   @('northern-castle', 'Северная крепость'),
@@ -17,7 +28,7 @@ $scenes = @(
   @('crystal-mountains', 'Хрустальные горы'),
   @('autumn-shire', 'Осенняя долина'),
   @('astral-sanctuary', 'Астральное святилище')
-)
+) }
 $jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -EQ 'image/jpeg'
 function Save-Jpeg($Bitmap, [string]$Path, [long]$Quality) {
   $parameters = [System.Drawing.Imaging.EncoderParameters]::new(1)

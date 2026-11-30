@@ -1,0 +1,62 @@
+[
+  {
+    "id": "winter-fjord",
+    "status": 200,
+    "type": "image/jpeg",
+    "bytes": 721003
+  },
+  {
+    "id": "winter-christmas-town",
+    "status": 200,
+    "type": "image/jpeg",
+    "bytes": 798699
+  },
+  {
+    "id": "winter-polar-ice",
+    "status": 200,
+    "type": "image/jpeg",
+    "bytes": 606814
+  },
+  {
+    "id": "winter-ice-wall",
+    "status": 200,
+    "type": "image/jpeg",
+    "bytes": 626545
+  },
+  {
+    "id": "winter-aurora-village",
+    "status": 200,
+    "type": "image/jpeg",
+    "bytes": 618547
+  },
+  {
+    "id": "winter-frozen-castle",
+    "status": 200,
+    "type": "image/jpeg",
+    "bytes": 687445
+  },
+  {
+    "id": "winter-snowy-forest",
+    "status": 200,
+    "type": "image/jpeg",
+    "bytes": 743990
+  },
+  {
+    "id": "winter-glacier-valley",
+    "status": 200,
+    "type": "image/jpeg",
+    "bytes": 679066
+  },
+  {
+    "id": "winter-dragon-peaks",
+    "status": 200,
+    "type": "image/jpeg",
+    "bytes": 613319
+  },
+  {
+    "id": "winter-ice-palace",
+    "status": 200,
+    "type": "image/jpeg",
+    "bytes": 689014
+  }
+]

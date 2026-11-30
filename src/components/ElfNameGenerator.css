@@ -1,0 +1,20 @@
+.elf-name-generator { box-sizing: border-box; min-width: 0; margin: 12px 0; padding: 14px; border: 1px solid #a68b58; border-radius: 6px; background: #fff7e9a8; color: #352817; font: 14px/1.45 Georgia,serif; }
+.elf-name-generator p { margin: 0 0 10px; }
+.elf-name-explanation { color: #655136; }
+.elf-name-part-controls,.elf-name-part-meanings { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.elf-name-generator label { display: grid; gap: 6px; min-width: 0; font-weight: bold; }
+.elf-name-generator select { box-sizing: border-box; width: 100%; min-width: 0; padding: 8px; border: 1px solid #a58a57; border-radius: 4px; background: #fff8e7; color: #302515; font: 14px Georgia,serif; }
+.elf-name-part-meanings { margin-top: 9px; font-size: 13px; color: #655136; overflow-wrap: anywhere; }
+.elf-name-part-meanings strong { color: #3c5137; }
+.elf-name-result { display: grid; gap: 5px; margin-top: 6px; padding: 12px; border-block: 1px solid #baa272; background: #e5edda88; overflow-wrap: anywhere; }
+.elf-name-result output { color: #294832; font: bold 25px/1.2 Georgia,serif; }
+.elf-name-result span { font-size: 13px; color: #5b4a32; }
+.elf-name-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.elf-name-generator .elf-name-actions button { box-sizing: border-box; width: auto; min-height: 0; margin: 0; padding: 8px 11px; border: 1px solid #a98b50; border-radius: 4px; background: #294832; color: #fff0cc; font: bold 13px Georgia,serif; cursor: pointer; }
+.elf-name-generator .elf-name-actions button:hover:enabled { background: #41664a; }
+.elf-name-generator .elf-name-actions button:disabled { opacity: .55; cursor: default; }
+.elf-name-generator .elf-name-success { margin: 10px 0 0; color: #294832; font-weight: bold; }
+.elf-name-generator :is(select,button):focus-visible { outline: 2px solid #315840; outline-offset: 3px; }
+.elf-name-generator-details { margin: 10px 0; color: #3c4c32; font: 13px/1.4 Georgia,serif; }
+.elf-name-generator-details > summary { cursor: pointer; font-weight: bold; }
+@media(max-width:600px) { .elf-name-part-controls,.elf-name-part-meanings { grid-template-columns: minmax(0,1fr); } .elf-name-actions { display: grid; grid-template-columns: minmax(0,1fr); } .elf-name-generator .elf-name-actions button { width: 100%; } }

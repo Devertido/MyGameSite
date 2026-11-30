@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useNameLibrary } from '../data/useNameLibrary'
 import { combinedNameEntries, nameCatalogEntries, nameCatalogKeys, nameCatalogSource, nameGenderLabels, nameKindLabels } from '../data/nameCatalog'
-import { entryKey, matchNameEntries, mergeNameEntries, nameImportByteLimit, nameExportSizeError, parseNameEntryImport, serializeNameExport, type NameEntry } from '../domain/nameLibrary'
+import { entryKey, matchNameEntries, matchNames, mergeNameEntries, nameImportByteLimit, nameExportSizeError, parseNameEntryImport, serializeNameExport, type NameEntry } from '../domain/nameLibrary'
 import { t } from '../i18n'
+import { displayElfNameEntry } from '../domain/elfNames'
+import { ElfNameGenerator } from './ElfNameGenerator'
 import '../NameLibrary.css'
 
 export function NameLibraryManager() {
@@ -26,7 +28,10 @@ export function NameLibraryManager() {
   const peoples = [...new Set(entries.flatMap(entry => entry.people ? [entry.people] : []))].sort((a, b) => a.localeCompare(b, 'ru'))
   const selected = entries.filter(entry => (!people || entry.people === people) && (!gender || entry.gender === gender) &&
     (!kind || entry.kind === kind) && (!origin || (origin === 'personal' ? personalKeys.has(entryKey(entry)) : nameCatalogKeys.has(entryKey(entry)))))
-  const filtered = query.trim() ? matchNameEntries(selected, query, entries.length) : selected
+  const filtered = query.trim() ? [...new Map([
+    ...matchNameEntries(selected, query, entries.length),
+    ...selected.filter(entry => displayElfNameEntry(entry) !== entry.name && matchNames([displayElfNameEntry(entry)], query, 1).length),
+  ].map(entry => [entryKey(entry), entry])).values()] : selected
   const displayed = filtered.slice(0, 100)
 
   function addEntries(incoming: NameEntry[], source: string, skipCatalog = false) {
@@ -101,6 +106,12 @@ export function NameLibraryManager() {
     <p className="name-library-notice">{t('Ваша таблица подключена к подсказкам персонажей. Личные дополнения сохраняются в этом браузере и доступны во всех мирах.')}</p>
     <p className="name-library-count">{t('Из таблицы')}: <strong>{nameCatalogEntries.length.toLocaleString('ru')}</strong>. {t('Личных записей')}: <strong>{library.entries.length.toLocaleString('ru')}</strong>.</p>
     <p className="name-library-help"><a href={nameCatalogSource.url} target="_blank" rel="noreferrer">{t('Исходная таблица')} — {nameCatalogSource.sheet}</a>. {t('Сохранённая копия от')} {nameCatalogSource.importedAt}. {t('Изменения в Google Таблице не загружаются автоматически.')}</p>
+    <h3>{t('Эльфийское имя из двух частей')}</h3>
+    <ElfNameGenerator chooseLabel={t('Сохранить имя в базу')} chooseDisabled={busy || Boolean(error)} successMessage={t('Имя сохранено в личные дополнения.')} onChoose={entry => {
+      setMessage(''); setInputError('')
+      try { return addEntries([entry], t('Эльфийское имя сохранено')) }
+      catch (issue) { setInputError(issue instanceof Error ? issue.message : t('Не удалось добавить имена.')); return false }
+    }} />
     <label className="name-library-label name-library-search">{t('Поиск в базе')}
       <input type="search" aria-label={t('Поиск имени в базе')} value={query} onChange={event => setQuery(event.currentTarget.value)} placeholder={t('Начните вводить имя…')} />
     </label>
@@ -112,7 +123,7 @@ export function NameLibraryManager() {
     </div>
     <p className="name-library-help">{t('Найдено')}: {filtered.length.toLocaleString('ru')}. {t('Фамилии, поселения и части эльфийских имён сохранены отдельно от готовых имён.')}</p>
     {displayed.length ? <ul className="name-library-list" aria-label={t('Сохранённые имена')}>
-      {displayed.map(entry => <li key={entryKey(entry)}><div className="name-library-entry"><strong>{entry.name}</strong><small>{[entry.people, entry.gender && t(nameGenderLabels[entry.gender]), t(nameKindLabels[entry.kind ?? 'given']), personalKeys.has(entryKey(entry)) ? t('Мои дополнения') : t('Ваша таблица')].filter(Boolean).join(' · ')}</small>{entry.note && <span className="name-library-note">{entry.note}</span>}</div>
+      {displayed.map(entry => <li key={entryKey(entry)}><div className="name-library-entry"><strong>{displayElfNameEntry(entry)}</strong>{displayElfNameEntry(entry) !== entry.name && <small>{t('Исходная запись')}: {entry.name}</small>}<small>{[entry.people, entry.gender && t(nameGenderLabels[entry.gender]), t(nameKindLabels[entry.kind ?? 'given']), personalKeys.has(entryKey(entry)) ? t('Мои дополнения') : t('Ваша таблица')].filter(Boolean).join(' · ')}</small>{entry.note && <span className="name-library-note">{entry.note}</span>}</div>
         {personalKeys.has(entryKey(entry)) && <button type="button" disabled={busy} aria-label={`${t('Удалить имя')}: ${entry.name}`} title={t('Удалить личную запись')} onClick={() => removeEntry(entry)}>×</button>}
       </li>)}
     </ul> : <p className="name-library-empty">{t('По этому запросу имён не найдено.')}</p>}
