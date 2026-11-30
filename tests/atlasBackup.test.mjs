@@ -1,0 +1,289 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { AtlasBackupRestoreError, exportFullAtlasBackup, fullAtlasBackupByteLimit, fullAtlasMusicByteLimit,
+  previewFullAtlasBackup, restoreFullAtlasBackup } from '../src/data/atlasBackup.ts'
+import { standardYear } from '../src/domain/calendar.ts'
+import { emptyLore } from '../src/domain/lore.ts'
+import { setInterfaceLanguage, t } from '../src/i18n.ts'
+
+const worldKey = 'arena-atlas:timeline:v1:fixture-world'
+const referenceKey = 'arena-atlas:reference:v1'
+const studyKey = 'arena-atlas:study:v1'
+function world(name = 'Тестовый мир') {
+  const { daysPerYear, ...calendar } = standardYear
+  return { name, startYear: -100, endYear: 100, daysPerYear,
+    calendars: [{ ...calendar, name: 'Летосчисление', era: { systemAnchorYear: 0, calendarAnchorYear: 1, hasYearZero: false } }],
+    characters: [{ id: 'hero', name: 'Лира', description: 'Героиня', race: 'Эльф', characterClass: 'Маг' }],
+    events: [{ id: 'opening', title: 'Начало эпохи', description: 'Первое событие', year: 0, characterIds: ['hero'] }],
+    lore: { ...structuredClone(emptyLore), races: ['Эльф'], classes: ['Маг'] } }
+}
+function study() {
+  return { version: 1, books: [{ id: 'book', title: 'Авторская книга', description: 'Описание', category: 'Заметки', cover: 'notes',
+    body: 'Полный текст', bodyHtml: '<p>Полный <strong>текст</strong></p>', author: 'Автор', kind: 'document' }],
+  cards: [{ id: 'a', title: 'Замысел', text: 'Запись А', x: 100, y: 100 }, { id: 'b', title: 'Следствие', text: 'Запись Б', x: 500, y: 100 }],
+  links: [{ id: 'link', from: 'a', to: 'b', label: 'связано' }] }
+}
+function values(name = 'Тестовый мир') {
+  return new Map([
+    [worldKey, JSON.stringify(world(name), null, 2)],
+    [referenceKey, JSON.stringify({ version: 1, timeline: world('Независимый справочник') })],
+    [studyKey, JSON.stringify(study())],
+    ['arena-atlas:names:v1', JSON.stringify({ version: 1, names: ['Лира', 'Арен'] })],
+    ['arena-atlas:active-world:v1', 'fixture-world'],
+    ['arena-atlas:selection:v1', JSON.stringify({ id: 'fixture-world', calendarIndex: 0 })],
+    ['arena-atlas:ui:language', 'en'], ['arena-atlas:ui:large-text', 'true'], ['arena-atlas:ui:music-animation', 'false'],
+    ['arena-atlas:cabinet-landscape:v1', 'world-portal'],
+    ['arena-atlas:music-volume', '27'], ['arena-atlas:ui:music-volume', '40'],
+  ])
+}
+function memoryStorage(initial = new Map()) {
+  const data = new Map(initial), writes = []
+  const storage = {
+    data, writes, fail: undefined,
+    get length() { return data.size }, key: index => [...data.keys()][index] ?? null,
+    getItem(key) {
+      if (!key.startsWith('arena-atlas:')) throw new Error('A foreign value must not be read')
+      return data.get(key) ?? null
+    },
+    setItem(key, value) { storage.fail?.('set', key, value); writes.push(['set', key]); data.set(key, value) },
+    removeItem(key) { storage.fail?.('remove', key); writes.push(['remove', key]); data.delete(key) },
+  }
+  return storage
+}
+function memoryMusic(initial) {
+  const state = { track: initial, loadFailure: false, beforeFailure: false, afterFailure: false, writes: 0,
+    async load() { if (state.loadFailure) throw new Error('Cannot read audio'); return state.track },
+    async replaceAtomically(track, applyStorage) {
+      state.writes++
+      if (state.beforeFailure) throw new Error('Audio put failed')
+      const original = state.track
+      try {
+        state.track = track ?? undefined
+        applyStorage()
+        if (state.afterFailure) throw new Error('Audio transaction aborted during commit')
+      } catch (issue) { state.track = original; throw issue }
+    },
+  }
+  return state
+}
+const track = (name = 'author.mp3') => new File([Uint8Array.of(73, 68, 51, 7, 2, 9)], name, { type: 'audio/mpeg', lastModified: 123456789 })
+async function fixtureJson() {
+  return exportFullAtlasBackup({ storage: memoryStorage(values()), music: memoryMusic(track()) })
+}
+function edit(json, mutation) { const value = JSON.parse(json); mutation(value); return JSON.stringify(value) }
+
+test('full export retains every Atlas raw value and music byte and ignores foreign storage', async () => {
+  const initial = values()
+  initial.set('other-site-secret', 'must remain unread')
+  const storage = memoryStorage(initial), music = memoryMusic(track())
+  const json = await exportFullAtlasBackup({ storage, music })
+  const backup = JSON.parse(json)
+  assert.equal(backup.kind, 'arena-atlas-full')
+  assert.equal(backup.version, 1)
+  assert.deepEqual(new Map(backup.storage.map(({ key, value }) => [key, value])), values())
+  assert.equal(backup.music.base64, btoa(String.fromCharCode(73, 68, 51, 7, 2, 9)))
+  assert.equal(backup.music.lastModified, 123456789)
+  assert.equal(backup.storage.some(entry => entry.key === 'other-site-secret'), false)
+  assert.equal(storage.writes.length, 0)
+  const preview = previewFullAtlasBackup(json)
+  assert.deepEqual([preview.worlds.length, preview.books, preview.cards, preview.links, preview.names], [1, 1, 2, 1, 2])
+  assert.equal(preview.referenceName, 'Независимый справочник')
+  assert.deepEqual(preview.music, { name: 'author.mp3', size: 6 })
+})
+
+test('full restore replaces all Atlas families with original IDs and removes absent Atlas values only', async () => {
+  const initial = values('Old world')
+  initial.set('arena-atlas:timeline:v1:old', JSON.stringify(world('Удаляемый мир')))
+  initial.set('other-app', 'foreign value')
+  const storage = memoryStorage(initial), music = memoryMusic(track('old.mp3'))
+  const json = await fixtureJson()
+  await restoreFullAtlasBackup(json, { storage, music })
+  const expected = values(); expected.set('other-app', 'foreign value')
+  assert.deepEqual(storage.data, expected)
+  assert.equal(music.track.name, 'author.mp3')
+  assert.deepEqual(await music.track.arrayBuffer(), await track().arrayBuffer())
+  assert.equal(storage.writes.every(([, key]) => key.startsWith('arena-atlas:')), true)
+})
+
+test('empty full backup resets Atlas data and uploaded music, retaining other applications', async () => {
+  const empty = await exportFullAtlasBackup({ storage: memoryStorage(), music: memoryMusic() })
+  const initial = values(); initial.set('unrelated', 'preserved')
+  const storage = memoryStorage(initial), music = memoryMusic(track())
+  await restoreFullAtlasBackup(empty, { storage, music })
+  assert.deepEqual([...storage.data], [['unrelated', 'preserved']])
+  assert.equal(music.track, undefined)
+})
+
+test('legacy single-calendar values round trip without migration or source rewriting', async () => {
+  const legacy = world()
+  legacy.calendar = legacy.calendars[0]
+  delete legacy.calendar.name
+  delete legacy.calendars
+  const initial = new Map([[worldKey, JSON.stringify(legacy)], [referenceKey, JSON.stringify({ version: 1, timeline: legacy })]])
+  const storage = memoryStorage(initial)
+  const json = await exportFullAtlasBackup({ storage, music: memoryMusic() })
+  assert.equal(previewFullAtlasBackup(json).worlds[0].calendars, 1)
+  await restoreFullAtlasBackup(json, { storage, music: memoryMusic() })
+  assert.deepEqual(storage.data, initial)
+})
+
+test('independent reference calendar selection survives export, preview and full restore with saved or default reference', async () => {
+  for (const savedReference of [false, true]) {
+    const initial = values()
+    if (savedReference) {
+      const reference = world('Самостоятельный справочник')
+      reference.calendars.push({ ...reference.calendars[0], name: 'Второй календарь справочника' })
+      initial.set(referenceKey, JSON.stringify({ version: 1, timeline: reference }))
+    } else initial.delete(referenceKey)
+    const selection = { id: 'independent-reference', calendarIndex: savedReference ? 1 : 0 }
+    initial.set('arena-atlas:selection:v1', JSON.stringify(selection))
+    initial.set('arena-atlas:active-world:v1', 'independent-reference')
+    const json = await exportFullAtlasBackup({ storage: memoryStorage(initial), music: memoryMusic() })
+    assert.equal(previewFullAtlasBackup(json).referenceName, savedReference ? 'Самостоятельный справочник' : null)
+    const restored = memoryStorage(values('Старый мир'))
+    await restoreFullAtlasBackup(json, { storage: restored, music: memoryMusic() })
+    assert.deepEqual(restored.data, initial)
+    assert.deepEqual(JSON.parse(restored.data.get('arena-atlas:selection:v1')), selection)
+    assert.throws(() => previewFullAtlasBackup(edit(json, backup => {
+      backup.storage.find(entry => entry.key === 'arena-atlas:selection:v1').value = JSON.stringify({ ...selection, calendarIndex: savedReference ? 2 : 1 })
+    })))
+  }
+})
+
+test('corrupt envelopes, unknown versions and foreign or duplicate keys fail before storage changes', async () => {
+  const json = await fixtureJson()
+  const invalid = [
+    '{bad', JSON.stringify({ version: 1, kind: 'atlas', timelines: [world()] }),
+    edit(json, b => { b.version = 2 }), edit(json, b => { b.extra = true }),
+    edit(json, b => { b.storage.push({ key: 'other-app', value: 'stolen' }) }),
+    edit(json, b => { b.storage.push(b.storage[0]) }),
+    edit(json, b => { b.storage.push({ key: 'arena-atlas:future:v2', value: '{}' }) }),
+    edit(json, b => { b.storage[0].extra = 1 }),
+  ]
+  for (const input of invalid) {
+    const storage = memoryStorage(values()), music = memoryMusic(track())
+    assert.throws(() => previewFullAtlasBackup(input))
+    await assert.rejects(restoreFullAtlasBackup(input, { storage, music }))
+    assert.equal(storage.writes.length, 0)
+    assert.equal(music.writes, 0)
+  }
+})
+
+test('broken timelines, study references, names, preferences and world selection are rejected', async () => {
+  const json = await fixtureJson()
+  const cases = [
+    [worldKey, JSON.stringify({ ...world(), events: [{ id: 'broken', title: 'Bad', description: '', year: 0, characterIds: ['missing'] }] })],
+    [studyKey, JSON.stringify({ ...study(), links: [{ id: 'broken', from: 'a', to: 'missing', label: '' }] })],
+    [studyKey, JSON.stringify({ ...study(), books: [{ ...study().books[0], futureVersion: 2 }] })],
+    ['arena-atlas:names:v1', JSON.stringify({ version: 2, names: [] })],
+    ['arena-atlas:names:v1', JSON.stringify({ version: 1, names: ['Лира', 'лира'] })],
+    ['arena-atlas:selection:v1', JSON.stringify({ id: 'missing', calendarIndex: 0 })],
+    ['arena-atlas:selection:v1', JSON.stringify({ id: 'fixture-world', calendarIndex: 100 })],
+    ['arena-atlas:active-world:v1', 'missing'], ['arena-atlas:ui:language', 'unknown'],
+    ['arena-atlas:music-volume', 'NaN'], ['arena-atlas:cabinet-landscape:v1', 'missing'],
+    [worldKey, JSON.stringify({ ...world(), version: 2 })],
+  ]
+  for (const [key, value] of cases) {
+    assert.throws(() => previewFullAtlasBackup(edit(json, b => { b.storage.find(e => e.key === key).value = value })), key)
+  }
+})
+
+test('unsupported or damaged existing Atlas data blocks export and restore without overwriting it', async () => {
+  const json = await fixtureJson()
+  for (const [key, value] of [[worldKey, '{broken'], [studyKey, '{broken'], ['arena-atlas:study:v2', '{}'], ['arena-atlas:timeline:v2:future', '{}']]) {
+    const original = values(); original.set(key, value)
+    const storage = memoryStorage(original), music = memoryMusic(track())
+    await assert.rejects(exportFullAtlasBackup({ storage, music }))
+    await assert.rejects(restoreFullAtlasBackup(json, { storage, music }))
+    assert.deepEqual(storage.data, original)
+    assert.equal(storage.writes.length, 0)
+    assert.equal(music.writes, 0)
+  }
+})
+
+test('local quota failure after partial writes rolls every Atlas value and music back exactly', async () => {
+  const json = await fixtureJson()
+  const original = values('Исходный мир'); original.set('other-app', 'foreign')
+  const storage = memoryStorage(original), originalTrack = track('original.mp3'), music = memoryMusic(originalTrack)
+  let writes = 0
+  storage.fail = operation => { if (operation === 'set' && ++writes === 5) throw new Error('QuotaExceededError') }
+  await assert.rejects(restoreFullAtlasBackup(json, { storage, music }), /Исходные данные сохранены/)
+  assert.deepEqual(storage.data, original)
+  assert.equal(music.track, originalTrack)
+})
+
+test('failure removing old values also rolls back a partial replacement', async () => {
+  const original = values('Исходный мир'), storage = memoryStorage(original), music = memoryMusic(track())
+  let removals = 0
+  storage.fail = operation => { if (operation === 'remove' && ++removals === 3) throw new Error('Storage access lost') }
+  await assert.rejects(restoreFullAtlasBackup(await fixtureJson(), { storage, music }))
+  assert.deepEqual(storage.data, original)
+})
+
+test('IndexedDB read/write failures cause no local mutations; late abort restores the local snapshot', async () => {
+  const json = await fixtureJson()
+  for (const failure of ['loadFailure', 'beforeFailure', 'afterFailure']) {
+    const original = values('Исходный мир'), storage = memoryStorage(original), originalTrack = track('original.mp3'), music = memoryMusic(originalTrack)
+    music[failure] = true
+    await assert.rejects(restoreFullAtlasBackup(json, { storage, music }))
+    assert.deepEqual(storage.data, original)
+    assert.equal(music.track, originalTrack)
+    if (failure !== 'afterFailure') assert.equal(storage.writes.length, 0)
+  }
+})
+
+test('if the browser refuses rollback writes, error carries a valid complete pre-restore recovery copy', async () => {
+  const original = values('Исходный мир'), storage = memoryStorage(original), originalTrack = track('original.mp3'), music = memoryMusic(originalTrack)
+  storage.fail = operation => { if (operation === 'set') throw new Error('Storage disabled') }
+  let failure
+  try { await restoreFullAtlasBackup(await fixtureJson(), { storage, music }) }
+  catch (issue) { failure = issue }
+  assert.ok(failure instanceof AtlasBackupRestoreError)
+  assert.equal(previewFullAtlasBackup(failure.recoveryJson).worlds[0].name, 'Исходный мир')
+  const restored = memoryStorage(), recoveredMusic = memoryMusic()
+  await restoreFullAtlasBackup(failure.recoveryJson, { storage: restored, music: recoveredMusic })
+  assert.deepEqual(restored.data, original)
+  assert.equal(recoveredMusic.track.name, originalTrack.name)
+})
+
+test('changes during async preparation are detected before any restoration write', async () => {
+  const storage = memoryStorage(values()), music = memoryMusic(track())
+  music.load = async () => { storage.data.set('arena-atlas:music-volume', '99'); return track() }
+  await assert.rejects(restoreFullAtlasBackup(await fixtureJson(), { storage, music }), /изменились/)
+  assert.equal(storage.writes.length, 0)
+  assert.equal(music.writes, 0)
+})
+
+test('music metadata, size, invalid encoding and noncanonical padding are validated strictly', async () => {
+  const json = await fixtureJson()
+  for (const mutation of [
+    b => { b.music.name = 'bad.exe' }, b => { b.music.type = 'text/html' }, b => { b.music.size = 5 },
+    b => { b.music.size = fullAtlasMusicByteLimit + 1 }, b => { b.music.base64 = '!!!!' },
+    b => { b.music.lastModified = -1 }, b => { b.music.extra = true },
+    b => { b.music.size = 1; b.music.base64 = 'AB==' },
+  ]) assert.throws(() => previewFullAtlasBackup(edit(json, mutation)))
+  const storage = memoryStorage(values()), music = memoryMusic({ name: 'not-a-file.mp3' })
+  await assert.rejects(exportFullAtlasBackup({ storage, music }))
+  await assert.rejects(restoreFullAtlasBackup(json, { storage, music }))
+  assert.equal(storage.writes.length, 0)
+})
+
+test('backup size limit rejects oversized JSON before parsing its payload', () => {
+  assert.throws(() => previewFullAtlasBackup(' '.repeat(fullAtlasBackupByteLimit + 1)), /64 МБ/)
+})
+
+test('English errors translate constant phrases while preserving storage keys and failure details', async () => {
+  const json = await fixtureJson()
+  setInterfaceLanguage('en')
+  try {
+    const invalid = edit(json, backup => { backup.storage.find(entry => entry.key === worldKey).value = '{}' })
+    assert.throws(() => previewFullAtlasBackup(invalid), error =>
+      error.message.startsWith(t('Не удалось проверить запись')) && error.message.includes(worldKey))
+    const storage = memoryStorage(new Map([['arena-atlas:future:v2', 'raw value']]))
+    await assert.rejects(exportFullAtlasBackup({ storage, music: memoryMusic() }), error =>
+      error.message.startsWith(t('Неподдерживаемый ключ')) && error.message.includes('arena-atlas:future:v2'))
+    const music = memoryMusic(track()); music.beforeFailure = true
+    await assert.rejects(restoreFullAtlasBackup(json, { storage: memoryStorage(values()), music }), error =>
+      error.message.startsWith(t('Не удалось восстановить Атлас. Исходные данные сохранены.')) && error.message.includes('Audio put failed'))
+  } finally { setInterfaceLanguage('ru') }
+})

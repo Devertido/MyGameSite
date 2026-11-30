@@ -1,0 +1,52 @@
+{
+  "kind": "arena-atlas-full",
+  "version": 1,
+  "createdAt": "2026-11-30T09:27:44.128Z",
+  "storage": [
+    {
+      "key": "arena-atlas:active-world:v1",
+      "value": "qa-world"
+    },
+    {
+      "key": "arena-atlas:cabinet-landscape:v1",
+      "value": "elven-forest"
+    },
+    {
+      "key": "arena-atlas:music-volume",
+      "value": "17"
+    },
+    {
+      "key": "arena-atlas:names:v1",
+      "value": "{\"version\":1,\"names\":[\"Лира\",\"Арен\",\"Талион\"]}"
+    },
+    {
+      "key": "arena-atlas:reference:v1",
+      "value": "{\"version\":1,\"timeline\":{\"name\":\"Независимый справочник проверки\",\"startYear\":-100,\"endYear\":300,\"daysPerYear\":365,\"calendars\":[{\"months\":[{\"name\":\"Январь\",\"days\":31},{\"name\":\"Февраль\",\"days\":28},{\"name\":\"Март\",\"days\":31},{\"name\":\"Апрель\",\"days\":30},{\"name\":\"Май\",\"days\":31},{\"name\":\"Июнь\",\"days\":30},{\"name\":\"Июль\",\"days\":31},{\"name\":\"Август\",\"days\":31},{\"name\":\"Сентябрь\",\"days\":30},{\"name\":\"Октябрь\",\"days\":31},{\"name\":\"Ноябрь\",\"days\":30},{\"name\":\"Декабрь\",\"days\":31}],\"weekdayNames\":[\"Понедельник\",\"Вторник\",\"Среда\",\"Четверг\",\"Пятница\",\"Суббота\",\"Воскресенье\"],\"firstWeekday\":0,\"epochWeekday\":0,\"name\":\"Летосчисление Арены\",\"era\":{\"systemAnchorYear\":0,\"calendarAnchorYear\":1,\"hasYearZero\":false}}],\"characters\":[{\"id\":\"hero\",\"name\":\"Лира\",\"description\":\"Хранительница библиотеки\",\"race\":\"Эльф\",\"characterClass\":\"Маг\",\"level\":3}],\"events\":[{\"id\":\"event\",\"title\":\"Основание библиотеки\",\"description\":\"Лира открывает библиотеку.\",\"year\":10,\"characterIds\":[\"hero\"],\"onTimeline\":true},{\"id\":\"era\",\"title\":\"Эпоха открытий\",\"description\":\"Мир меняется.\",\"year\":0,\"end\":{\"year\":120},\"onTimeline\":true}],\"lore\":{\"surnames\":[],\"races\":[\"Эльф\"],\"dynasties\":[],\"cultures\":[],\"faiths\":[],\"reigns\":[],\"classes\":[\"Маг\"]}}}"
+    },
+    {
+      "key": "arena-atlas:selection:v1",
+      "value": "{\"id\":\"qa-world\",\"calendarIndex\":0}"
+    },
+    {
+      "key": "arena-atlas:study:v1",
+      "value": "{\"version\":1,\"books\":[{\"id\":\"book\",\"title\":\"Книга проверочного мира\",\"description\":\"Проверка полного восстановления\",\"category\":\"Заметки\",\"cover\":\"notes\",\"body\":\"Текст книги сохранён.\",\"bodyHtml\":\"<p>Текст <strong>книги</strong> сохранён.</p>\",\"author\":\"Проверка\",\"kind\":\"document\"}],\"cards\":[{\"id\":\"a\",\"title\":\"Первая запись\",\"text\":\"Первая заметка\",\"x\":100,\"y\":100},{\"id\":\"b\",\"title\":\"Вторая запись\",\"text\":\"Вторая заметка\",\"x\":500,\"y\":300}],\"links\":[{\"id\":\"ab\",\"from\":\"a\",\"to\":\"b\",\"label\":\"продолжение\"}]}"
+    },
+    {
+      "key": "arena-atlas:timeline:v1:qa-world",
+      "value": "{\"name\":\"Мир проверки резервной копии\",\"startYear\":-100,\"endYear\":300,\"daysPerYear\":365,\"calendars\":[{\"months\":[{\"name\":\"Январь\",\"days\":31},{\"name\":\"Февраль\",\"days\":28},{\"name\":\"Март\",\"days\":31},{\"name\":\"Апрель\",\"days\":30},{\"name\":\"Май\",\"days\":31},{\"name\":\"Июнь\",\"days\":30},{\"name\":\"Июль\",\"days\":31},{\"name\":\"Август\",\"days\":31},{\"name\":\"Сентябрь\",\"days\":30},{\"name\":\"Октябрь\",\"days\":31},{\"name\":\"Ноябрь\",\"days\":30},{\"name\":\"Декабрь\",\"days\":31}],\"weekdayNames\":[\"Понедельник\",\"Вторник\",\"Среда\",\"Четверг\",\"Пятница\",\"Суббота\",\"Воскресенье\"],\"firstWeekday\":0,\"epochWeekday\":0,\"name\":\"Летосчисление Арены\",\"era\":{\"systemAnchorYear\":0,\"calendarAnchorYear\":1,\"hasYearZero\":false}}],\"characters\":[{\"id\":\"hero\",\"name\":\"Лира\",\"description\":\"Хранительница библиотеки\",\"race\":\"Эльф\",\"characterClass\":\"Маг\",\"level\":3}],\"events\":[{\"id\":\"event\",\"title\":\"Основание библиотеки\",\"description\":\"Лира открывает библиотеку.\",\"year\":10,\"characterIds\":[\"hero\"],\"onTimeline\":true},{\"id\":\"era\",\"title\":\"Эпоха открытий\",\"description\":\"Мир меняется.\",\"year\":0,\"end\":{\"year\":120},\"onTimeline\":true}],\"lore\":{\"surnames\":[],\"races\":[\"Эльф\"],\"dynasties\":[],\"cultures\":[],\"faiths\":[],\"reigns\":[],\"classes\":[\"Маг\"]}}"
+    },
+    {
+      "key": "arena-atlas:ui:language",
+      "value": "ru"
+    },
+    {
+      "key": "arena-atlas:ui:large-text",
+      "value": "false"
+    },
+    {
+      "key": "arena-atlas:ui:music-animation",
+      "value": "true"
+    }
+  ],
+  "music": null
+}

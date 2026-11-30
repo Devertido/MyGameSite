@@ -61,3 +61,23 @@ test('Явный мир и неоднозначные записи не пере
   assert.equal(resolveRouteWorld(parseAtlasRoute('#characters?character=hero&world=reference'), worlds, 'arena'), 'reference')
   assert.equal(resolveRouteWorld(parseAtlasRoute('#characters?character=hero&world=missing'), worlds, 'arena'), 'arena')
 })
+
+test('Старые ссылки на все разделы lore находят мир и сохраняют защиту от неоднозначности', () => {
+  const named = ['surnames', 'races', 'dynasties', 'classes', 'spells', 'abilities']
+  const identified = ['cultures', 'faiths', 'bestiary']
+  const lore = Object.fromEntries([
+    ...named.map(section => [section, ['Запись & имя']]),
+    ...identified.map(section => [section, [{ id: 'record-id', name: 'Запись' }]]),
+  ])
+  const worlds = [{ id: 'reference', timeline: {} }, { id: 'arena', timeline: { lore } }]
+  for (const section of [...named, ...identified]) {
+    const entry = named.includes(section) ? 'Запись & имя' : 'record-id'
+    const oldLink = parseAtlasRoute(`#lore?section=${section}&entry=${encodeURIComponent(entry)}`)
+    assert.equal(resolveRouteWorld(oldLink, worlds, 'reference'), 'arena', section)
+    assert.equal(resolveRouteWorld(parseAtlasRoute(referenceHref(section, { entry })), worlds, 'reference'), 'arena', section)
+    assert.equal(resolveRouteWorld(parseAtlasRoute(referenceHref(section)), worlds, 'reference'), 'reference', section)
+    assert.equal(resolveRouteWorld(oldLink, [...worlds, { id: 'copy', timeline: { lore } }], 'reference'), 'reference', section)
+    assert.equal(resolveRouteWorld(oldLink, [...worlds, { id: 'copy', timeline: { lore } }], 'arena'), 'arena', section)
+    assert.equal(resolveRouteWorld(parseAtlasRoute(referenceHref(section, { entry, world: 'reference' })), worlds, 'arena'), 'reference', section)
+  }
+})

@@ -1,25 +1,9 @@
 import { WikiText } from './WikiText'
 import { t } from '../i18n.ts'
-import { createContext, useContext, useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import type { EntryMetadata, EntryStatus, GalleryImage } from '../domain/timeline'
+import { useId, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import type { EntryMetadata, GalleryImage } from '../domain/timeline'
 import { CreationDialog } from './CreationDialog'
 import { prepareImage } from './prepareImage'
-
-export const StatusFilter = createContext<EntryStatus | 'all'>('all')
-
-export function useStatusMatch() {
-  const filter = useContext(StatusFilter)
-  return (entry: EntryMetadata) => filter === 'all' || (entry.status ?? 'canon') === filter
-}
-
-export function readEntryMetadata(fields: FormData): EntryMetadata {
-  const gallery = fields.getAll('gallery-row').flatMap((row) => {
-    const image = String(fields.get('gallery-image-' + row) ?? '')
-    const caption = String(fields.get('gallery-caption-' + row) ?? '').trim()
-    return image ? [{ image, caption }] : []
-  })
-  return { status: fields.get('entry-status') === 'draft' ? 'draft' : 'canon', gallery }
-}
 
 export function EntryFields({ entry, beforeStatus }: { entry?: EntryMetadata | null; beforeStatus?: ReactNode }) {
   const [rows, setRows] = useState(() => (entry?.gallery ?? []).map((image) => ({

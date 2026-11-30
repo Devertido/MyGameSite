@@ -1,0 +1,69 @@
+{
+  "version": "0.1.139",
+  "method": "Built-in image_gen tool; one generation per scene",
+  "count": 10,
+  "assetDirectory": "public/backgrounds/window-scenes",
+  "assets": [
+    null,
+    null,
+    null,
+    null,
+    {
+      "id": "moonlit-harbor",
+      "source": "C:\\Users\\novor\\.codex\\generated_images\\01a228d8-66b1-72a0-ab0c-b898a6f6f51b\\exec-a156afc6-501b-4751-b630-ba0fc70c98de.png",
+      "destination": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/moonlit-harbor.png",
+      "prompt": "Use case: stylized-concept. Asset type: one standalone fantasy landscape painting for the view outside a medieval scholar's cabinet window in an antique fantasy Atlas website. Portrait 4:5 composition, ideally 1024x1280, high visual quality. Richly detailed painterly realistic high fantasy environment, subtle traditional oil-paint illustration texture, natural materials, atmospheric depth, elegant coherent fantasy art direction. Entire image depicts the OUTDOOR LANDSCAPE ONLY. No window, window frame, arch frame, interior, balcony foreground, book, room, furniture, UI, borders, text, lettering, logos, signature, watermark, or parchment edges. Main landmark centered in the middle 70% with generous safe margins for a portrait window crop; clear readable silhouette as a small thumbnail. Opaque background. Scene: a serene medieval fantasy harbor at night under a magnificent large silver moon, moonlight reflecting along the central waterway. Centered distant castle towers and old steep-roofed harbor houses, gently curving stone quays with warm amber lanterns, several graceful moored sailing ships, deep indigo sky and soft violet clouds. The silver path on the water leads the eye to the central fantasy skyline. Calm, inviting and magical, no people in close-up, no battle.",
+      "method": "built-in image_gen",
+      "width": 1122,
+      "height": 1402
+    },
+    {
+      "id": "enchanted-waterfalls",
+      "source": "C:\\Users\\novor\\.codex\\generated_images\\01a228d8-66b1-72a0-ab0c-b898a6f6f51b\\exec-0a9e8c94-e53b-4293-817c-48b65990286c.png",
+      "destination": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/enchanted-waterfalls.png",
+      "prompt": "Use case: stylized-concept. Asset type: one standalone fantasy landscape painting for the view outside a medieval scholar's cabinet window in an antique fantasy Atlas website. Portrait 4:5 composition, ideally 1024x1280, high visual quality. Richly detailed painterly realistic high fantasy environment, subtle traditional oil-paint illustration texture, natural materials, atmospheric depth, elegant coherent fantasy art direction. Entire image depicts the OUTDOOR LANDSCAPE ONLY. No window, window frame, arch frame, interior, balcony foreground, book, room, furniture, UI, borders, text, lettering, logos, signature, watermark, or parchment edges. Main landmark centered in the middle 70% with generous safe margins for a portrait window crop; clear readable silhouette as a small thumbnail. Opaque background. Scene: an enchanted lush fantasy valley at dawn, with towering waterfalls descending from layered forested cliffs into a turquoise river in the central composition. A delicate ancient stone bridge crosses the misty central gorge and a small distant pale castle rises through the morning mist. Golden morning light filters through forest canopies, verdant greens, pale turquoise water, soft warm clouds. The waterfalls and bridge read clearly together in the portrait crop. Peaceful awe, no close-up people.",
+      "method": "built-in image_gen",
+      "width": 1122,
+      "height": 1402
+    },
+    {
+      "id": "desert-palace",
+      "source": "C:\\Users\\novor\\.codex\\generated_images\\01a228d8-66b1-72a0-ab0c-b898a6f6f51b\\exec-e6cc47f4-e31f-47af-a463-3cf79f906c68.png",
+      "destination": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/desert-palace.png",
+      "prompt": "Use case: stylized-concept. Asset type: one standalone fantasy landscape painting for the view outside a medieval scholar's cabinet window in an antique fantasy Atlas website. Portrait 4:5 composition, ideally 1024x1280, high visual quality. Richly detailed painterly realistic high fantasy environment, subtle traditional oil-paint illustration texture, natural materials, atmospheric depth, elegant coherent fantasy art direction. Entire image depicts the OUTDOOR LANDSCAPE ONLY. No window, window frame, arch frame, interior, balcony foreground, book, room, furniture, UI, borders, text, lettering, logos, signature, watermark, or parchment edges. Main landmark centered in the middle 70% with generous safe margins for a portrait window crop; clear readable silhouette as a small thumbnail. Opaque background. Scene: a magnificent golden sandstone fantasy palace with elegant domes and slender towers centered at an oasis among enormous rolling desert dunes at sunset. Palm gardens and a mirror-like central oasis pool lead the eye toward the palace, small stone terraces and intricate carved facades. Warm amber and rose sunlight, long soft shadows, pale luminous sky, grand calm atmosphere. Broad enough view to include dunes and oasis, no close-up people.",
+      "method": "built-in image_gen",
+      "width": 1122,
+      "height": 1402
+    },
+    {
+      "id": "crystal-mountains",
+      "source": "C:\\Users\\novor\\.codex\\generated_images\\01a228d8-a624-71c1-96e4-9fb63ef8cd31\\exec-f8691531-f98f-44a3-8aa3-773ab1c0c450.png",
+      "destination": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/crystal-mountains.png",
+      "prompt": "Use case: stylized-concept. Asset type: fantasy landscape painting for the view through an arched study window in the Atlas worldbuilding website.\nCreate one original finished portrait-oriented high fantasy environment painting, approximately 4:5 vertical composition, high detail and richly textured painterly realism. Natural believable materials and layered atmospheric depth, elegant timeless storybook fantasy, restrained cinematic light. Main landmarks must remain fully readable within the central 70 percent because the cabinet crops the image to a portrait window. Full outdoor landscape fills every edge. Only the scenery: no window frame, no room or interior, no book, no decorative border, no interface, no letters, no typography, no logos or watermark. Opaque background.\nScene: A serene alpine lake between great translucent quartz mountain spires. Towering natural crystal formations grow from pale rugged mountain slopes, their facets subtly glowing with soft blue morning light. Reflections shimmer on still teal-blue lake water, a little mist rests above the surface, and distant snowy ridgelines recede into the sky. Horizon near the middle, clear central cluster of crystal spires rising above the lake. Mood calm, wondrous, inviting, with fine rock, moss, and water details; blue-white crystal, slate stone, muted green and turquoise colors. No characters.",
+      "method": "built-in image_gen",
+      "width": 1122,
+      "height": 1402,
+      "bytes": 3002045
+    },
+    {
+      "id": "autumn-shire",
+      "source": "C:\\Users\\novor\\.codex\\generated_images\\01a228d8-a624-71c1-96e4-9fb63ef8cd31\\exec-5c817b9e-55d0-424e-bb1f-821ca183eb2b.png",
+      "destination": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/autumn-shire.png",
+      "prompt": "Use case: stylized-concept. Asset type: fantasy landscape painting for the view through an arched study window in the Atlas worldbuilding website.\nCreate one original finished portrait-oriented high fantasy environment painting, approximately 4:5 vertical composition, high detail and richly textured painterly realism. Natural believable materials and layered atmospheric depth, elegant timeless storybook fantasy, restrained cinematic light. Main landmarks must remain fully readable within the central 70 percent because the cabinet crops the image to a portrait window. Full outdoor landscape fills every edge. Only the scenery: no window frame, no room or interior, no book, no decorative border, no interface, no letters, no typography, no logos or watermark. Opaque background.\nScene: A warm, cozy fantasy rural valley in autumn. A winding gentle river leads toward a small hillside village of stone and timber cottages with rounded roofs nestled into green-gold hills. Sunlit golden orchards and copper-red trees, neat footpaths, gardens and a simple old stone bridge. Distant gentle mountains and soft clouds add depth. Horizon near the middle with the village and winding river clearly readable in the center. Mood peaceful and lived-in, golden afternoon light, rich natural amber, russet, moss green and sky blue. No close-up figures.",
+      "method": "built-in image_gen",
+      "width": 1122,
+      "height": 1402,
+      "bytes": 3593457
+    },
+    {
+      "id": "astral-sanctuary",
+      "source": "C:\\Users\\novor\\.codex\\generated_images\\01a228d8-a624-71c1-96e4-9fb63ef8cd31\\exec-aec0445f-35f1-4995-8d44-ceb4ef60e187.png",
+      "destination": "E:/Proect C++, hTML,UE5/MyGameSite/public/backgrounds/window-scenes/astral-sanctuary.png",
+      "prompt": "Use case: stylized-concept. Asset type: fantasy landscape painting for the view through an arched study window in the Atlas worldbuilding website.\nCreate one original finished portrait-oriented high fantasy environment painting, approximately 4:5 vertical composition, high detail and richly textured painterly realism. Natural believable materials and layered atmospheric depth, elegant timeless storybook fantasy, restrained cinematic light. Main landmarks must remain fully readable within the central 70 percent because the cabinet crops the image to a portrait window. Full outdoor landscape fills every edge. Only the scenery: no window frame, no room or interior, no book, no decorative border, no interface, no letters, no typography, no logos or watermark. Opaque background.\nScene: An ancient fantasy observatory temple stands on a rugged rocky island over a vast calm cosmic ocean. Slender weathered stone towers, open arches and an elegant astronomical dome appear luminous under restrained mysterious moonlight. The still dark blue water reflects stars and pale violet nebulae; the sky is magnificent yet refined, with a broad luminous nebula and delicate stars. The temple island is the main centered landmark, horizon near the middle, gentle rock and water details in the foreground, deep receding atmosphere. Palette deep indigo, moonlit silver, subtle teal and soft amethyst. No figures or readable inscriptions.",
+      "method": "built-in image_gen",
+      "width": 1122,
+      "height": 1402,
+      "bytes": 2949711
+    }
+  ]
+}

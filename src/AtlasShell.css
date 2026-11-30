@@ -1,4 +1,7 @@
 /* The same furniture and navigation surrounds every Atlas workspace. */
+.cabinet-home .atlas-loading-state { margin: 24px; padding: 28px; color: #3f2d1e; font: 18px/1.5 Georgia, serif; }
+.cabinet-home dialog .atlas-loading-state { margin: 0; min-width: 220px; }
+
 .cabinet-home {
   --atlas-header-height: 76px;
 }

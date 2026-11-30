@@ -20,4 +20,6 @@ export const classIcons = [
   ['cryomancer','Криомант','M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 11l4-1-1-4m12 12-1-4 4-1M3 13l4 1-1 4m12-12-1 4 4 1'],
   ['beastmaster','Повелитель зверей','M7 14c-5 7 1 9 5 6 4 3 10 1 5-6-3-5-7-5-10 0ZM4 7a2 3 0 1 0 1 0ZM9 3a2 3 0 1 0 1 0ZM15 3a2 3 0 1 0 1 0ZM20 7a2 3 0 1 0 1 0Z'],
 ] as const
+// Imported icon filenames intentionally exclude ASCII controls as well as path separators.
+// oxlint-disable-next-line no-control-regex
 export function validClassIcon(id: unknown): id is string { return typeof id === 'string' && (classIcons.some(([key]) => key === id) || /^file:[^/\\\u0000-\u001f]+\.(png|webp|jpe?g|svg|avif|gif)$/i.test(id)) }

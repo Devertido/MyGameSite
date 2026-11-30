@@ -3,6 +3,7 @@ import { referenceHref } from '../domain/atlasRoute'
 import { referenceGroup } from '../domain/referenceGroups'
 import { WikiText } from './WikiText'
 import { sameHouse } from '../domain/houseTree'
+import { createLoreRename, type LoreRename } from '../domain/loreRename'
 import { AppliedAbilities, AbilityPicker } from './AbilityPicker'
 import { ClassProgressionDetails, ClassProgressionFields } from './ClassProgression'
 import { ClassIconPicker, ClassName } from './ClassIcon'
@@ -52,8 +53,6 @@ function entryId(entry: string | { id: string }) {
 function entryName(entry: string | { name: string } | { title: string }) {
   return typeof entry === 'string' ? entry : 'title' in entry ? entry.title : entry.name
 }
-
-type LoreRename = { from: string; to: string; section: 'dynasties' | 'abilities' }
 
 export function LorePage({ timeline, save, initialSection, initialEntry, archive, saveCharacters }: { timeline: Timeline; save: (lore: WorldLore, rename?: LoreRename) => void; initialSection?: string; initialEntry?: string; archive: ReactNode; saveCharacters: (characters: NonNullable<Timeline['characters']>) => void }) {
   const lore = { ...emptyLore, ...timeline.lore, bestiary: timeline.lore?.bestiary ?? [], classes: timeline.lore?.classes ?? [], spells: timeline.lore?.spells ?? [], abilities: timeline.lore?.abilities ?? [] }
@@ -229,8 +228,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
         }]
       }
       setSelectedId(name)
-      persist(next, (section === 'dynasties' || section === 'abilities') && editing && name !== editing
-        ? { from: editing, to: name, section } : undefined)
+      persist(next, createLoreRename(section, editing, name))
     }
   }
 

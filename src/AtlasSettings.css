@@ -91,3 +91,26 @@
   .cabinet-home .atlas-settings-layout .atlas-preference-toggle { font-size: 15px; }
   .cabinet-home .atlas-settings-layout fieldset { padding: 12px 10px; }
 }
+
+/* Window scenes are portrait paintings; keep their landmarks visible in previews. */
+.cabinet-home .atlas-settings-layout .atlas-window-scene-selection { margin: 0 0 12px; color: #735b3d; font-size: 14px; }
+.cabinet-home .atlas-window-scene-selection strong { color: #2d4d34; }
+.cabinet-home .atlas-settings-themes.atlas-window-scenes {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px 14px;
+  max-height: min(62dvh, 620px);
+  padding: 9px 8px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #a18852 #e6d3ad;
+}
+.cabinet-home .atlas-settings-themes.atlas-window-scenes > button { padding-bottom: 8px; }
+.cabinet-home .atlas-settings-themes.atlas-window-scenes > button > img { aspect-ratio: 4 / 5; max-height: none; margin-bottom: 8px; }
+.cabinet-home .atlas-settings-themes.atlas-window-scenes > button > strong { min-height: 36px; padding-inline: 3px; font-size: 14px; line-height: 1.3; }
+@media(max-width:1100px) {
+  .cabinet-home .atlas-settings-themes.atlas-window-scenes { grid-template-columns: repeat(3, minmax(0,1fr)); }
+}
+@media(max-width:760px) {
+  .cabinet-home .atlas-settings-themes.atlas-window-scenes { grid-template-columns: repeat(2, minmax(0,1fr)); max-height: none; padding: 8px 3px; gap: 16px 12px; overflow: visible; }
+}

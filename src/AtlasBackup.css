@@ -1,0 +1,30 @@
+.atlas-backup-tools { margin-bottom: 1.6rem; padding-bottom: 1.3rem; border-bottom: 1px solid #a58a58; overflow-wrap: anywhere; }
+.atlas-backup-tools h3, .atlas-backup-tools h4 { margin-top: 0; }
+.atlas-backup-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: .8rem 0; }
+.atlas-backup-tools button { width: auto; min-height: 0; padding: 9px 13px; border: 1px solid #ac8b50; border-radius: 5px; background: linear-gradient(#35583f, #1c3929); color: #fff0cb; font: bold 15px Georgia, serif; }
+.atlas-backup-tools button:hover:enabled { background: #42684d; }
+.atlas-backup-tools :is(button, textarea, summary):focus-visible { outline: 2px solid #315840; outline-offset: 3px; }
+.atlas-backup-tools button:disabled { opacity: .5; cursor: not-allowed; }
+.atlas-backup-paste { margin: 1rem 0; }
+.atlas-backup-paste summary { cursor: pointer; margin-bottom: .7rem; }
+.atlas-backup-paste label, .atlas-backup-paste textarea { display: block; }
+.atlas-backup-paste textarea { box-sizing: border-box; width: 100%; margin: .5rem 0; resize: vertical; color: #302313; background: #fff8e6; border: 1px solid #a58a58; padding: .6rem; font: .85rem/1.4 monospace; }
+.atlas-backup-error { color: #8d211d; font-weight: 600; }
+.atlas-backup-status { color: #245036; font-weight: 600; }
+.atlas-backup-preview, .atlas-backup-recovery { padding: 1rem; margin: 1rem 0; border: 2px solid #a58a58; background: #f7edcf; color: #302313; }
+.atlas-backup-preview dl { margin: .8rem 0; }
+.atlas-backup-preview dl > div { display: flex; flex-wrap: wrap; gap: .4rem 1rem; padding: .25rem 0; }
+.atlas-backup-preview dt { flex: 0 1 240px; }
+.atlas-backup-preview dd { flex: 1 1 140px; margin: 0; font-weight: 600; }
+.atlas-backup-preview ul { padding-left: 1.4rem; max-height: 15rem; overflow: auto; }
+.atlas-backup-preview li { margin: .4rem 0; }
+.atlas-backup-replace-warning { font-weight: 600; color: #7b2b20; }
+.atlas-backup-confirm { display: flex; align-items: flex-start; gap: .6rem; margin: 1rem 0; cursor: pointer; }
+.atlas-backup-confirm input { flex: 0 0 auto; margin-top: .25rem; width: 1.1rem; height: 1.1rem; }
+.atlas-backup-tools .atlas-backup-replace { background: #813c2c; color: #fff0ce; }
+.atlas-backup-tools .atlas-backup-replace:hover:enabled { background: #98513c; }
+.atlas-backup-note { font-size: .85rem; opacity: .85; }
+.atlas-backup-reload-dialog { max-width: min(420px, calc(100vw - 3rem)); padding: 1.5rem; border: 3px double #a58a58; border-radius: .4rem; color: #302313; background: #f7edcf; box-shadow: 0 12px 60px #0008; }
+.atlas-backup-reload-dialog::backdrop { background: #152119b8; }
+.atlas-backup-reload-dialog button { padding: .7rem 1rem; background: #234b34; color: #fff0ce; border: 1px solid #a58a58; border-radius: .25rem; cursor: pointer; }
+@media (max-width: 600px) { .atlas-backup-actions > button { width: 100%; } .atlas-backup-preview { padding: .7rem; } }

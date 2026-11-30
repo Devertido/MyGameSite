@@ -78,6 +78,10 @@ export function resolveRouteWorld(route: AtlasRoute, entries: SavedTimeline[], c
       case 'organizations': return Boolean(route.organizationId && world.timeline.organizations?.some(entry => entry.id === route.organizationId))
       case 'chronicles': case 'items': case 'locations':
         return Boolean(route.entryId && world.timeline[route.section]?.some(entry => entry.id === route.entryId))
+      case 'surnames': case 'races': case 'dynasties': case 'classes': case 'spells': case 'abilities':
+        return Boolean(route.entryId && world.timeline.lore?.[route.section]?.includes(route.entryId))
+      case 'cultures': case 'faiths': case 'bestiary':
+        return Boolean(route.entryId && world.timeline.lore?.[route.section]?.some(entry => entry.id === route.entryId))
       default: return false
     }
   }

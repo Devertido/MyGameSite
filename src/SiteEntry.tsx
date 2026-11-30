@@ -1,17 +1,27 @@
-import { StudyReference } from './components/StudyReference'
-import { StudySettings } from './components/StudySettings'
 import { version } from '../package.json'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { emptyStudy, parseStudy, removeStudyExamples, studyStorageKey, type Study } from './domain/study'
-import { StudyLibrary } from './components/StudyLibrary'
-import { StudyDesk } from './components/StudyDesk'
 import { StudyIcon } from './components/StudyIcon'
 import { CabinetLivingBook } from './components/CabinetLivingBook'
-import { WorldBackupTools } from './components/WorldBackupTools'
+import { PageBoundary } from './components/PageBoundary'
 import { activeWorldKey, loadWorldLibrary, restoreActiveWorld, worldLibraryEvent } from './data/worldLibrary'
 import { parseAtlasRoute, referenceHref, resolveRouteWorld } from './domain/atlasRoute'
 import { useInterfacePreferences } from './data/uiPreferences'
+import { StudyChangedError, writeStudySnapshot } from './data/studyStorage'
 import { setInterfaceLanguage, t } from './i18n'
+// Keep the material/style cascade stable as page code loads independently.
+import './AtlasArticles.css'
+import './Organizations.css'
+import './components/CharacterNameField.css'
+import './MagicReference.css'
+import './AtlasEntries.css'
+import './ReferenceMigration.css'
+import './NameLibrary.css'
+import './ArchiveSettings.css'
+import './AtlasSettings.css'
+import './AtlasLibrary.css'
+import './AtlasDesk.css'
+import './WorldBackup.css'
 import './Cabinet.css'
 import './Study.css'
 import './AgedPages.css'
@@ -20,6 +30,17 @@ import './Chronicle.css'
 import './AtlasFoundation.css'
 import './AtlasMaps.css'
 import './AtlasShell.css'
+
+const StudyReference = lazy(() => import('./components/StudyReference').then(module => ({ default: module.StudyReference })))
+const StudyLibrary = lazy(() => import('./components/StudyLibrary').then(module => ({ default: module.StudyLibrary })))
+const StudyDesk = lazy(() => import('./components/StudyDesk').then(module => ({ default: module.StudyDesk })))
+const StudySettings = lazy(() => import('./components/StudySettings').then(module => ({ default: module.StudySettings })))
+const WorldBackupTools = lazy(() => import('./components/WorldBackupTools').then(module => ({ default: module.WorldBackupTools })))
+const AtlasBackupTools = lazy(() => import('./components/AtlasBackupTools').then(module => ({ default: module.AtlasBackupTools })))
+
+function LoadingPage() {
+  return <section className="study-parchment atlas-loading-state" role="status">{t('Открываю страницу…')}</section>
+}
 
 function readWorldCatalog() {
   try {
@@ -30,6 +51,7 @@ function readWorldCatalog() {
 
 export default function SiteEntry() {
   const settings = useRef<HTMLDialogElement>(null)
+  const [settingsOpened, setSettingsOpened] = useState(false)
   const [route, setRoute] = useState(() => parseAtlasRoute(window.location.hash))
   const page = route.page
   const { preferences, setPreference, error: preferenceError } = useInterfacePreferences()
@@ -101,16 +123,19 @@ export default function SiteEntry() {
   const [loaded] = useState(() => {
     try {
       const json = localStorage.getItem(studyStorageKey)
-      return { study: json ? removeStudyExamples(parseStudy(json)) : emptyStudy(), error: '', unreadable: false }
-    } catch { return { study: emptyStudy(), error: 'Не удалось прочитать сохранённый кабинет. Исходные данные не перезаписаны.', unreadable: true } }
+      return { study: json ? removeStudyExamples(parseStudy(json)) : emptyStudy(), snapshot: json, error: '', unreadable: false }
+    } catch { return { study: emptyStudy(), snapshot: null, error: 'Не удалось прочитать сохранённый кабинет. Исходные данные не перезаписаны.', unreadable: true } }
   })
   const [study, setStudy] = useState(loaded.study)
+  const studySnapshot = useRef(loaded.snapshot)
   const [storageError, setStorageError] = useState(loaded.error)
   function saveStudy(next: Study) {
     setStudy(next)
     if (loaded.unreadable) { setStorageError('Сохранение кабинета недоступно: исходные данные не удалось прочитать. Экспортируйте копию стола, чтобы сохранить текущую работу.'); return }
-    try { localStorage.setItem(studyStorageKey, JSON.stringify(next)); setStorageError('') }
-    catch { setStorageError('Не удалось сохранить изменения в браузере. Экспортируйте копию стола перед закрытием страницы.') }
+    try { studySnapshot.current = writeStudySnapshot(next, studySnapshot.current); setStorageError('') }
+    catch (error) { setStorageError(error instanceof StudyChangedError
+      ? error.message + ' ' + t('Текущие правки не сохранены. Сохраните копию перед обновлением страницы.')
+      : 'Не удалось сохранить изменения в браузере. Экспортируйте копию стола перед закрытием страницы.') }
   }
   const displayedWorldError = t(worldSelectionError) || (catalog.skipped
     ? `${t('Не удалось прочитать записей миров:')} ${catalog.skipped}. ${t('Исходные данные не изменены.')}`
@@ -127,10 +152,11 @@ export default function SiteEntry() {
       </nav>
       <div className="cabinet-brand"><StudyIcon name="tree" /><h1>{t('Атлас')}</h1><p>{t('— кабинет хранителя мира —')}</p></div>
       <div className="cabinet-tools"><span lang="en">Version {version}</span>
-        <button type="button" aria-label={t('Настройки')} title={t('Настройки')} onClick={() => settings.current?.showModal()}><StudyIcon name="gear" /></button>
+        <button type="button" aria-label={t('Настройки')} title={t('Настройки')} onClick={() => { setSettingsOpened(true); settings.current?.showModal() }}><StudyIcon name="gear" /></button>
       </div>
     </header>
     {storageError && <p className="study-storage-error" role="alert">{t(storageError)}</p>}
+    <PageBoundary key={page}><Suspense fallback={<LoadingPage />}>
     {page === 'reference' ? <StudyReference worldId={worldId} onWorldChange={chooseWorld} worlds={catalog.entries} worldError={displayedWorldError} english={preferences.language === 'en'} /> : <>
     {page === 'book' || page === 'reader' ? <StudyLibrary key={`${page}:${preferences.language}`} reading={page === 'reader'} study={study} onChange={saveStudy} worlds={catalog.entries} worldId={worldId} onWorldChange={chooseWorld} worldError={displayedWorldError} /> : page === 'desk' ? <StudyDesk study={study} onChange={saveStudy} /> : <div className="cabinet-room">
       <CabinetLivingBook />
@@ -151,10 +177,13 @@ export default function SiteEntry() {
       </a>
     </div>}
     </>}
+    </Suspense></PageBoundary>
     <div className="atlas-music-animation" ref={setAnimationTarget} />
     <dialog className="home-settings-dialog cabinet-settings" ref={settings} aria-labelledby="cabinet-settings-title">
-      <StudySettings close={() => settings.current?.close()} preferences={preferences} setPreference={setPreference} preferenceError={preferenceError} animationTarget={animationTarget}
-        dataTools={<WorldBackupTools entries={catalog.entries} selectedId={worldId} refresh={refreshWorlds} onImported={chooseWorld} />} />
+      {settingsOpened && <PageBoundary><Suspense fallback={<LoadingPage />}>
+        <StudySettings close={() => settings.current?.close()} preferences={preferences} setPreference={setPreference} preferenceError={preferenceError} animationTarget={animationTarget}
+          dataTools={<Suspense fallback={<LoadingPage />}><AtlasBackupTools /><hr /><section><h3>{t('Копии отдельных миров')}</h3><WorldBackupTools entries={catalog.entries} selectedId={worldId} refresh={refreshWorlds} onImported={chooseWorld} /></section></Suspense>} />
+      </Suspense></PageBoundary>}
     </dialog>
   </main>
 }

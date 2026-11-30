@@ -1,14 +1,15 @@
 import { t } from '../i18n.ts'
-import { useStatusMatch } from './EntryMedia'
+import { useStatusMatch } from './entryMetadata'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { toCalendarYear } from '../domain/calendarYear'
-import { centerChronicleWindow, chronicleLabelSide, chroniclePosition, chronicleRows, initialChronicleWindow, nearestChronicleEvent } from '../domain/chronicle'
+import { centerChronicleWindow, chronicleLabelSide, chroniclePosition, chronicleRows, chronicleScaleWindow, chronicleYearTicks, initialChronicleWindow, nearestChronicleEvent } from '../domain/chronicle'
 import { defaultOrganizationColor, type Timeline, type TimelineCalendar, type TimelineEvent } from '../domain/timeline'
 import { WikiText } from './WikiText'
 import { EventSideLink } from './EventSideLink'
 
 const zoomLevels = [1, 2, 4, 8, 16, 32, 64, 128]
 const baseIntervals = 4
+const chronicleEventRowRem = 5.25
 
 export function TimelineScale({ timeline, calendar, chronicle = false }: { timeline: Timeline; calendar: TimelineCalendar; chronicle?: boolean }) {
   const matchesStatus = useStatusMatch()
@@ -23,6 +24,7 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
   const initialWindow = initialChronicleWindow(fullBounds, authoredDates)
   const initialFocusYear = initialEvent?.year ?? Math.max(initialWindow.startYear, Math.min(initialWindow.endYear, initialYear))
   const [displayWindow, setDisplayWindow] = useState(initialWindow)
+  const [scaleInterval, setScaleInterval] = useState<10 | 50 | 100>()
   const [zoomIndex, setZoomIndex] = useState(0)
   const scrollRef = useRef<HTMLDivElement>(null)
   const axisRef = useRef<HTMLOListElement>(null)
@@ -65,6 +67,15 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
     setTarget({ year: selectedYear, day: markerYear === undefined ? target?.day : undefined })
     setMarkerYear(undefined)
     setZoomIndex(index)
+    setScaleInterval(undefined)
+  }
+
+  function chooseScale(interval: 10 | 50 | 100) {
+    setDisplayWindow(chronicleScaleWindow(fullBounds, selectedYear, interval))
+    setTarget({ year: selectedYear, day: markerYear === undefined ? target?.day : undefined })
+    setMarkerYear(undefined)
+    setZoomIndex(0)
+    setScaleInterval(interval)
   }
 
   function selectAt(clientX: number) {
@@ -126,7 +137,7 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
 
   const maxIntervals = BigInt(zoom >= 32 ? 20 * zoom : baseIntervals * zoom)
   const yearStep = span === 0n ? 1n : (span + maxIntervals - 1n) / maxIntervals
-  const ticks = Array.from({ length: Number(span / yearStep) + 1 }, (_, index) => {
+  const ticks = chronicle ? chronicleYearTicks(displayWindow, 10 * zoom, scaleInterval).map(year => ({ year, position: positionOf(year) })) : Array.from({ length: Number(span / yearStep) + 1 }, (_, index) => {
     const year = start + BigInt(index) * yearStep
     return { year, position: positionOf(year) }
   })
@@ -134,6 +145,7 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
     const afterZero = ticks.findIndex(({ year }) => year > 0n)
     ticks.splice(afterZero < 0 ? ticks.length : afterZero, 0, { year: 0n, position: positionOf(0n) })
   }
+  const currentScale = scaleInterval ?? (ticks.length > 1 ? Number(ticks[1]!.year - ticks[0]!.year) : undefined)
 
   // Shared lane widths make the year, event, period and character positions agree.
   const axisMinWidth = chronicle ? measuredAxisWidthRem ?? 42 * zoom - 10 : 36 * zoom - 11
@@ -144,9 +156,11 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
     const endPosition = event.end ? positionOf(BigInt(event.end.year), event.end.date?.last ?? timeline.daysPerYear) : position
     return { ...event, position, width: Math.max(0, endPosition - position) }
   })
-  const markers = chronicleRows(chronicle ? eventPositions.map(event => ({ ...event, width: 0,
+  const markers = chronicleRows(chronicle ? eventPositions.filter(event => !event.end).map(event => ({ ...event, width: 0,
     labelSide: labelSideAt(event.position, 9, .6) })) : eventPositions, axisMinWidth, 9, !chronicle, .6)
-  const periodMarkers = chronicleRows(eventPositions.filter(event => event.end), axisMinWidth, 5)
+  const periodMarkers = chronicleRows(eventPositions.filter(event => event.end), axisMinWidth, chronicle ? 0 : 5, false, 0, chronicle ? 0 : .5)
+  const currentPeriod = visibleEvents.filter(event => event.end && event.year <= selectedYear && event.end.year >= selectedYear)
+    .sort((left, right) => (left.end!.year - left.year) - (right.end!.year - right.year))[0]
   const organizationPeriods = chronicleRows((timeline.organizations ?? []).filter(organization => organization.onTimeline && matchesStatus(organization) && organization.startYear <= scaleEnd && (organization.endYear ?? timeline.endYear) >= scaleStart).map(organization => {
     const position = positionOf(BigInt(organization.startYear))
     const end = positionOf(BigInt(organization.endYear ?? timeline.endYear) + 1n)
@@ -163,7 +177,7 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
   const highlightedYear = markerYear ?? target?.year
   const markerPosition = positionOf(BigInt(selectedYear), markerYear === undefined ? target?.day : 0)
   const rowCount = (entries: { row: number }[]) => Math.max(1, ...entries.map(entry => entry.row + 1))
-  const axis = <ol ref={axisRef} className="timeline-axis">{ticks.map(({ year, position }) => <li key={String(year)} className={year === 0n ? 'timeline-zero' : undefined} style={{ left: `${position}%` }}>{String(year)}</li>)}</ol>
+  const axis = <ol ref={axisRef} className="timeline-axis">{ticks.map(({ year, position }) => <li key={String(year)} className={year === 0n ? 'timeline-zero' : undefined} data-edge={year === start ? 'start' : year === BigInt(scaleEnd) ? 'end' : undefined} style={{ left: `${position}%` }}>{String(year)}</li>)}</ol>
   const slider = <div className="timeline-position"><div className="timeline-year-marker" tabIndex={0} role="slider"
     aria-label={t('Маркер года')} aria-orientation="horizontal" aria-valuemin={timeline.startYear} aria-valuemax={timeline.endYear} aria-valuenow={selectedYear}
     title={t('Маркер года') + ' · ' + selectedYear} style={{ left: `${markerPosition}%` }}
@@ -178,19 +192,22 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
   const yearPlaque = <div className="timeline-year-selection">
     {chronicle && <button type="button" aria-label={t('Предыдущий год')} disabled={selectedYear <= timeline.startYear} onClick={() => chooseYear(Math.max(timeline.startYear, selectedYear - 1))}>‹</button>}
     <div className="chronicle-year-caption"><span>{t(chronicle ? 'Год' : 'Выбранный год')}</span><output aria-label={t('Выбранный год')} aria-live="polite">{selectedYear}</output>
-      {chronicle && <small>{calendar.name} · {t('местный год')} {String(toCalendarYear(selectedYear, calendar.era))}</small>}</div>
+      {chronicle && <small>{currentPeriod?.title ?? calendar.name} · {t('местный год')} {String(toCalendarYear(selectedYear, calendar.era))}</small>}</div>
     {chronicle && <button type="button" aria-label={t('Следующий год')} disabled={selectedYear >= timeline.endYear} onClick={() => chooseYear(Math.min(timeline.endYear, selectedYear + 1))}>›</button>}
   </div>
-  const zoomControls = <div className="timeline-zoom" role="group" aria-label={t('Масштаб шкалы')}>
-    {chronicle && <span>{t('Масштаб')}</span>}
+  const zoomTools = <>
     <button className="timeline-zoom-icon" type="button" aria-label={t('Уменьшить')} title={t('Уменьшить')} disabled={zoomIndex === 0} onClick={() => changeZoom(zoomIndex - 1)}><ZoomIcon /></button>
     <output aria-live="polite">{zoom}×</output>
     <button className="timeline-zoom-icon" type="button" aria-label={t('Увеличить')} title={t('Увеличить')} disabled={zoomIndex === zoomLevels.length - 1} onClick={() => changeZoom(zoomIndex + 1)}><ZoomIcon plus /></button>
-    {chronicle && <div className="chronicle-window-actions"><button type="button" aria-pressed={displayWindow.startYear === timeline.startYear && displayWindow.endYear === timeline.endYear} onClick={() => { setDisplayWindow(fullBounds); changeZoom(0) }}>{t('Весь диапазон')}</button><button type="button" onClick={() => { setDisplayWindow(initialWindow); setZoomIndex(0); const nearest = nearestChronicleEvent(visibleEvents, initialYear); chooseYear(nearest?.year ?? initialFocusYear) }}>{t('К событиям')}</button></div>}
+  </>
+  const zoomControls = <div className="timeline-zoom" role="group" aria-label={t('Масштаб шкалы')}>
+    {chronicle ? <><span>{t('Масштаб')}</span><div className="chronicle-scale-presets">{([{ interval: 100, label: 'Век' }, { interval: 50, label: '50 лет' }, { interval: 10, label: '10 лет' }] as const).map(({ interval, label }) => <button type="button" key={interval} aria-pressed={currentScale === interval} title={`${t('Шаг шкалы')}: ${interval} ${t('лет')}`} onClick={() => chooseScale(interval)}>{t(label)}</button>)}</div></> : zoomTools}
+    {chronicle && <div className="chronicle-window-actions"><button type="button" aria-pressed={displayWindow.startYear === timeline.startYear && displayWindow.endYear === timeline.endYear} onClick={() => { setDisplayWindow(fullBounds); changeZoom(0) }}>{t('Весь диапазон')}</button><button type="button" onClick={() => { setDisplayWindow(initialWindow); setZoomIndex(0); setScaleInterval(undefined); const nearest = nearestChronicleEvent(visibleEvents, initialYear); chooseYear(nearest?.year ?? initialFocusYear) }}>{t('К событиям')}</button></div>}
   </div>
   const navigation = <div className="timeline-controls timeline-navigation">
     <p className="timeline-years">{t('Системные годы: ')}{timeline.startYear} — {timeline.endYear}<br />{t('Местные годы: ')}{String(toCalendarYear(timeline.startYear, calendar.era))} — {String(toCalendarYear(timeline.endYear, calendar.era))}</p>
     {!chronicle && zoomControls}
+    {chronicle && <div className="chronicle-scale-tools" role="group" aria-label={t('Масштаб шкалы')}>{zoomTools}</div>}
     <form onSubmit={jumpToYear}><label>{t('Системный год')} <input name="year" type="number" step={1} min={timeline.startYear} max={timeline.endYear} required /></label> <button type="submit">{t('Перейти к году')}</button></form>
     {visibleEvents.length > 0 && <label>{t('Перейти к событию')} <select value={selectedEvent?.id ?? ''} onChange={event => {
       const selected = visibleEvents.find(({ id }) => id === event.currentTarget.value)
@@ -218,11 +235,12 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
     <div className="chronicle-scale-heading"><div className="chronicle-world-title"><span>{timeline.name}</span><h2 id="timeline-title">{t('Хроника мира')}</h2><p>{t('Главные события, периоды и судьбы мира на одной временной шкале.')}</p></div>{yearPlaque}{zoomControls}</div>
     <details className="chronicle-navigation"><summary>{t('Перейти к году или событию')}</summary>{navigation}</details><p className="chronicle-window-summary">{t('На шкале')}: {scaleStart} — {scaleEnd}</p>
     <div ref={scrollRef} className="timeline-scroll chronicle-scroll" tabIndex={0} role="region" aria-label={t('Шкала системных лет')}>
-      <div className="timeline-track chronicle-track" style={{ width: `${100 * zoom}%`, minWidth: `${42 * zoom}rem` }}>
+      <div className="timeline-track chronicle-track" style={{ width: `${100 * zoom}%`, minWidth: `${Math.max(42, Math.max(String(scaleStart).length, String(scaleEnd).length) * 5.5 + 10) * zoom}rem`, '--chronicle-ribbon-height': `${periodMarkers.length ? rowCount(periodMarkers) * 2.35 : 0}rem` } as CSSProperties}>
         <div className="chronicle-guide-field" aria-hidden="true"><span className="chronicle-guide" style={{ left: `${markerPosition}%` }} /></div>
+        {periodMarkers.length > 0 && <div className="chronicle-lane chronicle-era-row" data-wiki-preview="off"><h3 aria-hidden="true" /><div className="chronicle-lane-body"><ul className="chronicle-era-ribbons" style={{ height: `${rowCount(periodMarkers) * 2.35}rem` }} aria-label={t('Исторические периоды')}>{periodMarkers.map(event => <li key={event.id} style={{ left: `${event.position}%`, width: `${event.width}%`, top: `${event.row * 2.35 + .25}rem` }}><a href={`#events?event=${encodeURIComponent(event.id)}`} title={`${event.title} · ${event.year} — ${event.end!.year}`} style={{ backgroundColor: event.color ?? '#7a8764', color: markerTextColor(event.color ?? '#7a8764') }} onClick={click => { click.preventDefault(); chooseEvent(event) }}>{event.title}</a></li>)}</ul></div></div>}
         <div className="chronicle-lane chronicle-axis-row"><h3>{t('Годы')}</h3><div className="chronicle-lane-body">{axis}{slider}</div></div>
         <div className="chronicle-lane chronicle-events-row" data-wiki-preview="off"><h3><ChronicleIcon name="event" />{t('События')}</h3><div className="chronicle-lane-body">
-          {markers.length ? <ul className="timeline-markers" style={{ height: `${rowCount(markers) * 4.25}rem` }} aria-label={t('События на шкале')}>{markers.map(event => <li key={event.id} data-side={labelSideAt(event.position, 9, .6)} style={{ left: `${event.position}%`, top: `${event.row * 4.25 + .6}rem` }}>
+          {markers.length ? <ul className="timeline-markers" style={{ height: `${rowCount(markers) * chronicleEventRowRem + .5}rem` }} aria-label={t('События на шкале')}>{markers.map(event => <li key={event.id} data-side={labelSideAt(event.position, 9, .6)} style={{ left: `${event.position}%`, top: `${event.row * chronicleEventRowRem + .5}rem` }}>
             <a href={`#events?event=${encodeURIComponent(event.id)}`} data-highlighted={event.id === selectedEvent?.id} aria-label={`${event.title}${t(', системный год ')}${event.year}`} title={`${event.title} · ${event.year}`} style={{ '--chronicle-accent': event.color ?? '#426049', '--chronicle-marker-text': markerTextColor(event.color ?? '#426049') } as CSSProperties} onClick={click => { click.preventDefault(); chooseEvent(event) }}>
               <span className="chronicle-marker-diamond" aria-hidden="true" /><span className="chronicle-marker-label"><strong>{event.title}</strong><small>({event.year})</small></span>
             </a></li>)}</ul> : <p className="chronicle-lane-empty">{t('Событий на шкале пока нет.')} <a href="#events">{t('Открыть события')} →</a></p>}

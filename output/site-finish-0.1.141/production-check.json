@@ -1,0 +1,35 @@
+{
+  "version": "0.1.141",
+  "base": "/MyGameSite/",
+  "fullRestore": true,
+  "windowScene": "elven-forest",
+  "scaleChecks": [
+    {
+      "scale": "50 лет",
+      "year": "275"
+    },
+    {
+      "scale": "10 лет",
+      "year": "275"
+    },
+    {
+      "scale": "Век",
+      "year": "275"
+    }
+  ],
+  "lazyPages": [
+    {
+      "page": "Библиотека",
+      "loaded": true
+    },
+    {
+      "page": "Книга",
+      "loaded": true
+    },
+    {
+      "page": "Стол",
+      "loaded": true
+    }
+  ],
+  "consoleErrors": []
+}

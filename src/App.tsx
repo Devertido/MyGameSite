@@ -1,8 +1,8 @@
 import { TimelineLocationMap } from './components/TimelineLocationMap'
-import { sameHouse } from './domain/houseTree'
+import { applyLoreRename } from './domain/loreRename'
 import { t } from './i18n.ts'
 import { useRef, useState, type FormEvent } from 'react'
-import { StatusFilter } from './components/EntryMedia'
+import { StatusFilter } from './components/entryMetadata'
 import { TrashIcon } from './components/TrashIcon'
 import { displayCalendarName, displayMonthName, displayWeekdayName, standardYear, validateMonths, validateWeek } from './domain/calendar'
 import { ArchivePage } from './components/ArchivePage'
@@ -12,7 +12,7 @@ import { EventsPage } from './components/EventsPage'
 import { WikiLinksProvider } from './components/WikiText'
 import { TimelineScale } from './components/TimelineScale'
 import { LorePage } from './components/LorePage'
-import { removeMissingLoreLinks, updateAbilityNames } from './domain/lore'
+import { removeMissingLoreLinks } from './domain/lore'
 import { readReference, writeReference, referenceId } from './data/referenceStorage'
 import { loadWorldLibrary, notifyWorldLibrary } from './data/worldLibrary'
 import { validateCalendarEra } from './domain/calendarYear'
@@ -334,18 +334,10 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
                 } : {}),
               }))
             }} />}
-          timeline={selected.timeline} save={(lore, rename) => saveSelectedContent((timeline) => ({
+          timeline={selected.timeline} save={(lore, rename) => saveSelectedContent((timeline) => applyLoreRename({
             ...timeline,
             lore,
-            ...(rename && timeline.characters ? {
-              characters: timeline.characters.map((character) => {
-                if (rename.section === 'abilities') return {
-                  ...character, abilityNames: updateAbilityNames(character.abilityNames, rename.from, rename.to),
-                }
-                return sameHouse(character.dynasty, rename.from) ? { ...character, dynasty: rename.to } : character
-              }),
-            } : {}),
-          }))} />
+          }, rename))} />
       }
 
       if (page === 'chronicles') {

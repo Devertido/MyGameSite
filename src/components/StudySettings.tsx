@@ -1,10 +1,13 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { MusicSettings } from './MusicSettings'
-import { NameLibraryManager } from './NameLibraryManager'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { cabinetLandscapes } from '../domain/cabinetLandscapes'
+import { useCabinetLandscape } from '../data/useCabinetLandscape'
 import type { InterfacePreferences, SetInterfacePreference } from '../data/uiPreferences'
 import '../ArchiveSettings.css'
 import '../AtlasSettings.css'
+
+const MusicSettings = lazy(() => import('./MusicSettings').then(module => ({ default: module.MusicSettings })))
+const NameLibraryManager = lazy(() => import('./NameLibraryManager').then(module => ({ default: module.NameLibraryManager })))
 
 type SettingsSection = 'Оформление' | 'Библиотека' | 'База имён' | 'Данные' | 'Звук' | 'Язык' | 'Справка'
 const settingsGlyphs = {
@@ -39,8 +42,9 @@ export function StudySettings({ close, preferences, setPreference, preferenceErr
   animationTarget?: HTMLDivElement | null
 }) {
   const [section, setSection] = useState<SettingsSection>('Оформление')
+  const [musicOpened, setMusicOpened] = useState(false)
   const [volume] = useState(readVolume)
-  const [scene, setScene] = useState(() => { try { return localStorage.getItem('arena-atlas:cabinet-landscape:v1') ?? 'world-portal' } catch { return 'world-portal' } })
+  const { scene, choose: chooseScene, error: landscapeError } = useCabinetLandscape()
   const [localError, setLocalError] = useState('')
   const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement))
   useEffect(() => {
@@ -60,27 +64,26 @@ export function StudySettings({ close, preferences, setPreference, preferenceErr
   return <div className="atlas-settings-layout archive-settings-migrated">
     <button className="atlas-settings-close" onClick={close} aria-label={t('Закрыть настройки')}>×</button>
     <aside><h2 id="cabinet-settings-title">{t('Настройки')}</h2><p>{t('Внешний вид, библиотека, данные и звук Атласа.')}</p>
-      <nav aria-label={t('Разделы настроек')}>{sections.map(([name, icon]) => <button type="button" key={name} aria-pressed={section === name} onClick={() => { setSection(name); setLocalError('') }}><SettingsGlyph name={icon} /><span className="atlas-settings-menu-label">{t(name)}</span><span aria-hidden="true">›</span></button>)}</nav>
+      <nav aria-label={t('Разделы настроек')}>{sections.map(([name, icon]) => <button type="button" key={name} aria-pressed={section === name} onClick={() => { setSection(name); if (name === 'Звук') setMusicOpened(true); setLocalError('') }}><SettingsGlyph name={icon} /><span className="atlas-settings-menu-label">{t(name)}</span><span aria-hidden="true">›</span></button>)}</nav>
     </aside>
     <section>
       <h2>{t(section)}</h2>
-      {(preferenceError || localError) && <p className="atlas-preference-error" role="alert">{t(preferenceError || localError)}</p>}
+      {(preferenceError || localError || landscapeError) && <p className="atlas-preference-error" role="alert">{t(preferenceError || localError || landscapeError)}</p>}
       {section === 'Оформление' && <>
         <p>{t('Настройте внешний вид Атласа под свой стиль работы.')}</p>
         <div className="atlas-settings-preferences"><label className="atlas-preference-toggle"><input type="checkbox" checked={preferences.largeText} onChange={event => setPreference('largeText', event.currentTarget.checked)} />{t('Увеличенный текст')}</label>
         <button type="button" className="atlas-fullscreen-button" disabled={!document.fullscreenEnabled} aria-pressed={fullscreen} onClick={() => void toggleFullscreen()}>{t(fullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран')}</button></div>
         <hr /><h3>{t('Пейзаж за окном')}</h3>
-        <div className="atlas-settings-themes">{[['world-portal', 'Долина замков'], ['constellation', 'Небесный мир']].map(([id, title]) => <button type="button" key={id} aria-pressed={scene === id} onClick={() => {
-          setScene(id)
-          try { localStorage.setItem('arena-atlas:cabinet-landscape:v1', id); setLocalError('') }
-          catch { setLocalError(t('Не удалось сохранить пейзаж. Он будет действовать до закрытия страницы.')) }
-          window.dispatchEvent(new CustomEvent('atlas-landscape', { detail: id }))
-        }}><img src={`${import.meta.env.BASE_URL}backgrounds/${id}.png`} alt="" /><strong>{t(title)}</strong>{scene === id && <span className="atlas-theme-check" aria-hidden="true">✓</span>}</button>)}</div>
+        <p className="atlas-window-scene-selection" aria-live="polite">{t('Выбранный пейзаж')}: <strong>{t(scene.title)}</strong></p>
+        <div className="atlas-settings-themes atlas-window-scenes" role="group" aria-label={t('Пейзаж за окном')}>{cabinetLandscapes.map(landscape => <button type="button" key={landscape.id} aria-pressed={scene.id === landscape.id} onClick={() => { chooseScene(landscape.id); setLocalError('') }}>
+          <img src={`${import.meta.env.BASE_URL}${landscape.thumbnail}`} alt="" loading="lazy" decoding="async" />
+          <strong>{t(landscape.title)}</strong>{scene.id === landscape.id && <span className="atlas-theme-check" aria-hidden="true">✓</span>}
+        </button>)}</div>
         <hr /><h3>{t('Фон кабинета')}</h3><img className="atlas-settings-room" src={`${import.meta.env.BASE_URL}backgrounds/cabinet-room-wide.png`} alt={t('Кабинет библиотекаря')} /><p>{t('Кабинет хранителя мира')}</p>
       </>}
       {section === 'Библиотека' && <><p>{t('Ваши книги и заметки о мире.')}</p><a className="atlas-settings-library-link" href="#book" onClick={close}>{t('Открыть библиотеку')} →</a></>}
       {section === 'Данные' && (dataTools ?? <p>{t('Резервные копии миров доступны в панели данных Атласа.')}</p>)}
-      {section === 'База имён' && <NameLibraryManager />}
+      {section === 'База имён' && <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}><NameLibraryManager /></Suspense>}
       {section === 'Язык' && <><p>{t('Выберите язык интерфейса. Имена и тексты ваших записей не переводятся.')}</p>
         <div className="atlas-language-buttons" role="group" aria-label={t('Язык интерфейса')}>
           <button type="button" lang="ru" aria-pressed={preferences.language === 'ru'} onClick={() => setPreference('language', 'ru')}>Русский</button>
@@ -94,7 +97,7 @@ export function StudySettings({ close, preferences, setPreference, preferenceErr
           <li>{t('Создавайте персонажей, события, организации и летописи в соответствующих разделах. Ссылки между карточками открывают связанные записи.')}</li>
           <li>{t('Чтобы поместить событие на шкалу, сначала создайте его в разделе «События», затем выберите «Добавить событие» в хронике мира.')}</li>
           <li>{t('В летописях можно импортировать Markdown-файлы и заметки Obsidian со связями.')}</li>
-          <li>{t('Сохраняйте резервные копии через Настройки → Данные. Импорт создаёт отдельные копии миров.')}</li>
+          <li>{t('Настройки → Данные: общая копия восстанавливает весь Атлас, а импорт миров создаёт отдельные копии миров.')}</li>
           <li>{t('Книги Word находятся во вкладке «Книга», сборники знаний — в «Библиотеке», а заметки и связи — на «Столе».')}</li>
           <li>{t('Базу имён можно загрузить в настройках: имена появятся в подсказках при создании персонажа.')}</li>
         </ol>
@@ -103,10 +106,10 @@ export function StudySettings({ close, preferences, setPreference, preferenceErr
       {/* Always mounted so playback survives switching panels and closing settings. */}
       <div hidden={section !== 'Звук'}>
         <label className="atlas-preference-toggle"><input type="checkbox" checked={preferences.musicAnimation} onChange={event => setPreference('musicAnimation', event.currentTarget.checked)} />{t('Показывать анимацию при воспроизведении музыки')}</label>
-        <MusicSettings english={preferences.language === 'en'} initialVolume={volume} rememberVolume={next => {
+        {musicOpened && <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}><MusicSettings english={preferences.language === 'en'} initialVolume={volume} rememberVolume={next => {
           try { localStorage.setItem('arena-atlas:music-volume', String(next)); setLocalError('') }
           catch { setLocalError(t('Не удалось сохранить громкость. Она будет действовать до закрытия страницы.')) }
-        }} animationTarget={preferences.musicAnimation ? animationTarget : null} />
+        }} animationTarget={preferences.musicAnimation ? animationTarget : null} /></Suspense>}
       </div>
     </section>
   </div>

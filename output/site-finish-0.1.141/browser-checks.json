@@ -1,0 +1,241 @@
+{
+  "version": "0.1.141",
+  "responsiveChecks": [
+    {
+      "width": 900,
+      "section": "Хроника мира",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 900,
+      "section": "Персонажи",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 900,
+      "section": "События",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 900,
+      "section": "Организации",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 900,
+      "section": "Летописи",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 900,
+      "section": "Фамилии",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 900,
+      "section": "Род",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 900,
+      "section": "Классы",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 900,
+      "section": "Заклинания",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 900,
+      "section": "Культуры и верования",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 900,
+      "section": "Бестиарий и расы",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 900,
+      "section": "Предметы",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 900,
+      "section": "Локации",
+      "brokenImages": 0,
+      "documentWidth": 885,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "Хроника мира",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "Персонажи",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "События",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "Организации",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "Летописи",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "Фамилии",
+      "brokenImages": 0,
+      "documentWidth": 390,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "Род",
+      "brokenImages": 0,
+      "documentWidth": 390,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "Классы",
+      "brokenImages": 0,
+      "documentWidth": 390,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "Заклинания",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "Культуры и верования",
+      "brokenImages": 0,
+      "documentWidth": 390,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "Бестиарий и расы",
+      "brokenImages": 0,
+      "documentWidth": 390,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "Предметы",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "section": "Локации",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false
+    }
+  ],
+  "mobileMainChecks": [
+    {
+      "page": "Книга",
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "page": "Стол",
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "page": "Кабинет",
+      "documentWidth": 390,
+      "overflow": false,
+      "width": 390
+    }
+  ],
+  "restored": {
+    "worlds": 1,
+    "reference": true,
+    "books": 2,
+    "cards": 2,
+    "links": 1,
+    "names": 3,
+    "volume": 17,
+    "landscape": "elven-forest"
+  },
+  "manualCreation": {
+    "world": true,
+    "character": true,
+    "nameSuggestion": true,
+    "event": true,
+    "eventParticipant": true,
+    "editAndReload": true,
+    "fullExportTriggered": true
+  },
+  "keyboardYear": {
+    "right": 276,
+    "left": 275
+  },
+  "eraRows": 1,
+  "pointEvents": 5,
+  "consoleErrors": [],
+  "staleTabBlocked": true,
+  "restoredNotePreserved": true,
+  "restoreReturnsToCabinet": true,
+  "longBookCover": {
+    "overflows": false,
+    "checkedWidth": 390,
+    "titleLength": 89
+  }
+}

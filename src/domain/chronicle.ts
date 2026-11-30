@@ -3,6 +3,34 @@ import type { TimelineEvent } from './timeline.ts'
 type ChronicleBounds = { startYear: number; endYear: number; daysPerYear: number }
 type YearBounds = Pick<ChronicleBounds, 'startYear' | 'endYear'>
 
+/** Presets show ten named intervals, preserving their size near either world edge. */
+export function chronicleScaleWindow(bounds: YearBounds, year: number, interval: 10 | 50 | 100): YearBounds {
+  const start = BigInt(bounds.startYear), end = BigInt(bounds.endYear)
+  const requestedSpan = BigInt(interval) * 10n
+  const span = end - start < requestedSpan ? end - start : requestedSpan
+  let left = BigInt(year) - span / 2n
+  if (left < start) left = start
+  if (left + span > end) left = end - span
+  return { startYear: Number(left), endYear: Number(left + span) }
+}
+
+/** Round divisions stay aligned to zero, even in negative or very large worlds. */
+export function chronicleYearTicks(bounds: YearBounds, intervals = 10, fixedInterval?: 10 | 50 | 100): bigint[] {
+  const start = BigInt(bounds.startYear), end = BigInt(bounds.endYear)
+  if (start === end) return [start]
+  const count = BigInt(Math.max(1, Math.floor(intervals)))
+  const target = (end - start + count - 1n) / count
+  let magnitude = 1n
+  while (magnitude * 10n <= target) magnitude *= 10n
+  const automaticStep = [1n, 2n, 5n, 10n].find(value => value * magnitude >= target)! * magnitude
+  const step = fixedInterval !== undefined && BigInt(fixedInterval) >= target ? BigInt(fixedInterval) : automaticStep
+  let first = start - start % step
+  if (first < start) first += step
+  const ticks: bigint[] = []
+  for (let year = first; year <= end; year += step) ticks.push(year)
+  return ticks.length ? ticks : [start]
+}
+
 /** A large, mostly empty world opens around authored dates without rewriting its bounds. */
 export function initialChronicleWindow(bounds: YearBounds, anchors: readonly number[]): YearBounds {
   const start = BigInt(bounds.startYear), end = BigInt(bounds.endYear)
@@ -53,9 +81,11 @@ export function chronicleLabelSide(position: number, axisWidthRem: number, label
 }
 
 export function chronicleRows<T extends { position: number; width: number; labelSide?: 'left' | 'right' }>(
-  entries: readonly T[], axisWidthRem: number, minimumWidthRem: number, centered = false, anchorInsetRem = 0,
+  entries: readonly T[], axisWidthRem: number, minimumWidthRem: number, centered = false, anchorInsetRem = 0, gapRem = .5,
 ): (T & { row: number })[] {
   const ends: number[] = []
+  // Adjacent bands share an edge; tolerate only rounding from percent-to-rem conversion.
+  const edgeTolerance = gapRem === 0 ? Math.max(1, axisWidthRem) * Number.EPSILON * 8 : 0
   return [...entries].sort((left, right) => left.position - right.position).map(entry => {
     const offset = entry.position / 100 * axisWidthRem
     const barWidth = entry.width / 100 * axisWidthRem
@@ -66,7 +96,7 @@ export function chronicleRows<T extends { position: number; width: number; label
     const right = entry.labelSide === 'left' ? offset + Math.max(barWidth, anchorInsetRem)
       : entry.labelSide === 'right' ? offset + Math.max(barWidth, minimumWidthRem - anchorInsetRem)
       : left + width
-    const free = ends.findIndex(end => left >= end + .5)
+    const free = ends.findIndex(end => left + edgeTolerance >= end + gapRem)
     const row = free < 0 ? ends.length : free
     ends[row] = right
     return { ...entry, row }

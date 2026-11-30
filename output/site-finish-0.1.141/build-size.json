@@ -1,0 +1,24 @@
+{
+  "version": "0.1.141",
+  "previousInitialBytes": 658220,
+  "initial": [
+    {
+      "file": "index-DSJ77oot.js",
+      "bytes": 250537,
+      "gzipBytes": 78748
+    },
+    {
+      "file": "i18n-Ccpezad1.js",
+      "bytes": 74689,
+      "gzipBytes": 22077
+    },
+    {
+      "file": "timelineStorage-B_KNzznO.js",
+      "bytes": 50564,
+      "gzipBytes": 18056
+    }
+  ],
+  "initialBytes": 375790,
+  "initialGzipBytes": 118881,
+  "reductionPercent": 42.9
+}

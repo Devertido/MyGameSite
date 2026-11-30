@@ -65,6 +65,8 @@ export function downloadBookDocument(title: string, body: string, html?: string)
   })
   const url = URL.createObjectURL(new Blob([data.buffer], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }))
   const link = document.createElement('a')
+  // Download filenames intentionally replace ASCII controls and Windows filename separators.
+  // oxlint-disable-next-line no-control-regex
   link.href = url; link.download = `${title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 100) || 'Моя книга'}.docx`
   document.body.append(link); link.click(); link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)

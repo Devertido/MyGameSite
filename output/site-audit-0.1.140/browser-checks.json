@@ -1,0 +1,357 @@
+{
+  "desktopSections": [
+    {
+      "section": "Хроника мира",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник",
+        "Хроника мира",
+        "Событие проверки переноса",
+        "Карта локации"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Персонажи",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник",
+        "Проверочный герой",
+        "Все персонажи"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "События",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник",
+        "Событие проверки переноса",
+        "События"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Организации",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник",
+        "Совет проверки переноса",
+        "Все организации"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Летописи",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник",
+        "Проверка переноса",
+        "Северные летописи"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Фамилии",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Род",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Классы",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник",
+        "Контрольный воин"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Заклинания",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник",
+        "Проверка огня"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Культуры и верования",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник",
+        "Традиции северных долин"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Бестиарий и расы",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник",
+        "Контрольный грифон"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Предметы",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник",
+        "Предметы",
+        "Контрольный меч",
+        "Список предметов"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Локации",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Справочник",
+        "Северная башня · проверка 138"
+      ],
+      "overflow": false
+    }
+  ],
+  "mobileSections": [
+    {
+      "section": "Хроника мира",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "section": "Персонажи",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "section": "События",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "section": "Организации",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "section": "Летописи",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "section": "Фамилии",
+      "brokenImages": 0,
+      "documentWidth": 390,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "section": "Род",
+      "brokenImages": 0,
+      "documentWidth": 390,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "section": "Классы",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "section": "Заклинания",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "section": "Культуры и верования",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "section": "Бестиарий и расы",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "section": "Предметы",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "section": "Локации",
+      "brokenImages": 0,
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    }
+  ],
+  "mainPages": [
+    {
+      "page": "Библиотека",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Библиотека",
+        "Библиотека",
+        "Контрольная библиотека"
+      ],
+      "overflow": false
+    },
+    {
+      "page": "Книга",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Моя книга",
+        "Контрольный документ",
+        "Контрольный документ"
+      ],
+      "overflow": false
+    },
+    {
+      "page": "Стол",
+      "brokenImages": [],
+      "headings": [
+        "Атлас",
+        "Карточка"
+      ],
+      "overflow": false
+    },
+    {
+      "page": "Кабинет",
+      "brokenImages": [],
+      "headings": [
+        "Атлас"
+      ],
+      "overflow": false
+    }
+  ],
+  "mobileMain": [
+    {
+      "page": "Библиотека",
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "page": "Книга",
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "page": "Стол",
+      "documentWidth": 375,
+      "overflow": false,
+      "width": 390
+    },
+    {
+      "page": "Кабинет",
+      "documentWidth": 390,
+      "overflow": false,
+      "width": 390
+    }
+  ],
+  "settings": [
+    {
+      "section": "Библиотека",
+      "alerts": [],
+      "buttons": [],
+      "overflow": false
+    },
+    {
+      "section": "База имён",
+      "alerts": [],
+      "buttons": [
+        "Добавить имена",
+        "Загрузить базу",
+        "Скачать базу",
+        "×",
+        "×",
+        "×",
+        "×"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Данные",
+      "alerts": [],
+      "buttons": [
+        "Скачать выбранный мир",
+        "Скачать все миры",
+        "Загрузить JSON",
+        "Проверить копию"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Звук",
+      "alerts": [],
+      "buttons": [
+        "Воспроизвести"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Язык",
+      "alerts": [],
+      "buttons": [
+        "Русский",
+        "English"
+      ],
+      "overflow": false
+    },
+    {
+      "section": "Справка",
+      "alerts": [],
+      "buttons": [],
+      "overflow": false
+    }
+  ],
+  "version": "0.1.140"
+}
