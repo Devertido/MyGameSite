@@ -111,10 +111,11 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
       } else if (entry.key === namesKey) {
         const raw: unknown = JSON.parse(entry.value)
         if (!record(raw)) throw new Error(t('Некорректная база имён.'))
-        requireKeys(raw, ['version', 'names'])
+        requireKeys(raw, raw.version === 1 ? ['version', 'names'] : ['version', 'entries'])
         const library = parseNameLibrary(entry.value)
-        if (!Array.isArray(raw.names) || raw.names.length !== library.names.length) throw new Error(t('В базе имён есть повторы.'))
-        names = library.names.length
+        const originalEntries = raw.version === 1 ? raw.names : raw.entries
+        if (!Array.isArray(originalEntries) || originalEntries.length !== library.entries.length) throw new Error(t('В базе имён есть повторы.'))
+        names = library.entries.length
       } else {
         settings++
         if (entry.key === 'arena-atlas:ui:language' && !['ru', 'en'].includes(entry.value)) throw new Error(t('Некорректный язык.'))

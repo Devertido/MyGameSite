@@ -1,7 +1,8 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { t } from '../i18n'
 import { useNameLibrary } from '../data/useNameLibrary'
-import { matchNames, mergeNames, nameLengthLimit } from '../domain/nameLibrary'
+import { matchNames, mergeNameEntries, nameLengthLimit } from '../domain/nameLibrary'
+import { combinedNameEntries, isCharacterName, nameGenderLabels } from '../data/nameCatalog'
 import './CharacterNameField.css'
 
 export function CharacterNameField({ initial = '' }: { initial?: string }) {
@@ -10,9 +11,16 @@ export function CharacterNameField({ initial = '' }: { initial?: string }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const [message, setMessage] = useState('')
+  const [people, setPeople] = useState('')
+  const [gender, setGender] = useState('')
   const listId = useId()
   const helpId = useId()
-  const matches = matchNames(library.names, name)
+  const entries = useMemo(() => combinedNameEntries(library.entries).filter(isCharacterName), [library])
+  const peoples = [...new Set(entries.flatMap(entry => entry.people ? [entry.people] : []))].sort((a,b) => a.localeCompare(b,'ru'))
+  const selected = entries.filter(entry => (!people || entry.people === people) && (!gender || entry.gender === gender || entry.gender === 'unisex'))
+  const matches = matchNames(selected.map(entry => entry.name), name)
+  const context = (value: string) => [...new Set(selected.filter(entry => entry.name === value).map(entry =>
+    [entry.people, entry.gender && t(nameGenderLabels[entry.gender])].filter(Boolean).join(' · ')).filter(Boolean))].join('; ')
   const expanded = open && matches.length > 0
 
   function choose(value: string) {
@@ -21,14 +29,17 @@ export function CharacterNameField({ initial = '' }: { initial?: string }) {
   function remember() {
     let added = 0
     const saved = change(current => {
-      const merged = mergeNames(current.names, [name])
+      const merged = mergeNameEntries(current.entries, [{ name, kind: 'given',
+        ...(people ? { people } : {}), ...(gender ? { gender: gender as 'male'|'female'|'unisex' } : {}),
+      }])
       added = merged.added
-      return { version: 1, names: merged.names }
+      return { version: 2, entries: merged.entries }
     })
-    if (saved) setMessage(added ? 'Имя добавлено в базу.' : 'Это имя уже есть в базе.')
+    if (saved) setMessage(added ? t('Имя добавлено в базу.') : t('Это имя уже есть в базе.'))
   }
 
   return <div className="character-name-field">
+    <div className="character-name-input">
     <label>{t('Имя')}<br /><input name="name" required maxLength={nameLengthLimit} value={name}
       role="combobox" aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? listId : undefined}
       aria-activedescendant={expanded && active >= 0 && matches[active] ? `${listId}-${active}` : undefined}
@@ -45,14 +56,19 @@ export function CharacterNameField({ initial = '' }: { initial?: string }) {
           event.preventDefault(); event.stopPropagation(); setOpen(false); setActive(-1)
         }
       }} /></label>
-    {expanded && <ul id={listId} role="listbox" aria-label="Имена из базы" className="character-name-options">
+    {expanded && <ul id={listId} role="listbox" aria-label={t('Имена из базы')} className="character-name-options">
       {matches.map((value, index) => <li role="presentation" key={value}>
         <button type="button" role="option" id={`${listId}-${index}`} aria-selected={active === index}
-          onMouseDown={event => event.preventDefault()} onClick={() => choose(value)}>{value}</button>
+          onMouseDown={event => event.preventDefault()} onClick={() => choose(value)}><span>{value}</span>{context(value) && <small>{context(value)}</small>}</button>
       </li>)}
     </ul>}
-    <small id={helpId}>Подсказки из вашей базы. Управление: Настройки → База имён.</small>
-    <button type="button" className="name-remember-button" disabled={!name.trim() || Boolean(error)} onClick={remember}>Запомнить имя</button>
+    </div>
+    <small id={helpId}>{t('Подсказки из вашей таблицы и личных дополнений.')} {t('Управление: Настройки → База имён.')}</small>
+    <details className="character-name-filters"><summary>{t('Народ и пол для подсказок')}</summary><div>
+      <select aria-label={t('Народ для подсказок')} value={people} onChange={event => { setPeople(event.currentTarget.value); setActive(-1) }}><option value="">{t('Все народы')}</option>{peoples.map(value => <option key={value}>{value}</option>)}</select>
+      <select aria-label={t('Пол для подсказок')} value={gender} onChange={event => { setGender(event.currentTarget.value); setActive(-1) }}><option value="">{t('Любой пол')}</option>{Object.entries(nameGenderLabels).map(([value,label]) => <option key={value} value={value}>{t(label)}</option>)}</select>
+    </div></details>
+    <button type="button" className="name-remember-button" disabled={!name.trim() || Boolean(error)} onClick={remember}>{t('Запомнить имя')}</button>
     {message && <small role="status">{message}</small>}
     {error && <small role="alert">{error}</small>}
   </div>

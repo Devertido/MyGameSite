@@ -127,6 +127,50 @@ test('legacy single-calendar values round trip without migration or source rewri
   assert.deepEqual(storage.data, initial)
 })
 
+test('structured names retain every classification and original JSON through full export and restore', async () => {
+  const names = { version: 2, entries: [
+    { name: 'Арен', people: 'Люди', gender: 'male', kind: 'given', note: 'Северные земли' },
+    { name: 'Арен', people: 'Эльфы', gender: 'female', kind: 'given', note: 'Другое происхождение' },
+    { name: 'Ветров', people: 'Люди', kind: 'surname' },
+    { name: 'Эль', kind: 'prefix' }, { name: 'ион', kind: 'suffix' },
+  ] }
+  const initial = values()
+  const raw = JSON.stringify(names, null, 2)
+  initial.set('arena-atlas:names:v1', raw)
+  const source = memoryStorage(initial)
+  const json = await exportFullAtlasBackup({ storage: source, music: memoryMusic() })
+  assert.equal(source.writes.length, 0)
+  assert.equal(JSON.parse(json).storage.find(entry => entry.key === 'arena-atlas:names:v1').value, raw)
+  assert.equal(previewFullAtlasBackup(json).names, names.entries.length)
+  const restored = memoryStorage(values('Старый мир'))
+  await restoreFullAtlasBackup(json, { storage: restored, music: memoryMusic() })
+  assert.deepEqual(restored.data, initial)
+  assert.equal(restored.data.get('arena-atlas:names:v1'), raw)
+})
+
+test('invalid structured name metadata and duplicate entries fail before backup restoration writes', async () => {
+  const json = await fixtureJson()
+  const invalid = [
+    { version: 2, entries: [{ name: 'Лира', gender: 'unknown' }] },
+    { version: 2, entries: [{ name: 'Лира', kind: 'unknown' }] },
+    { version: 2, entries: [{ name: 'Лира', people: 42 }] },
+    { version: 2, entries: [{ name: 'Лира', note: { text: 'Примечание' } }] },
+    { version: 2, entries: [{ name: 'Лира', futureMetadata: 'Не терять' }] },
+    { version: 2, entries: [], futureMetadata: 'Не терять' },
+    { version: 2, entries: [{ name: 'Лира', people: 'Эльфы' }, { name: 'лира', people: 'Эльфы' }] },
+  ]
+  for (const names of invalid) {
+    const malformed = edit(json, backup => {
+      backup.storage.find(entry => entry.key === 'arena-atlas:names:v1').value = JSON.stringify(names)
+    })
+    const storage = memoryStorage(values()), music = memoryMusic()
+    assert.throws(() => previewFullAtlasBackup(malformed))
+    await assert.rejects(restoreFullAtlasBackup(malformed, { storage, music }))
+    assert.equal(storage.writes.length, 0)
+    assert.equal(music.writes, 0)
+  }
+})
+
 test('independent reference calendar selection survives export, preview and full restore with saved or default reference', async () => {
   for (const savedReference of [false, true]) {
     const initial = values()

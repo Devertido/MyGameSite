@@ -7,7 +7,7 @@ type NameStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 export function readNameLibrary(storage: Pick<NameStorage, 'getItem'> = globalThis.localStorage): NameLibrary {
   const json = storage.getItem(nameLibraryStorageKey)
-  return json === null ? { version: 1, names: [] } : parseNameLibrary(json)
+  return json === null ? { version: 2, entries: [] } : parseNameLibrary(json)
 }
 
 export function writeNameLibrary(library: NameLibrary, storage: Pick<NameStorage, 'setItem'> = globalThis.localStorage): void {

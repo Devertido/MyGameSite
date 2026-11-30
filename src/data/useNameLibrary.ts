@@ -5,7 +5,7 @@ import type { NameLibrary } from '../domain/nameLibrary'
 function load() {
   try { return { library: readNameLibrary(), error: '' } }
   catch (issue) {
-    return { library: { version: 1, names: [] } as NameLibrary,
+    return { library: { version: 2, entries: [] } as NameLibrary,
       error: `Не удалось прочитать базу имён. Исходные данные сохранены. ${issue instanceof Error ? issue.message : ''}` }
   }
 }

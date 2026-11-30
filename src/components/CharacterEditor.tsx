@@ -9,11 +9,13 @@ import { glossaryDescription, maxClassLevel, raceDetailsFor, surnameTooltip, val
 import { EntryFields } from './EntryMedia'
 import { readEntryMetadata } from './entryMetadata'
 import { CreationDialog } from './CreationDialog'
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { eventDays, isCharacterDate, isCharacterLifeOrderValid, type CharacterDate, type Timeline, type TimelineCalendar, type TimelineCharacter } from '../domain/timeline'
 import { ImageField } from './ImageField'
 import { ClassIcon } from './ClassIcon'
 import { CharacterNameField } from './CharacterNameField'
+import { useNameLibrary } from '../data/useNameLibrary'
+import { combinedNameEntries } from '../data/nameCatalog'
 
 type FamilyDefaults = { parentId?: string; spouseId?: string; childId?: string; dynasty?: string; surname?: string }
 
@@ -31,6 +33,8 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
   const [surnameDraft, setSurnameDraft] = useState(original?.surname ?? familyDefaults?.surname ?? '')
   const [outsideMarriage, setOutsideMarriage] = useState(original?.bornOutsideMarriage ?? false)
   const [error, setError] = useState('')
+  const { library: nameLibrary } = useNameLibrary()
+  const catalogSurnames = useMemo(() => combinedNameEntries(nameLibrary.entries).filter(entry => entry.kind === 'surname').map(entry => entry.name), [nameLibrary])
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -145,7 +149,7 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
         <p><label>{t('Уровень')}<br /><input name="level" type="number" min={1} max={maxClassLevel} step={1} defaultValue={original?.level} /></label></p>
         {(['surnames', 'races', 'classes'] as const).map((field) => (
           <datalist key={field} id={'lore-' + field}>
-            {(timeline.lore?.[field] ?? []).map((value) => <option key={value} value={value} />)}
+            {[...new Set([...(timeline.lore?.[field] ?? []), ...(field === 'surnames' ? catalogSurnames : [])])].map((value) => <option key={value} value={value} />)}
           </datalist>
         ))}
         {(['parents', 'children'] as const).map((relation) => {

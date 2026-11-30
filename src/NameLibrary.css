@@ -21,10 +21,17 @@
 .name-library-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px 7px 13px; border-bottom: 1px solid #bda77666; }
 .name-library-list li:last-child { border-bottom: 0; }
 .name-library-list li > span { min-width: 0; overflow-wrap: anywhere; }
+.name-library-entry { min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.name-library-entry small { color: #655136; font-size: 12px; }
+.name-library-note { font-style: italic; font-size: 14px; color: #4e432c; white-space: pre-line; }
+.name-library-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 14px; margin: 12px 0; }
+.name-library-filters label { display: grid; gap: 5px; min-width: 0; font-weight: bold; }
+.name-library-manager .name-library-filters :is(select,input) { box-sizing: border-box; width: 100%; min-width: 0; padding: 8px; border: 1px solid #a58a57; border-radius: 4px; color: #302515; background: #fff8e7; font: 15px Georgia,serif; }
+.name-library-manager .name-library-help a { color: #294934; text-decoration: underline; }
 .name-library-manager .name-library-list button { flex: 0 0 28px; display: grid; place-items: center; padding: 0; width: 28px; height: 28px; min-height: 0; border-color: #a46543; background: #853e29; color: #fff0ce; font: 23px/1 Georgia,serif; }
 .name-library-manager .name-library-list button:hover:enabled { background: #a45538; }
 .name-library-empty { padding: 16px 0; color: #675235; }
 .name-library-formats { margin-top: 22px; padding-top: 14px; border-top: 1px solid #b59a69; }
 .name-library-formats summary { color: #294934; font-weight: bold; cursor: var(--atlas-cursor), pointer; }
 .name-library-formats pre { overflow: auto; padding: 12px; background: #fff8e7; border: 1px solid #bca378; border-radius: 4px; color: #302515; font: 14px/1.5 ui-monospace,monospace; user-select: text; }
-@media(max-width:600px) { .name-library-actions { display: grid; grid-template-columns: 1fr; } .name-library-actions button { width: 100%; } }
+@media(max-width:600px) { .name-library-actions,.name-library-filters { display: grid; grid-template-columns: 1fr; } .name-library-actions button { width: 100%; } }
