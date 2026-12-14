@@ -1,14 +1,14 @@
 import { parseWallFolders, type WallFolder } from './wallFolders.ts'
+import { isInterfaceTheme, type InterfaceTheme } from '../domain/interfaceThemes.ts'
 
 export const wallVaultsKey = 'arena-atlas:wall:vaults:v1'
 export const legacyVaultId = 'legacy'
 
-export type WallTheme = 'dark' | 'light'
-export type WallVault = { id: string; name: string; wallIds: string[]; folders: WallFolder[]; theme?: WallTheme }
-export type WallVaultCatalog = { active: string | null; vaults: WallVault[]; legacyTheme?: WallTheme }
+export type WallVault = { id: string; name: string; wallIds: string[]; folders: WallFolder[]; theme?: InterfaceTheme }
+export type WallVaultCatalog = { active: string | null; vaults: WallVault[]; legacyTheme?: InterfaceTheme }
 
-function validTheme(value: unknown) {
-  return value === undefined || value === 'dark' || value === 'light'
+function validTheme(value: unknown): value is InterfaceTheme | undefined {
+  return value === undefined || isInterfaceTheme(value)
 }
 
 function isWallVault(value: unknown): value is WallVault {
@@ -34,7 +34,7 @@ export function parseWallVaults(raw: string): WallVaultCatalog {
   }
   const legacyTheme = 'legacyTheme' in data ? data.legacyTheme : undefined
   if (!validTheme(legacyTheme)) throw new Error('Invalid project theme')
-  return { active, vaults, legacyTheme: legacyTheme as WallTheme | undefined }
+  return { active, vaults, legacyTheme }
 }
 
 export function readWallVaults() {

@@ -1,0 +1,83 @@
+.markdown-editor {
+  height: 100%;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  --markdown-paper: #191c24;
+  --markdown-control: #272d3c;
+  background: var(--markdown-paper);
+}
+.atlas-wall[data-color-scheme=light] .markdown-editor {
+  --markdown-paper: #fff;
+  --markdown-control: #e5edf9;
+}
+.atlas-wall .markdown-editor-header {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--edge);
+}
+.markdown-editor-header input {
+  flex: 1 1 9rem;
+  min-width: 0;
+  padding: 5px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: inherit;
+  font: 600 .9rem system-ui, sans-serif;
+}
+.markdown-editor-header input:focus { border-color: var(--edge); }
+.markdown-editor-modes { display: flex; flex-wrap: wrap; gap: 2px; }
+.atlas-wall .markdown-editor-header button { min-height: 28px; padding: 3px 6px; font-size: .8125rem; }
+.atlas-wall .markdown-editor :is(button[aria-pressed=true], .markdown-save) { background: var(--markdown-control); }
+.markdown-format-bar {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 4px 8px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--edge);
+}
+.atlas-wall .markdown-format-bar button { min-width: 30px; min-height: 28px; flex: none; padding-inline: 4px; font-size: .9rem; }
+.markdown-editor-content { display: flex; flex: 1; min-height: 0; }
+.markdown-editor-content > * { flex: 1; min-width: 0; }
+.markdown-editor textarea {
+  resize: none;
+  padding: 18px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: .9rem/1.6 ui-monospace, Consolas, monospace;
+}
+.markdown-reading {
+  padding: clamp(16px, 4vw, 64px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+.markdown-editor[data-mode=edit] .markdown-reading { border-inline-start: 1px solid var(--edge); }
+.markdown-reading h1 { margin: 0 0 .65em; font-size: 1.6em; line-height: 1.25; }
+.markdown-reading p, .markdown-reading blockquote { white-space: pre-wrap; }
+.markdown-reading :is(code, pre) { background: var(--markdown-control); border-radius: 4px; }
+.markdown-reading pre { padding: 10px; overflow: auto; }
+.markdown-reading code { padding: 0 3px; }
+.markdown-reading blockquote { margin-inline: 0; padding-inline-start: 10px; border-inline-start: 3px solid var(--accent); }
+.markdown-reading table { border-collapse: collapse; }
+.markdown-reading :is(th, td) { border: 1px solid var(--edge); padding: 3px 8px; text-align: start; }
+.markdown-reading .markdown-task { list-style: none; }
+.atlas-wall .markdown-reading :is(a, .markdown-wiki-link) {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+}
+.markdown-missing-link { color: var(--subtle); text-decoration: underline dotted; }
+@container (max-width: 480px) {
+  .markdown-editor[data-mode=edit] .markdown-reading { display: none; }
+}

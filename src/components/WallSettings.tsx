@@ -1,7 +1,8 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { version } from '../../package.json'
 import type { useInterfacePreferences } from '../data/uiPreferences'
-import { wallModules } from '../domain/wallModules'
+import { wallModules, type WallModuleId } from '../domain/wallModules'
+import { interfaceThemes, isInterfaceTheme } from '../domain/interfaceThemes'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
 import './WallModules.css'
@@ -13,7 +14,9 @@ export function WallSettings({ preferences, setPreference, error, onProjects, on
 }) {
   const menu = useRef<HTMLElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
-  const { checkedModules } = preferences
+  const [selectedId, setSelectedId] = useState<WallModuleId>('wall')
+  const { checkedModules, moduleNames } = preferences
+  const selected = wallModules.find(([id]) => id === selectedId) ?? wallModules[0]
 
   function openSettings() {
     menu.current?.hidePopover()
@@ -89,31 +92,57 @@ export function WallSettings({ preferences, setPreference, error, onProjects, on
           <label>{t('Увеличенный текст')}
             <input type="checkbox" role="switch" checked={preferences.largeText} onChange={event => setPreference('largeText', event.target.checked)} />
           </label>
-          <h3>{t('Стена')}</h3>
-          <label>{t('Точечная сетка')}
-            <input type="checkbox" role="switch" checked={preferences.wallGrid} onChange={event => setPreference('wallGrid', event.target.checked)} />
+          <label>{t('Тема по умолчанию')}
+            <select value={preferences.theme} onChange={event => {
+              const value = event.target.value
+              if (isInterfaceTheme(value)) setPreference('theme', value)
+            }}>
+              {interfaceThemes.map(theme => <option key={theme.id} value={theme.id}>{t(theme.name)}</option>)}
+            </select>
           </label>
-          <label>{t('Оси X и Y')}
-            <input type="checkbox" role="switch" checked={preferences.wallAxes} onChange={event => setPreference('wallAxes', event.target.checked)} />
-          </label>
-          <p>{t('Перетаскивайте поле мышью или пальцем. Для изменения масштаба используйте колесо мыши или жест двумя пальцами.')}</p>
-          <p>{t('Стрелки перемещают поле, клавиша Home возвращает к началу координат.')}</p>
+          <section id="wall-module-settings" aria-labelledby="wall-module-settings-title">
+            <h3 id="wall-module-settings-title">{t(selected[1])}</h3>
+            <form key={selectedId} className="wall-module-settings-form" onSubmit={event => {
+              event.preventDefault()
+              const name = String(new FormData(event.currentTarget).get('name') ?? '').trim()
+              const next = { ...moduleNames }
+              if (name) next[selectedId] = name
+              else delete next[selectedId]
+              setPreference('moduleNames', next)
+            }}>
+              <label>{t('Название в списке')}
+                <input name="name" type="text" defaultValue={moduleNames[selectedId] ?? ''} maxLength={60} placeholder={t(selected[1])} />
+              </label>
+              <button type="submit">{t('Сохранить')}</button>
+            </form>
+            {selectedId === 'wall' && <>
+              <label>{t('Точечная сетка')}
+                <input type="checkbox" role="switch" checked={preferences.wallGrid} onChange={event => setPreference('wallGrid', event.target.checked)} />
+              </label>
+              <label>{t('Оси X и Y')}
+                <input type="checkbox" role="switch" checked={preferences.wallAxes} onChange={event => setPreference('wallAxes', event.target.checked)} />
+              </label>
+              <p>{t('Перетаскивайте поле мышью или пальцем. Для изменения масштаба используйте колесо мыши или жест двумя пальцами.')}</p>
+              <p>{t('Стрелки перемещают поле, клавиша Home возвращает к началу координат.')}</p>
+            </>}
+          </section>
           {error && <p role="alert">{t(error)}</p>}
         </div>
         <section className="wall-modules" aria-labelledby="wall-modules-title">
           <h3 id="wall-modules-title">{t('Список модулей')}</h3>
           <ol>
             {wallModules.map(([id, name, icon], index) => (
-              <li key={id} aria-current={id === 'wall' ? 'true' : undefined}>
-                <label>
+              <li key={id} data-selected={id === selectedId}>
+                <button type="button" aria-current={id === selectedId ? 'true' : undefined}
+                  aria-controls="wall-module-settings" onClick={() => setSelectedId(id)}>
                   <span className="wall-module-number" aria-hidden="true">{index + 1}</span>
                   <StudyIcon name={icon} />
-                  <span>{t(name)}</span>
-                  <input type="checkbox" value={id} checked={checkedModules.includes(id)}
+                  <span>{moduleNames[id] ?? t(name)}</span>
+                </button>
+                <input type="checkbox" value={id} checked={checkedModules.includes(id)} aria-label={t('Включить модуль') + ' «' + t(name) + '»'}
                     onChange={event => setPreference('checkedModules', event.target.checked
                       ? [...checkedModules, id]
                       : checkedModules.filter(key => key !== id))} />
-                </label>
               </li>
             ))}
           </ol>

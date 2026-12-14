@@ -6,7 +6,8 @@ import { markdownPagesKey, parseMarkdownPages } from './markdownPages.ts'
 import { parseWallFolders, wallFoldersKey } from './wallFolders.ts'
 import { parseWallVaults, wallVaultsKey } from './wallVaults.ts'
 import { activeWallProjectKey, isWallProjectKey, parseWallProject, wallProjectKey } from './wallProjects.ts'
-import { checkedModulesKey, parseCheckedModules } from '../domain/wallModules.ts'
+import { checkedModulesKey, moduleNamesKey, parseCheckedModules, parseModuleNames } from '../domain/wallModules.ts'
+import { interfaceThemeKey, isInterfaceTheme } from '../domain/interfaceThemes.ts'
 import { parseNameLibrary } from '../domain/nameLibrary.ts'
 import { isStoredCabinetLandscapeId, cabinetLandscapeStorageKey } from '../domain/cabinetLandscapes.ts'
 import type { Timeline } from '../domain/timeline.ts'
@@ -22,7 +23,7 @@ const toggleKeys = new Set([
 ])
 const fixedKeys = new Set([
   referenceKey, studyStorageKey, wallObjectsKey, activeWallProjectKey, namesKey, activeKey, selectionKey, cabinetLandscapeStorageKey, markdownPagesKey,
-  'arena-atlas:ui:language', checkedModulesKey, wallFoldersKey, wallVaultsKey, ...toggleKeys,
+  'arena-atlas:ui:language', checkedModulesKey, moduleNamesKey, interfaceThemeKey, wallFoldersKey, wallVaultsKey, ...toggleKeys,
   'arena-atlas:music-volume', 'arena-atlas:ui:music-volume',
 ])
 
@@ -137,6 +138,9 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
         if (entry.key === activeWallProjectKey) selectedProjectKey = wallProjectKey(entry.value)
         if (entry.key === 'arena-atlas:ui:language' && !['ru', 'en'].includes(entry.value)) throw new Error(t('Некорректный язык.'))
         if (entry.key === checkedModulesKey && parseCheckedModules(entry.value) === null) throw new Error(t('Некорректная настройка интерфейса.'))
+        if (entry.key === moduleNamesKey && parseModuleNames(entry.value) === null || entry.key === interfaceThemeKey && !isInterfaceTheme(entry.value)) {
+          throw new Error(t('Некорректная настройка интерфейса.'))
+        }
         if (toggleKeys.has(entry.key) && !['true', 'false'].includes(entry.value)) throw new Error(t('Некорректная настройка интерфейса.'))
         if (['arena-atlas:music-volume', 'arena-atlas:ui:music-volume'].includes(entry.key) &&
           (!entry.value.trim() || !Number.isFinite(Number(entry.value)) || Number(entry.value) < 0 || Number(entry.value) > 100)) throw new Error(t('Некорректная громкость.'))

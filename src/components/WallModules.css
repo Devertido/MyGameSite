@@ -33,18 +33,25 @@
 }
 .wall-settings .wall-modules h3 { padding-inline: 10px; }
 .wall-modules ol { margin: 6px 0 0; padding: 0; list-style: none; }
-.wall-modules li { color: #d2d5e1; }
-.wall-settings .wall-modules label {
+.wall-modules li {
   display: grid;
-  grid-template-columns: 2ch 18px minmax(0, 1fr) 1rem;
+  grid-template-columns: minmax(0, 1fr) 1rem;
+  align-items: center;
+  gap: 4px;
+  padding-right: 10px;
+  border-radius: 7px;
+}
+.atlas-wall .wall-modules li button {
+  display: grid;
+  grid-template-columns: 2ch 18px minmax(0, 1fr);
+  justify-content: stretch;
+  text-align: left;
   gap: 8px;
   min-height: 36px;
   padding: 6px 10px;
-  border-radius: 7px;
   font-size: .875rem;
-  cursor: pointer;
 }
-.wall-modules label:is(:hover, :focus-within) { background: #ffffff0b; }
+.wall-modules li:focus-within { outline-offset: -1px; }
 .wall-module-number { color: var(--subtle); font-variant-numeric: tabular-nums; text-align: right; }
 .wall-modules svg { width: 18px; height: 18px; color: var(--subtle); }
 .wall-settings .wall-modules input[type=checkbox] {
@@ -57,13 +64,34 @@
   accent-color: var(--accent);
 }
 .wall-settings .wall-modules input::before { content: none; }
-.wall-modules [aria-current] {
+.wall-modules li[data-selected=true] {
   color: var(--accent);
   background: #30384f;
   border-radius: 7px;
   font-weight: 600;
 }
-.wall-modules [aria-current] :is(svg, .wall-module-number) { color: inherit; }
+.atlas-wall .wall-modules [aria-current], .wall-modules [aria-current] :is(svg, .wall-module-number) { color: var(--accent); }
+.wall-settings [id=wall-module-settings] h3 {
+  margin-top: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--edge);
+}
+.wall-module-settings-form input[type=text] {
+  width: min(11rem, 100%);
+  padding: 7px;
+  border-radius: 7px;
+  border: 1px solid var(--edge);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.atlas-wall .wall-module-settings-form button {
+  margin: 4px 0 10px auto;
+  padding-inline: 10px;
+  border: 1px solid var(--edge);
+}
+.atlas-wall[data-color-scheme=light] .wall-modules { background: #e9eef8; }
+.atlas-wall[data-color-scheme=light] .wall-modules li[data-selected=true] { background: #d7e1f3; }
 @container (min-width: 42rem) {
   .wall-settings-body { grid-template-columns: 21rem minmax(0, 1fr); }
   .wall-modules {

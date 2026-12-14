@@ -81,37 +81,6 @@
 :is(#wall-folder-create, #wall-page-create) label { display: grid; gap: 8px; }
 :is(#wall-folder-create, #wall-page-create) input { min-width: 0; padding: 6px; font: inherit; }
 .atlas-wall :is(#wall-folder-create, #wall-page-create) button { background: #353c55; }
-.wall-markdown-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  background: #15171e;
-  border: 1px solid var(--edge);
-  border-radius: 16px;
-}
-.wall-markdown-editor header input {
-  flex: 1;
-  min-width: 0;
-  padding: 7px 10px;
-  background: #101218;
-  border: 1px solid var(--edge);
-  border-radius: 8px;
-  color: inherit;
-  font: 600 1.125rem system-ui, sans-serif;
-}
-.atlas-wall .wall-markdown-editor button { padding-inline: 12px; background: #353c55; }
-.wall-markdown-editor textarea {
-  flex: 1;
-  min-height: 0;
-  resize: none;
-  padding: 12px;
-  border: 1px solid var(--edge);
-  border-radius: 8px;
-  background: #101218;
-  color: inherit;
-  font: .9rem/1.5 ui-monospace, Consolas, monospace;
-}
 .wall-workspace {
   position: absolute;
   inset: var(--workspace-top) var(--right) var(--bottom) calc(var(--tools-left) + var(--toolbar-width) + 10px);
@@ -167,7 +136,7 @@
   white-space: nowrap;
   text-align: left;
 }
-.atlas-wall :is(.workspace-tab-close, .workspace-new-tab) {
+.atlas-wall :is(.workspace-tab-close, .workspace-new-tab, .workspace-close-pane) {
   min-width: 24px;
   min-height: 26px;
   flex: none;
@@ -193,25 +162,13 @@
 .workspace-wall .wall-surface { border-radius: 0; }
 .atlas-wall .workspace-wall .wall-coordinates { position: absolute; left: 6px; bottom: 6px; min-width: 0; }
 .atlas-wall .workspace-wall .wall-zoom { position: absolute; right: 6px; bottom: 6px; }
-.workspace-empty-hint {
-  margin: 0;
-  padding: 12px;
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  text-align: center;
-  color: var(--subtle);
-}
-.workspace-markdown-preview { margin: 0; height: 100%; padding: 16px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .workspace-divider { position: absolute; z-index: 2; touch-action: none; }
 .workspace-divider[data-direction=right] { width: 8px; transform: translateX(-50%); cursor: col-resize; }
 .workspace-divider[data-direction=down] { height: 8px; transform: translateY(-50%); cursor: row-resize; }
 .workspace-divider:is(:hover, :active, :focus-visible) { background: color-mix(in srgb, var(--accent) 55%, transparent); }
-.workspace-pane-body > .wall-markdown-editor { height: 100%; border: 0; border-radius: 0; }
 .atlas-wall .workspace-wall[data-narrow=true] .wall-coordinates { bottom: 56px; max-width: calc(100% - 12px); }
 
-.atlas-wall[data-theme=light] {
+.atlas-wall[data-color-scheme=light] {
   color-scheme: light;
   --edge: #cbd2df;
   --subtle: #4d5a72;
@@ -219,25 +176,61 @@
   background: #e9edf4;
   color: #202b3f;
 }
-.atlas-wall[data-theme=light] :is(.wall-header, .wall-elements, .wall-panel, [popover], dialog, .workspace-pane-header, .workspace-pane-menu[open] > div) {
+.atlas-wall[data-color-scheme=light] :is(.wall-header, .wall-elements, .wall-panel, [popover], dialog, .workspace-pane-header, .workspace-pane-menu[open] > div) {
   background: #f1f4fa;
 }
-.atlas-wall[data-theme=light] :is(.wall-surface, .workspace-pane, .wall-markdown-editor, .wall-markdown-editor input, .wall-markdown-editor textarea, .wall-coordinates) {
+.atlas-wall[data-color-scheme=light] :is(.wall-surface, .workspace-pane, .wall-coordinates) {
   background: #fff;
   color: inherit;
 }
-.atlas-wall[data-theme=light] :is(.wall-title) { text-shadow: none; }
-.atlas-wall[data-theme=light] :is(button, a) { color: #243451; }
-.atlas-wall[data-theme=light] :is(button:enabled, a):hover { background: #d7e1f3; color: #182944; }
-.atlas-wall[data-theme=light] :is(.project-list li, .project-action, .project-folder, .wall-markdown-editor button, .wall-toolbar button[aria-pressed=true], .wall-elements button[aria-current=true]) {
+.atlas-wall[data-color-scheme=light] :is(.wall-title) { text-shadow: none; }
+.atlas-wall[data-color-scheme=light] :is(button, a) { color: #243451; }
+.atlas-wall[data-color-scheme=light] :is(button:enabled, a):hover { background: #d7e1f3; color: #182944; }
+.atlas-wall[data-color-scheme=light] :is(.project-list li, .project-action, .project-folder, .wall-toolbar button[aria-pressed=true], .wall-elements button[aria-current=true]) {
   background: #dfe8f8;
   color: #243451;
 }
-.atlas-wall[data-theme=light] :is(.wall-projects h2, .project-list .project-open, .wall-tools button, .wall-coordinates, .wall-module-number) { color: #243451; }
-.atlas-wall[data-theme=light] :is(.wall-projects input, .wall-settings select, #wall-jump input) {
+.atlas-wall[data-color-scheme=light] :is(.wall-projects h2, .project-list .project-open, .wall-tools button, .wall-coordinates, .wall-module-number) { color: #243451; }
+.atlas-wall[data-color-scheme=light] :is(.wall-projects input, .wall-settings select, #wall-jump input) {
   background: #fff;
   color: #202b3f;
   border-color: var(--edge);
+}
+.atlas-wall[data-surface=glass] {
+  --glass-panel: rgb(28 33 48 / 64%);
+  --glass-canvas: rgb(16 21 34 / 34%);
+  --glass-overlay: rgb(28 33 48 / 88%);
+  --glass-control: rgb(148 168 229 / 20%);
+  --edge: rgb(171 189 234 / 31%);
+  background:
+    radial-gradient(ellipse at 14% 10%, #273750, transparent 56%),
+    radial-gradient(ellipse at 86% 86%, #352844, transparent 65%),
+    #141a28;
+}
+.atlas-wall[data-surface=glass][data-color-scheme=light] {
+  --glass-panel: rgb(249 251 255 / 62%);
+  --glass-canvas: rgb(252 253 255 / 32%);
+  --glass-overlay: rgb(249 251 255 / 88%);
+  --glass-control: rgb(63 99 168 / 15%);
+  --edge: rgb(61 87 130 / 30%);
+  background:
+    radial-gradient(ellipse at 14% 10%, #cadcf4, transparent 56%),
+    radial-gradient(ellipse at 86% 86%, #e4d5ef, transparent 65%),
+    #e5eef9;
+}
+.atlas-wall[data-surface=glass][data-color-scheme] :is(.wall-header, .wall-elements, .wall-panel, .workspace-pane-header, .wall-modules) {
+  background: var(--glass-panel);
+}
+.atlas-wall[data-surface=glass][data-color-scheme] :is(.workspace-pane, .wall-surface, .wall-coordinates) {
+  background: var(--glass-canvas);
+}
+.atlas-wall[data-surface=glass][data-color-scheme] :is(dialog, [popover], .workspace-pane-menu[open] > div) {
+  background: var(--glass-overlay);
+  backdrop-filter: blur(14px);
+}
+.atlas-wall[data-surface=glass] .markdown-editor {
+  --markdown-paper: transparent;
+  --markdown-control: var(--glass-control);
 }
 .wall-surface {
   position: absolute;

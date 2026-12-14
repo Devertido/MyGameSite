@@ -43,7 +43,7 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
   function place(node: PaneLayout, area: Area) {
     const { x, y, width, height } = area
     if ('tabs' in node) {
-      const title = label(currentPaneItem(node))
+      const title = label(currentPaneItem(node)) || t('Пустое окно')
       const picked = contextTab?.pane === node.id ? contextTab.tab : undefined
       parts.push(<section key={node.id} className="workspace-pane" aria-label={title} data-active={node.id === active}
         data-drop-edge={dropEdge?.pane === node.id ? dropEdge.direction : undefined}
@@ -67,6 +67,7 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
           <div className="workspace-tabs" role="group" aria-label={t('Вкладки окна')}>
             {node.tabs.map(tab => {
               const tabTitle = label(tab.item)
+              const accessibleTitle = tabTitle || t('Новая вкладка')
               return <div className="workspace-tab" key={tab.id} data-selected={node.activeTab === tab.id}
                 draggable onDragStart={event => {
                   event.dataTransfer.setData(tabDragType, `${node.id} ${tab.id}`)
@@ -78,9 +79,9 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
                   if (menu) menu.open = true
                   setContextTab({ pane: node.id, tab: tab.id })
                 }}>
-                <button type="button" className="workspace-tab-title" title={tabTitle}
+                <button type="button" className="workspace-tab-title" title={accessibleTitle} aria-label={accessibleTitle}
                   aria-pressed={node.activeTab === tab.id} onClick={() => onSelectTab(node.id, tab.id)}>{tabTitle}</button>
-                <button type="button" className="workspace-tab-close" aria-label={`${t('Закрыть вкладку')} «${tabTitle}»`}
+                <button type="button" className="workspace-tab-close" aria-label={`${t('Закрыть вкладку')} «${accessibleTitle}»`}
                   onClick={() => onCloseTab(node.id, tab.id)}>×</button>
               </div>
             })}
@@ -98,6 +99,8 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
               {node.id !== 'main' && <button type="button" onClick={() => onClose(node.id)}>{t('Закрыть окно')}</button>}
             </div>
           </details>
+          {node.id !== 'main' && <button type="button" className="workspace-close-pane" title={t('Закрыть окно')}
+            aria-label={t('Закрыть окно')} onClick={() => onClose(node.id)}>×</button>}
         </header>
         <div className="workspace-pane-body">{render(node)}</div>
       </section>)

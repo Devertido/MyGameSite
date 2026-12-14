@@ -1,4 +1,5 @@
 export const checkedModulesKey = 'arena-atlas:ui:checked-modules'
+export const moduleNamesKey = 'arena-atlas:ui:module-names'
 
 export const wallModules = [
   ['wall', 'Стена', 'compass'],
@@ -17,6 +18,16 @@ export const wallModules = [
 ] as const
 
 export type WallModuleId = typeof wallModules[number][0]
+export type ModuleNames = Partial<Record<WallModuleId, string>>
+
+export function parseModuleNames(raw: string): ModuleNames | null {
+  try {
+    const names: unknown = JSON.parse(raw)
+    if (!names || typeof names !== 'object' || Array.isArray(names)) return null
+    return Object.entries(names).every(([id, name]) => wallModules.some(([key]) => key === id)
+      && typeof name === 'string' && !!name.trim() && name.length <= 60) ? names as ModuleNames : null
+  } catch { return null }
+}
 
 export function parseCheckedModules(raw: string): WallModuleId[] | null {
   try {
