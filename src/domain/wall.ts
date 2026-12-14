@@ -14,9 +14,8 @@ export type WallLayout = {
 export const singlePane: WallLayout = { left: initialView, right: null, active: 'left', ratio: 0.5 }
 
 export function toggleSplit(layout: WallLayout): WallLayout {
-  if (!layout.right) return { ...layout, right: layout.left }
-  const left = layout.active === 'right' ? layout.right : layout.left
-  return { ...layout, left, right: null, active: 'left' }
+  if (!layout.right) return { ...layout, right: initialView }
+  return { ...layout, right: null, active: 'left' }
 }
 
 export function splitBounds(width: number, ratio: number) {

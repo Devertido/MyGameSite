@@ -122,6 +122,8 @@
   color: #c4ccdf;
 }
 .atlas-wall .project-list .project-download { color: var(--subtle); }
+.atlas-wall .project-danger { color: #ffb4b0; }
+.atlas-wall .project-danger:enabled:hover { background: #542d37; }
 .wall-projects [role=alert] { margin: 14px 0 0; color: #ffb4b0; font-size: .875rem; }
 @media (max-width: 440px), (max-height: 620px) {
   .atlas-wall dialog.wall-projects { padding: 22px 16px 16px; }

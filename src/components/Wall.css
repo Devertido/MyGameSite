@@ -36,8 +36,19 @@
 }
 .wall-elements-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .wall-elements-heading h2 { margin: 0; padding-inline: 6px; font-size: .875rem; }
+.wall-elements-actions { display: flex; }
 .atlas-wall .wall-elements-heading button { font-size: 1.25rem; }
 .wall-elements ul { overflow: auto; margin: 0; padding: 0; list-style: none; }
+.wall-elements details { padding: 4px 0; }
+.wall-elements details ul { margin-inline-start: 14px; }
+.wall-elements summary {
+  padding: 6px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wall-elements button[draggable=true] { cursor: grab; }
 .atlas-wall .wall-elements li button {
   display: block;
   width: 100%;
@@ -49,6 +60,14 @@
 }
 .wall-elements button[aria-current=true] { background: #353c55; color: #eff1f9; }
 .wall-elements [role=alert] { margin: 6px; color: #ffc5c5; }
+#wall-folder-create {
+  inset: calc(var(--header-bottom) + 48px) auto auto var(--left);
+  width: 16rem;
+  padding: 12px;
+}
+#wall-folder-create:popover-open, #wall-folder-create label { display: grid; gap: 8px; }
+#wall-folder-create input { min-width: 0; padding: 6px; font: inherit; }
+.atlas-wall #wall-folder-create button { background: #353c55; }
 .wall-workspace {
   position: absolute;
   inset: var(--workspace-top) var(--right) var(--bottom) calc(var(--tools-left) + var(--toolbar-width) + 10px);
@@ -71,6 +90,26 @@
 .wall-surface[data-tool=select] { cursor: default; }
 .wall-surface[data-tool=select] [data-wall-id] { cursor: move; }
 .wall-surface[data-tool=erase] [data-wall-id]:hover { opacity: .45; }
+.wall-preview-empty { cursor: default; }
+.wall-preview-picker {
+  position: absolute;
+  top: 10px;
+  display: flex;
+  justify-content: center;
+  padding-inline: 8px;
+  pointer-events: none;
+}
+.wall-preview-picker[data-empty=true] { top: 50%; transform: translateY(-50%); }
+.wall-preview-picker select {
+  max-width: 100%;
+  padding: 7px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #1f222c;
+  color: inherit;
+  font: inherit;
+  pointer-events: auto;
+}
 .wall-split {
   position: absolute;
   z-index: 1;
@@ -372,7 +411,10 @@
     align-items: center;
   }
   .wall-elements ul { display: flex; gap: 4px; }
-  .wall-elements li { flex: none; max-width: 14rem; }
+  .wall-elements li { flex: none; }
+  .wall-elements summary, .atlas-wall .wall-elements li button { max-width: 14rem; }
+  .wall-elements details[open] { display: flex; align-items: center; padding: 0; }
+  .wall-elements details ul { margin-inline-start: 0; }
   .atlas-wall .wall-coordinates { max-width: calc(100% - var(--left) - var(--right)); bottom: calc(var(--bottom) + 56px); min-height: 40px; }
   #wall-jump { bottom: calc(var(--bottom) + 104px); max-height: calc(100dvh - var(--top) - var(--bottom) - 110px); }
   .wall-title { padding-left: 2px; }

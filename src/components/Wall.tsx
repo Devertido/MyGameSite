@@ -1,16 +1,27 @@
-import { memo, useId, useState } from 'react'
+import { memo, useId, useReducer, useState, type DragEvent } from 'react'
 import { useWallObjects } from '../data/useWallObjects'
-import { activateWallProject, activeWallProject, defaultProject, listWallProjects, type WallProject } from '../data/wallProjects'
+import { readWallFolders, saveWallFolders, type WallFolder } from '../data/wallFolders'
+import { activateWallProject, activeWallProject, activeWallProjectKey, defaultProject, listWallProjects, type WallProject } from '../data/wallProjects'
+import { legacyVaultId, readWallVaults, saveWallVaults, wallsInVault } from '../data/wallVaults'
 import { gridStep, initialView, maxZoom, minZoom, toggleSplit, zoomView, type Point, type WallView } from '../domain/wall'
 import { t } from '../i18n'
 import { NoteEditor, WallLayer, type Note } from './WallLayer'
 import { WallProjects } from './WallProjects'
+import { WallVaults } from './WallVaults'
 import { WallSettings, type WallSettingsProps } from './WallSettings'
 import { WallSplit } from './WallSplit'
 import { useWallLayout } from './useWallLayout'
 import { WallToolbar, type WallTool } from './WallToolbar'
 import { useWallGestures, type PaneProps } from './useWallGestures'
 import './Wall.css'
+
+const wallDragType = 'application/x-atlas-wall'
+
+function allowWallDrop(event: DragEvent<HTMLElement>) {
+  if (!event.dataTransfer.types.includes(wallDragType)) return
+  event.preventDefault()
+  event.dataTransfer.dropEffect = 'move'
+}
 
 const WallGrid = memo(function WallGrid({ view, center, grid, axes }: { view: WallView; center: Point; grid: boolean; axes: boolean }) {
   const dots = useId()
@@ -100,52 +111,83 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; side: '
   </>
 }
 
-function WallWorkspace({ settings, project, openProjects }: {
-  settings: WallSettingsProps; project: WallProject; openProjects: () => void
+function WallPreview({ project, ...props }: Omit<Parameters<typeof WallViewport>[0], 'wall' | 'tool' | 'edit' | 'readOnly'>
+  & { project: WallProject }) {
+  const wall = useWallObjects(project)
+  return <>
+    <WallViewport {...props} wall={wall} tool="pan" edit={() => {}} readOnly />
+    {wall.error && <p role="alert" className="wall-error">{t(wall.error)}</p>}
+  </>
+}
+
+function WallWorkspace({ settings, project, projects, openWall }: {
+  settings: WallSettingsProps; project: WallProject; projects: WallProject[]
+  openWall: (project: WallProject) => void
 }) {
   const { workspace, layout, setLayout, width, height, bounds } = useWallLayout(project.id)
   const [tool, setTool] = useState<WallTool>('pan')
   const [note, edit] = useState<Note | null>(null)
+  const [previewId, setPreviewId] = useState('')
   const wall = useWallObjects(project)
   const split = !!layout.right
+  const otherProjects = projects.filter(item => item.id !== project.id)
+  const preview = otherProjects.find(item => item.id === previewId)
   const halfGap = 7
+  const rightLeft = bounds.position + halfGap
+  const rightWidth = Math.max(0, width - rightLeft)
 
-  function pane(side: 'left' | 'right', view: WallView, left: number, paneWidth: number) {
-    return <WallViewport side={side} split={split} active={layout.active === side}
-      activate={() => setLayout(state => state.active === side ? state : { ...state, active: side })}
-      left={left} center={{ x: Math.max(0, paneWidth) / 2, y: height / 2 }} view={view}
-      setView={update => setLayout(state => {
+  function openPreview(id: string) {
+    setPreviewId(id)
+    setLayout(state => ({ ...state, right: initialView, active: id ? 'right' : 'left' }))
+  }
+
+  function paneProps(side: 'left' | 'right', view: WallView, left: number, paneWidth: number) {
+    return {
+      side, split, active: side === (preview ? layout.active : 'left'),
+      activate: () => setLayout(state => state.active === side ? state : { ...state, active: side }),
+      left, center: { x: Math.max(0, paneWidth) / 2, y: height / 2 }, view,
+      setView: (update: (current: WallView) => WallView) => setLayout(state => {
         const current = state[side]
         return current ? { ...state, [side]: update(current) } : state
-      })}
-      grid={settings.preferences.wallGrid} axes={settings.preferences.wallAxes}
-      wall={wall} tool={tool} edit={edit} />
+      }),
+      grid: settings.preferences.wallGrid, axes: settings.preferences.wallAxes,
+    }
   }
 
   return <>
-    <header className="wall-header">
-      <h1 className="wall-title">
-        <svg viewBox="0 0 32 32" aria-hidden="true">
-          <path fill="#819bf8" d="M16 0 20 12 32 16 20 20 16 32 12 20 0 16 12 12Z" />
-          <path fill="#d8e2ff" d="M16 0v16L12 12Zm0 16 4-4 12 4Zm0 0v16l4-12Zm0 0-4 4-12-4Z" />
-        </svg>
-        {t('Стена')}
-        <button className="wall-project-trigger" onClick={openProjects} aria-haspopup="dialog" title={t('Мои проекты')}
-          aria-label={t('Мои проекты')}>
-          <span>{project.id === defaultProject.id ? t('Мои проекты') : project.name}</span>
-          <svg viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true">
-            <path d="m4 6 4 4 4-4" />
-          </svg>
-        </button>
-      </h1>
-      <WallSettings {...settings} onProjects={openProjects} />
-    </header>
-    <div ref={workspace} className="wall-workspace">
-      {pane('left', layout.left, 0, split ? bounds.position - halfGap : width)}
-      {layout.right && pane('right', layout.right, bounds.position + halfGap, width - bounds.position - halfGap)}
+    <div ref={workspace} className="wall-workspace" onDragOver={allowWallDrop} onDrop={event => {
+      const id = event.dataTransfer.getData(wallDragType)
+      const next = projects.find(item => item.id === id)
+      if (!next) return
+      event.preventDefault()
+      const x = event.clientX - event.currentTarget.getBoundingClientRect().left
+      if (split && x >= bounds.position) {
+        if (id !== project.id) openPreview(id)
+      } else {
+        openWall(next)
+      }
+    }}>
+      <WallViewport {...paneProps('left', layout.left, 0, split ? bounds.position - halfGap : width)}
+        wall={wall} tool={tool} edit={edit} />
+      {layout.right && <>
+        {preview
+          ? <WallPreview key={preview.id} project={preview} {...paneProps('right', layout.right, rightLeft, rightWidth)} />
+          : <div id="wall-right" className="wall-surface wall-preview-empty" style={{ left: rightLeft, width: rightWidth }} />}
+        <div className="wall-preview-picker" style={{ left: rightLeft, width: rightWidth }} data-empty={!preview}>
+          <select aria-label={t('Элемент для просмотра')} value={preview?.id ?? ''} onChange={event => openPreview(event.target.value)}>
+            <option value="">{t(otherProjects.length ? 'Открыть элемент' : 'Нет других элементов')}</option>
+            {otherProjects.map(item => <option key={item.id} value={item.id}>
+              {item.id === defaultProject.id ? t(item.name) : item.name}
+            </option>)}
+          </select>
+        </div>
+      </>}
       {split && width > 0 && <WallSplit {...bounds} onMove={x => setLayout(state => ({ ...state, ratio: x / width }))} />}
     </div>
-    <WallToolbar tool={tool} onTool={setTool} split={split} onSplit={() => setLayout(toggleSplit)}
+    <WallToolbar tool={tool} onTool={setTool} split={split} onSplit={() => {
+      setPreviewId('')
+      setLayout(toggleSplit)
+    }}
       undo={wall.undo} redo={wall.redo} canUndo={wall.canUndo} canRedo={wall.canRedo} />
     {note && <NoteEditor note={note} error={wall.error} onCancel={() => edit(null)} onSave={value => {
       if (wall.put(value)) return
@@ -157,11 +199,40 @@ function WallWorkspace({ settings, project, openProjects }: {
 }
 
 export function Wall(settings: WallSettingsProps) {
-  const [project, setProject] = useState(() => activeWallProject())
-  const [menu, setMenu] = useState<'projects' | 'create' | null>(null)
+  const [openedWall, setProject] = useState(() => activeWallProject())
+  const [menu, setMenu] = useState<'projects' | 'walls' | 'create' | null>(null)
   const [error, setError] = useState('')
-  const projects = listWallProjects().sort((a, b) => a.name.localeCompare(b.name, settings.preferences.language)
+  const [legacyFolders, setFolders] = useState(() => {
+    try { return readWallFolders() } catch { return [] }
+  })
+  const [catalog, setCatalog] = useState(() => {
+    try { return readWallVaults() } catch { return { active: null, vaults: [] } }
+  })
+  const [, refreshCatalog] = useReducer((version: number) => version + 1, 0)
+  const allWalls = listWallProjects()
+  const wallIds = allWalls.map(wall => wall.id)
+  const legacyWalls = wallsInVault(catalog, legacyVaultId, wallIds)
+  const hasLegacy = legacyWalls.length > 0 || legacyFolders.length > 0 || catalog.active === legacyVaultId
+  const vaultId = catalog.active ?? (hasLegacy ? legacyVaultId : null)
+  const vault = catalog.vaults.find(item => item.id === vaultId)
+  const vaultName = vault?.name ?? (vaultId === legacyVaultId ? t('Сохранённые стены') : t('Мои проекты'))
+  const folders = vault?.folders ?? legacyFolders
+  const owned = new Set(vaultId ? wallsInVault(catalog, vaultId, wallIds) : [])
+  const projects = allWalls.filter(wall => owned.has(wall.id)).sort((a, b) => a.name.localeCompare(b.name, settings.preferences.language)
     || a.id.localeCompare(b.id))
+  const project = projects.find(wall => wall.id === openedWall?.id) ?? null
+
+  function selectVault(id: string, name?: string) {
+    const next = saveWallVaults(current => ({
+      active: id,
+      vaults: name ? [...current.vaults, { id, name, wallIds: [], folders: [] }] : current.vaults,
+    }))
+    localStorage.removeItem(activeWallProjectKey)
+    setCatalog(next)
+    setProject(null)
+    setError('')
+    setMenu(null)
+  }
 
   function openWall(next: WallProject) {
     setError('')
@@ -173,36 +244,138 @@ export function Wall(settings: WallSettingsProps) {
     }
   }
 
+  function changeFolders(update: (current: WallFolder[]) => WallFolder[]) {
+    setError('')
+    try {
+      if (vault) {
+        setCatalog(saveWallVaults(current => ({
+          ...current, vaults: current.vaults.map(item => item.id === vault.id ? { ...item, folders: update(item.folders) } : item),
+        })))
+      } else setFolders(saveWallFolders(update))
+      return true
+    } catch {
+      setError('Не удалось сохранить папки.')
+      return false
+    }
+  }
+
+  function dropInFolder(event: DragEvent<HTMLElement>, folderId: string | null) {
+    const id = event.dataTransfer.getData(wallDragType)
+    if (!projects.some(item => item.id === id)) return
+    event.preventDefault()
+    event.stopPropagation()
+    changeFolders(current => current.map(folder => ({
+      ...folder,
+      projectIds: [...folder.projectIds.filter(projectId => projectId !== id), ...(folder.id === folderId ? [id] : [])],
+    })))
+  }
+
+  function projectRow(item: WallProject) {
+    const name = item.id === defaultProject.id ? t(item.name) : item.name
+    return <li key={item.id}>
+      <button type="button" title={name} aria-current={item.id === project?.id || undefined} onClick={() => openWall(item)}
+        draggable onDragStart={event => {
+          event.dataTransfer.setData(wallDragType, item.id)
+          event.dataTransfer.effectAllowed = 'move'
+        }}>{name}</button>
+    </li>
+  }
+
+  const grouped = new Set(folders.flatMap(folder => folder.projectIds))
   return <main className="atlas-wall" aria-label={t('Стена')}>
-    <aside className="wall-elements" aria-labelledby="wall-elements-title">
-      <div className="wall-elements-heading">
+    <header className="wall-header">
+      <h1 className="wall-title">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path fill="#819bf8" d="M16 0 20 12 32 16 20 20 16 32 12 20 0 16 12 12Z" />
+          <path fill="#d8e2ff" d="M16 0v16L12 12Zm0 16 4-4 12 4Zm0 0v16l4-12Zm0 0-4 4-12-4Z" />
+        </svg>
+        {t('Атлас Арены')}
+        <button className="wall-project-trigger" onClick={() => setMenu('projects')} aria-haspopup="dialog"
+          title={t('Мои проекты')} aria-label={t('Мои проекты')}>
+          <span>{vaultName}</span>
+          <svg viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true">
+            <path d="m4 6 4 4 4-4" />
+          </svg>
+        </button>
+      </h1>
+      <WallSettings {...settings} onProjects={() => setMenu('projects')} onWalls={vaultId ? () => setMenu('walls') : undefined} />
+    </header>
+    {vaultId && <aside className="wall-elements" aria-labelledby="wall-elements-title">
+      <div className="wall-elements-heading" onDragOver={allowWallDrop} onDrop={event => dropInFolder(event, null)}>
         <h2 id="wall-elements-title">{t('Элементы')}</h2>
-        <button type="button" aria-label={t('Создать стену')} title={t('Создать стену')}
-          aria-haspopup="dialog" onClick={() => setMenu('create')}>+</button>
+        <div className="wall-elements-actions">
+          <button type="button" aria-label={t('Создать папку')} title={t('Создать папку')} popoverTarget="wall-folder-create">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <path d="M3 5h7l2 2h9v13H3zM12 10v7m-3.5-3.5h7" />
+            </svg>
+          </button>
+          <button type="button" aria-label={t('Создать стену')} title={t('Создать стену')}
+            aria-haspopup="dialog" onClick={() => setMenu('create')}>+</button>
+        </div>
       </div>
+      <form id="wall-folder-create" popover="auto" onSubmit={event => {
+        event.preventDefault()
+        const form = event.currentTarget
+        const name = String(new FormData(form).get('name') ?? '').trim()
+        if (!name) return
+        if (changeFolders(current => [...current, { id: crypto.randomUUID(), name, projectIds: [] }])) {
+          form.reset()
+          form.hidePopover()
+        }
+      }}>
+        <label>{t('Название папки')}<input name="name" required maxLength={120} autoFocus /></label>
+        <button type="submit">{t('Создать папку')}</button>
+      </form>
       <ul>
-        {projects.map(item => {
-          const name = item.id === defaultProject.id ? t(item.name) : item.name
-          return <li key={item.id}>
-            <button type="button" title={name} aria-current={item.id === project?.id || undefined} onClick={() => openWall(item)}>
-              {name}
-            </button>
-          </li>
-        })}
+        {folders.map(folder => <li key={folder.id}>
+          <details onDragOver={allowWallDrop} onDrop={event => {
+            dropInFolder(event, folder.id)
+            event.currentTarget.open = true
+          }}>
+            <summary title={folder.name}>{folder.name}</summary>
+            <ul>{projects.filter(item => folder.projectIds.includes(item.id)).map(projectRow)}</ul>
+          </details>
+        </li>)}
+        {projects.filter(item => !grouped.has(item.id)).map(projectRow)}
       </ul>
       {error && <p role="alert">{t(error)}</p>}
-    </aside>
+    </aside>}
     {project
-      ? <WallWorkspace key={project.id} settings={settings} project={project} openProjects={() => setMenu('projects')} />
-      : <div className="wall-welcome">
-        <div>
-          <button className="project-action primary" aria-haspopup="dialog" onClick={() => setMenu('create')}>{t('Создать стену')}</button>
-          <button className="project-action" aria-haspopup="dialog" onClick={() => setMenu('projects')}>
+      ? <WallWorkspace key={project.id} settings={settings} project={project} projects={projects}
+        openWall={openWall} />
+      : vaultId
+        ? <div className="wall-workspace" onDragOver={allowWallDrop} onDrop={event => {
+          const next = projects.find(item => item.id === event.dataTransfer.getData(wallDragType))
+          if (next) { event.preventDefault(); openWall(next) }
+        }}><div className="wall-surface wall-preview-empty" style={{ width: '100%' }} /></div>
+        : <div className="wall-welcome">
+          <div><button className="project-action primary" aria-haspopup="dialog" onClick={() => setMenu('projects')}>
             {t('Мои проекты')}
-          </button>
-        </div>
-      </div>}
-    {menu && <WallProjects language={settings.preferences.language} current={project} createWall={menu === 'create'} onClose={() => setMenu(null)}
-      onOpen={next => { setError(''); setProject(next); setMenu(null) }} />}
+          </button></div>
+        </div>}
+    {menu === 'projects' && <WallVaults current={vaultId} projects={[
+      ...(hasLegacy ? [{ id: legacyVaultId, name: t('Сохранённые стены') }] : []), ...catalog.vaults,
+    ]} onChoose={id => {
+      if (id === vaultId) setMenu(null)
+      else selectVault(id)
+    }} onCreate={name => selectVault(crypto.randomUUID(), name)} onClose={() => setMenu(null)} />}
+    {(menu === 'walls' || menu === 'create') && <WallProjects language={settings.preferences.language} current={project}
+      projects={projects} createWall={menu === 'create'} onClose={() => setMenu(null)}
+      onDelete={deleted => {
+        if (deleted.id === project?.id) setProject(null)
+        refreshCatalog()
+      }}
+      onOpen={next => {
+        if (vault && !owned.has(next.id)) {
+          setCatalog(saveWallVaults(current => ({
+            ...current, vaults: current.vaults.map(item => item.id === vault.id
+              ? { ...item, wallIds: [...item.wallIds, next.id] } : item),
+          })))
+        }
+        activateWallProject(next)
+        setError('')
+        setProject(next)
+        setMenu(null)
+      }} />}
   </main>
 }

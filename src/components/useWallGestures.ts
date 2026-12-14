@@ -7,6 +7,7 @@ import type { WallTool } from './WallToolbar'
 
 export type PaneProps = {
   active: boolean
+  readOnly?: boolean
   activate: () => void
   left: number
   center: Point
@@ -35,7 +36,7 @@ function hitObject(event: PointerEvent, objects: WallObject[]) {
   return id ? objects.find(item => item.id === id) : undefined
 }
 
-export function useWallGestures({ active, activate, view, setView, left, center, tool, wall, edit }: PaneProps) {
+export function useWallGestures({ active, readOnly, activate, view, setView, left, center, tool, wall, edit }: PaneProps) {
   const surface = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number, Point>())
   const action = useRef<Action | null>(null)
@@ -79,6 +80,7 @@ export function useWallGestures({ active, activate, view, setView, left, center,
     }
     if (pointers.current.size) return
     if (event.metaKey || event.ctrlKey) {
+      if (readOnly) return
       if (event.code === 'KeyZ' && !event.shiftKey) wall.undo()
       else if (event.code === 'KeyY' || event.code === 'KeyZ' && event.shiftKey) wall.redo()
       else return

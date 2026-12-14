@@ -1,8 +1,7 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
 import type { FullAtlasBackupPreview } from '../data/atlasBackup'
 import {
-  activateWallProject, createWallProject, defaultProject, exportWallProject, importWallProject,
-  listWallProjects, type WallProject,
+  createWallProject, defaultProject, deleteWallProject, exportWallProject, importWallProject, type WallProject,
 } from '../data/wallProjects'
 import { t, type Language } from '../i18n'
 import './WallProjects.css'
@@ -16,6 +15,7 @@ const paths = {
   folder: 'M2 18V6a2 2 0 0 1 2-2h6l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2ZM2 10h20',
   download: 'M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
   arrow: 'M4 12h16m-6-6 6 6-6 6',
+  trash: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
 }
 
 function Icon({ name }: { name: keyof typeof paths }) {
@@ -35,16 +35,18 @@ function Compass() {
 
 type ProjectMenuProps = {
   current: WallProject | null
+  projects: WallProject[]
   language: Language
   createWall: boolean
   onOpen: (project: WallProject) => void
+  onDelete: (project: WallProject) => void
   onClose: () => void
 }
 
-export function WallProjects({ current, language, createWall, onOpen, onClose }: ProjectMenuProps) {
+export function WallProjects({ current, projects, language, createWall, onOpen, onDelete, onClose }: ProjectMenuProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
-  const [projects] = useState(() => listWallProjects())
+  const [deleting, setDeleting] = useState<WallProject | null>(null)
   const [creating, setCreating] = useState(createWall)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -56,7 +58,8 @@ export function WallProjects({ current, language, createWall, onOpen, onClose }:
   function back() {
     if (busy) return
     setError('')
-    if (creating && !createWall) setCreating(false)
+    if (deleting) setDeleting(null)
+    else if (creating && !createWall) setCreating(false)
     else if (backup) setBackup(null)
     else onClose()
   }
@@ -64,7 +67,6 @@ export function WallProjects({ current, language, createWall, onOpen, onClose }:
   function open(getProject: () => WallProject) {
     try {
       const project = getProject()
-      activateWallProject(project)
       onOpen(project)
     } catch (issue) { setError(issue instanceof Error ? issue.message : 'Не удалось открыть проект.') }
   }
@@ -102,7 +104,18 @@ export function WallProjects({ current, language, createWall, onOpen, onClose }:
     } catch { setError('Не удалось сохранить резервную копию.') }
   }
 
-  const title = backup ? 'Общая резервная копия Атласа' : createWall ? 'Создать стену' : creating ? 'Новый проект' : 'Атлас Арены'
+  function remove(project: WallProject) {
+    setError('')
+    try {
+      deleteWallProject(project)
+      setDeleting(null)
+      onDelete(project)
+    } catch (issue) {
+      setError(issue instanceof Error ? issue.message : 'Не удалось удалить проект.')
+    }
+  }
+
+  const title = deleting ? 'Удалить стену?' : backup ? 'Общая резервная копия Атласа' : creating ? 'Создать стену' : 'Стены проекта'
   return <dialog ref={dialog} className="wall-projects" aria-labelledby="wall-project-heading"
     onCancel={event => { event.preventDefault(); back() }}>
     <button type="button" className="project-close" disabled={busy} aria-label={t('Закрыть')} onClick={back}>
@@ -110,23 +123,27 @@ export function WallProjects({ current, language, createWall, onOpen, onClose }:
     </button>
     {!backup && <Compass />}
     <h2 id="wall-project-heading">{t(title)}</h2>
-    {backup ? <Suspense fallback={<p role="status">{t('Подождите…')}</p>}>
+    {deleting ? <>
+      <p className="project-intro">«{deleting.id === defaultProject.id ? t(deleting.name) : deleting.name}»</p>
+      <button className="project-action" type="button" onClick={back}>{t('Отмена')}</button>
+      <button className="project-action project-danger" type="button" onClick={() => remove(deleting)}>{t('Удалить')}</button>
+    </> : backup ? <Suspense fallback={<p role="status">{t('Подождите…')}</p>}>
       <Restore initialBackup={backup} onCancel={back} onLockChange={setBusy} onRestored={() => window.location.reload()} />
     </Suspense> : creating ? <form onSubmit={event => {
       event.preventDefault()
       open(() => createWallProject(name))
     }}>
-      <label>{t(createWall ? 'Название стены' : 'Название проекта')}
+      <label>{t('Название стены')}
         <input autoFocus type="text" required maxLength={120} value={name} onChange={event => setName(event.target.value)} />
       </label>
       <button className="project-action primary" type="submit" disabled={!name.trim()}>
-        {t(createWall ? 'Создать стену' : 'Создать проект')}<Icon name="arrow" />
+        {t('Создать стену')}<Icon name="arrow" />
       </button>
       <button className="project-action" type="button" onClick={back}>{t('Отмена')}</button>
     </form> : <>
       <p className="project-intro">{t('Соберите идеи, персонажей и события вашего мира на одной стене.')}</p>
       <button autoFocus className="project-action primary" disabled={busy} onClick={() => { setError(''); setCreating(true) }}>
-        <Icon name="plus" />{t('Создать новый проект')}
+        <Icon name="plus" />{t('Создать стену')}
       </button>
       <input type="file" ref={input} hidden accept=".json,application/json" onChange={load} />
       <button className="project-action" disabled={busy} onClick={() => input.current?.click()}>
@@ -134,11 +151,12 @@ export function WallProjects({ current, language, createWall, onOpen, onClose }:
       </button>
       {projects.length > 0 && <>
         <div className="project-or">{t('или')}</div>
-        <h3><Icon name="folder" />{t('Продолжить проект')}</h3>
+        <h3><Icon name="folder" />{t('Стены проекта')}</h3>
         <ul className="project-list">
           {projects.map(project => {
             const label = project.id === defaultProject.id ? t(project.name) : project.name
-            const downloadLabel = t('Скачать копию проекта') + ' «' + label + '»'
+            const downloadLabel = t('Сохранить стену в JSON') + ' «' + label + '»'
+            const deleteLabel = t('Удалить стену') + ' «' + label + '»'
             return <li key={project.id}>
               <button className="project-open" disabled={busy} aria-current={project.id === current?.id || undefined}
                 onClick={() => open(() => project)}>
@@ -151,6 +169,8 @@ export function WallProjects({ current, language, createWall, onOpen, onClose }:
               </button>
               <button className="project-download" disabled={busy} aria-label={downloadLabel} title={downloadLabel}
                 onClick={() => download(project)}><Icon name="download" /></button>
+              <button className="project-danger" disabled={busy} aria-label={deleteLabel} title={deleteLabel}
+                onClick={() => { setError(''); setDeleting(project) }}><Icon name="trash" /></button>
             </li>
           })}
         </ul>

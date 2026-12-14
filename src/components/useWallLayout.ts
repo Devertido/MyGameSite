@@ -11,12 +11,12 @@ function validView(value: WallView | null): value is WallView {
 function restoreLayout(viewKey: string): WallLayout {
   try {
     // Keep the original single-pane session format readable.
-    const { x, y, zoom, right, active, ratio } = JSON.parse(sessionStorage.getItem(viewKey) ?? '{}')
+    const { x, y, zoom, right, ratio } = JSON.parse(sessionStorage.getItem(viewKey) ?? '{}')
     const left = { x, y, zoom }
     return {
       left: validView(left) ? left : singlePane.left,
-      right: validView(right) ? right : null,
-      active: validView(right) && active === 'right' ? 'right' : 'left',
+      right: validView(right) ? singlePane.left : null,
+      active: 'left',
       ratio: Number.isFinite(ratio) && ratio > 0 && ratio < 1 ? ratio : 0.5,
     }
   } catch { return singlePane }

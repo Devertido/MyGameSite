@@ -2,6 +2,9 @@ import { importTimeline } from './timelineStorage.ts'
 import { readReference, referenceId, referenceKey } from './referenceStorage.ts'
 import { parseStudy, studyStorageKey } from '../domain/study.ts'
 import { parseWallObjects, wallObjectsKey } from '../domain/wallObjects.ts'
+import { markdownPagesKey, parseMarkdownPages } from './markdownPages.ts'
+import { parseWallFolders, wallFoldersKey } from './wallFolders.ts'
+import { parseWallVaults, wallVaultsKey } from './wallVaults.ts'
 import { activeWallProjectKey, isWallProjectKey, parseWallProject, wallProjectKey } from './wallProjects.ts'
 import { checkedModulesKey, parseCheckedModules } from '../domain/wallModules.ts'
 import { parseNameLibrary } from '../domain/nameLibrary.ts'
@@ -18,8 +21,8 @@ const toggleKeys = new Set([
   'arena-atlas:ui:wall-grid', 'arena-atlas:ui:wall-axes',
 ])
 const fixedKeys = new Set([
-  referenceKey, studyStorageKey, wallObjectsKey, activeWallProjectKey, namesKey, activeKey, selectionKey, cabinetLandscapeStorageKey,
-  'arena-atlas:ui:language', checkedModulesKey, ...toggleKeys,
+  referenceKey, studyStorageKey, wallObjectsKey, activeWallProjectKey, namesKey, activeKey, selectionKey, cabinetLandscapeStorageKey, markdownPagesKey,
+  'arena-atlas:ui:language', checkedModulesKey, wallFoldersKey, wallVaultsKey, ...toggleKeys,
   'arena-atlas:music-volume', 'arena-atlas:ui:music-volume',
 ])
 
@@ -110,6 +113,9 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
       if (entry.key.startsWith(timelinePrefix)) worlds.set(entry.key.slice(timelinePrefix.length), readTimeline(entry.value, false))
       else if (entry.key === referenceKey) reference = readTimeline(entry.value, true)
       else if (entry.key === wallObjectsKey) { parseWallObjects(entry.value); projects++ }
+      else if (entry.key === markdownPagesKey) parseMarkdownPages(entry.value)
+      else if (entry.key === wallFoldersKey) parseWallFolders(entry.value)
+      else if (entry.key === wallVaultsKey) parseWallVaults(entry.value)
       else if (isWallProjectKey(entry.key)) { parseWallProject(entry.value); projects++ }
       else if (entry.key === studyStorageKey) {
         const study = parseStudy(entry.value)

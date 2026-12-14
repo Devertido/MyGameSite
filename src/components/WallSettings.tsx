@@ -8,7 +8,9 @@ import './WallModules.css'
 
 export type WallSettingsProps = ReturnType<typeof useInterfacePreferences>
 
-export function WallSettings({ preferences, setPreference, error, onProjects }: WallSettingsProps & { onProjects: () => void }) {
+export function WallSettings({ preferences, setPreference, error, onProjects, onWalls }: WallSettingsProps & {
+  onProjects: () => void; onWalls?: () => void
+}) {
   const menu = useRef<HTMLElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const { checkedModules } = preferences
@@ -41,6 +43,11 @@ export function WallSettings({ preferences, setPreference, error, onProjects }: 
         {t('Мои проекты')}
         <StudyIcon name="chevron" />
       </button>
+      {onWalls && <button onClick={() => { menu.current?.hidePopover(); onWalls() }} aria-haspopup="dialog">
+        <StudyIcon name="compass" />
+        {t('Стены проекта')}
+        <StudyIcon name="chevron" />
+      </button>}
       <button onClick={openSettings} aria-haspopup="dialog">
         <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
           <path d="M3 7h4m6 0h8M3 17h8m6 0h4" /><circle cx="10" cy="7" r="3" /><circle cx="14" cy="17" r="3" />

@@ -68,7 +68,6 @@ export function listWallProjects(storage?: Pick<Storage, 'length' | 'key' | 'get
     const source = storage ?? localStorage
     const selected = source.getItem(activeWallProjectKey)
     const ids = new Set<string>()
-    if (selected === defaultProject.id) ids.add(selected)
     for (let index = 0; index < source.length; index++) {
       const key = source.key(index)
       if (key === wallObjectsKey) ids.add(defaultProject.id)
@@ -81,6 +80,15 @@ export function listWallProjects(storage?: Pick<Storage, 'length' | 'key' | 'get
     return projects.sort((a, b) => Number(b.id === selected) - Number(a.id === selected) ||
       (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
   } catch { return [] }
+}
+
+export function deleteWallProject(project: WallProject, storage?: Pick<Storage, 'getItem' | 'removeItem'>) {
+  try {
+    const target = storage ?? localStorage
+    const key = wallProjectKey(project.id)
+    if (target.getItem(activeWallProjectKey) === project.id) target.removeItem(activeWallProjectKey)
+    target.removeItem(key)
+  } catch { throw new Error('Не удалось удалить проект.') }
 }
 
 export function activateWallProject(project: WallProject, storage?: ProjectStorage) {

@@ -11,13 +11,13 @@ test('Перегородка не скрывает ни одну часть ст
   assert.equal(splitBounds(320, 2).position, 208)
 })
 
-test('При разделении сохраняется вид, при объединении остаётся активная часть', () => {
+test('Новое окно получает свой начальный вид, объединение сохраняет вид основной стены', () => {
   const left = { x: 250, y: -15, zoom: 2.5 }
   const both = toggleSplit({ ...singlePane, left, ratio: 0.6 })
-  assert.deepEqual(both.right, left)
+  assert.deepEqual(both.right, initialView)
   const right = moveView(both.right, { x: 150, y: -50 })
   assert.deepEqual(toggleSplit({ ...both, right }), { ...singlePane, left, ratio: 0.6 })
-  assert.deepEqual(toggleSplit({ ...both, right, active: 'right' }), { ...singlePane, left: right, ratio: 0.6 })
+  assert.deepEqual(toggleSplit({ ...both, right, active: 'right' }), { ...singlePane, left, ratio: 0.6 })
 })
 
 test('Координаты мыши и центр масштабирования учитывают положение правой части', () => {
