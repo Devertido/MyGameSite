@@ -17,6 +17,7 @@ import { changePane, closePane, currentPaneItem, findPane, makePane, mapPaneItem
 import { WorkspacePanes } from './WorkspacePanes'
 import { MarkdownPageEditor } from './MarkdownPageEditor'
 import { MarkdownGraph } from './MarkdownGraph'
+import { LoreOverview } from './LoreOverview'
 import { useWallLayout } from './useWallLayout'
 import { ContextTools, WallToolbar, type WallTool } from './WallToolbar'
 import { useWallGestures, type PaneProps } from './useWallGestures'
@@ -230,6 +231,7 @@ export function Wall(settings: WallSettingsProps) {
   const vault = catalog.vaults.find(item => item.id === vaultId)
   const vaultName = vault?.name ?? (vaultId === legacyVaultId ? t('Сохранённые стены') : t('Мои проекты'))
   const projectTheme = vaultId === legacyVaultId ? catalog.legacyTheme : vault?.theme
+  const loreWorldId = vaultId === legacyVaultId ? catalog.legacyWorldId : vault?.worldId
   const theme = interfaceThemes.find(item => item.id === (projectTheme ?? settings.preferences.theme)) ?? interfaceThemes[0]
   const folders = vault?.folders ?? legacyFolders
   const owned = new Set(vaultId ? wallsInVault(catalog, vaultId, wallIds) : [])
@@ -399,6 +401,8 @@ export function Wall(settings: WallSettingsProps) {
           </svg>
         </button>
       </h1>
+      <button className="wall-lore-trigger" type="button" aria-pressed={focusedItem?.kind === 'lore'}
+        onClick={() => vaultId ? showItem(activePane, { kind: 'lore', id: vaultId }, true) : setMenu('projects')}>{t('Лор')}</button>
       <WallSettings {...settings} onProjects={() => setMenu('projects')} onWalls={vaultId ? () => setMenu('walls') : undefined}
         onProjectSettings={vaultId ? () => setMenu('project-settings') : undefined} />
     </header>
@@ -522,6 +526,7 @@ export function Wall(settings: WallSettingsProps) {
         else if (markdown) openPage(markdown, id)
       }}
       label={current => {
+        if (current?.kind === 'lore') return t('Лор')
         if (current?.kind === 'graph') return t('Граф')
         const wall = projects.find(item => current?.kind === 'wall' && current.id === item.id)
         const markdown = projectPages.find(item => current?.kind === 'page' && current.id === item.path)
@@ -529,6 +534,19 @@ export function Wall(settings: WallSettingsProps) {
       }}
       render={pane => {
         const current = currentPaneItem(pane)
+        if (current?.kind === 'lore') return <LoreOverview title={vaultName} pages={projectPages} walls={projects}
+          worldId={loreWorldId} onWorldChange={worldId => {
+            setCatalog(saveWallVaults(catalog => vaultId === legacyVaultId
+              ? { ...catalog, legacyWorldId: worldId }
+              : { ...catalog, vaults: catalog.vaults.map(item => item.id === vaultId ? { ...item, worldId } : item) }))
+          }}
+          onOpen={item => {
+            if (item.kind === 'wall') {
+              const wall = projects.find(wall => wall.id === item.id)
+              if (wall) openWall(wall, pane.id, true)
+            } else showItem(pane.id, item, true)
+          }}
+          onGraph={() => showItem(pane.id, { kind: 'graph', id: vaultId }, true)} />
         if (current?.kind === 'graph') return <MarkdownGraph key={pane.activeTab} pages={projectPages}
           storageKey={`arena-atlas:graph:v1:${vaultId}:${pane.activeTab}`}
           toolbarHost={activePane === pane.id ? toolbarHost : null}

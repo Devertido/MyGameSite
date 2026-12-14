@@ -1,5 +1,5 @@
 export type PaneDirection = 'right' | 'down'
-export type PaneItem = { kind: 'wall' | 'page' | 'graph'; id: string }
+export type PaneItem = { kind: 'wall' | 'page' | 'graph' | 'lore'; id: string }
 export type WorkspaceTab = { id: string; item: PaneItem | null }
 export type WorkspacePane = { id: string; tabs: WorkspaceTab[]; activeTab: string }
 export type PaneLayout = WorkspacePane | {
@@ -89,7 +89,7 @@ export function parsePaneLayout(raw: string): PaneLayout | null {
       const tabs = new Set<string>()
       for (const tab of value.tabs) {
         if (!tab || typeof tab.id !== 'string' || !tab.id || tabs.has(tab.id)
-          || tab.item !== null && (!tab.item || typeof tab.item.id !== 'string' || !['wall', 'page', 'graph'].includes(tab.item.kind))) return false
+          || tab.item !== null && (!tab.item || typeof tab.item.id !== 'string' || !['wall', 'page', 'graph', 'lore'].includes(tab.item.kind))) return false
         tabs.add(tab.id)
       }
       return typeof value.activeTab === 'string' && tabs.has(value.activeTab)

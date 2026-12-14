@@ -4,8 +4,8 @@ import { isInterfaceTheme, type InterfaceTheme } from '../domain/interfaceThemes
 export const wallVaultsKey = 'arena-atlas:wall:vaults:v1'
 export const legacyVaultId = 'legacy'
 
-export type WallVault = { id: string; name: string; wallIds: string[]; folders: WallFolder[]; theme?: InterfaceTheme }
-export type WallVaultCatalog = { active: string | null; vaults: WallVault[]; legacyTheme?: InterfaceTheme }
+export type WallVault = { id: string; name: string; wallIds: string[]; folders: WallFolder[]; theme?: InterfaceTheme; worldId?: string }
+export type WallVaultCatalog = { active: string | null; vaults: WallVault[]; legacyTheme?: InterfaceTheme; legacyWorldId?: string }
 
 function validTheme(value: unknown): value is InterfaceTheme | undefined {
   return value === undefined || isInterfaceTheme(value)
@@ -18,6 +18,7 @@ function isWallVault(value: unknown): value is WallVault {
     && 'wallIds' in value && Array.isArray(value.wallIds) && value.wallIds.every(id => typeof id === 'string' && id !== 'default')
     && 'folders' in value && Array.isArray(value.folders)
     && (!('theme' in value) || validTheme(value.theme))
+    && (!('worldId' in value) || typeof value.worldId === 'string' && !!value.worldId)
 }
 
 export function parseWallVaults(raw: string): WallVaultCatalog {
@@ -33,8 +34,10 @@ export function parseWallVaults(raw: string): WallVaultCatalog {
     throw new Error('Invalid project membership')
   }
   const legacyTheme = 'legacyTheme' in data ? data.legacyTheme : undefined
+  const legacyWorldId = 'legacyWorldId' in data ? data.legacyWorldId : undefined
   if (!validTheme(legacyTheme)) throw new Error('Invalid project theme')
-  return { active, vaults, legacyTheme }
+  if (legacyWorldId !== undefined && (typeof legacyWorldId !== 'string' || !legacyWorldId)) throw new Error('Invalid project world')
+  return { active, vaults, legacyTheme, legacyWorldId }
 }
 
 export function readWallVaults() {
