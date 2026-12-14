@@ -1,0 +1,77 @@
+import { memo, useEffect, useRef, useState } from 'react'
+import type { Point, WallView } from '../domain/wall'
+import type { WallObject } from '../domain/wallObjects'
+import { t } from '../i18n'
+
+export type Note = Extract<WallObject, { kind: 'note' }>
+export type Ruler = { start: Point; end: Point }
+
+const Shape = memo(function Shape({ item, selected }: { item: WallObject; selected: boolean }) {
+  const placement = 'translate(' + item.x + ' ' + -item.y + ')'
+  if (item.kind === 'note') {
+    return <foreignObject data-wall-id={item.id} transform={placement} width="210" height="142">
+      <div className="wall-note" data-selected={selected} title={item.text}>{item.text}</div>
+    </foreignObject>
+  }
+
+  const [a, b] = item.points
+  const path = item.kind === 'rect'
+    ? 'M' + a.x + ' ' + -a.y + 'H' + b.x + 'V' + -b.y + 'H' + a.x + 'Z'
+    : 'M' + item.points.map(point => point.x + ' ' + -point.y).join(' ') + (b ? '' : 'l0 0')
+  return <g data-wall-id={item.id} transform={placement} stroke={selected ? '#ffdb90' : '#a5b8ff'}
+    strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" fill="none">
+    <path d={path} stroke="transparent" vectorEffect="non-scaling-stroke" strokeWidth="14" />
+    <path d={path} fill={item.kind === 'rect' ? '#a5b8ff12' : 'none'} />
+    {item.kind === 'arrow' && <path d="M-12 -6 0 0 -12 6"
+      transform={'translate(' + b.x + ' ' + -b.y + ') rotate(' + Math.atan2(a.y - b.y, b.x - a.x) * 180 / Math.PI + ')'} />}
+  </g>
+})
+
+type LayerProps = {
+  view: WallView
+  center: Point
+  objects: WallObject[]
+  draft: WallObject | null
+  selected: string | null
+  ruler: Ruler | null
+}
+
+export function WallLayer({ view, center, objects, draft, selected, ruler }: LayerProps) {
+  const x = center.x - view.x * view.zoom
+  const y = center.y + view.y * view.zoom
+  return <svg className="wall-layer" width="100%" height="100%">
+    <g transform={'translate(' + x + ' ' + y + ') scale(' + view.zoom + ')'}>
+      {objects.map(item => item.id === draft?.id ? null :
+        <Shape key={item.id} item={item} selected={selected === item.id} />)}
+      {draft && <Shape item={draft} selected />}
+    </g>
+    {ruler && <g className="wall-ruler">
+      <line x1={x + ruler.start.x * view.zoom} y1={y - ruler.start.y * view.zoom}
+        x2={x + ruler.end.x * view.zoom} y2={y - ruler.end.y * view.zoom} />
+      <text textAnchor="middle" x={x + (ruler.start.x + ruler.end.x) * view.zoom / 2}
+        y={y - (ruler.start.y + ruler.end.y) * view.zoom / 2 - 10}>
+        {Number(Math.hypot(ruler.end.x - ruler.start.x, ruler.end.y - ruler.start.y).toFixed(2))}
+      </text>
+    </g>}
+  </svg>
+}
+
+export function NoteEditor({ note, onSave, onCancel }: { note: Note; onSave: (value: Note) => void; onCancel: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [text, setText] = useState(note.text)
+  useEffect(() => { dialog.current?.showModal() }, [])
+  return <dialog ref={dialog} className="wall-editor" aria-label={t('Заметка')} onCancel={onCancel}>
+    <form onSubmit={event => {
+      event.preventDefault()
+      if (text.trim()) onSave({ ...note, text })
+    }}>
+      <label>{t('Заметка')}
+        <textarea autoFocus rows={6} value={text} onChange={event => setText(event.target.value)} />
+      </label>
+      <footer>
+        <button type="button" onClick={onCancel}>{t('Отмена')}</button>
+        <button type="submit" disabled={!text.trim()}>{t('Сохранить')}</button>
+      </footer>
+    </form>
+  </dialog>
+}
