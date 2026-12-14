@@ -45,7 +45,8 @@ export function useWallGestures({ active, activate, view, setView, left, center,
   const [ruler, setRuler] = useState<Ruler | null>(null)
 
   function offset(event: { clientX: number; clientY: number }) {
-    return paneOffset({ x: event.clientX, y: event.clientY }, left, center)
+    const rect = surface.current!.getBoundingClientRect()
+    return paneOffset({ x: event.clientX, y: event.clientY - rect.top }, rect.left, center)
   }
 
   function cancelAction() {

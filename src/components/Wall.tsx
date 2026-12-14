@@ -103,16 +103,17 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; side: '
 function WallWorkspace({ settings, project, openProjects }: {
   settings: WallSettingsProps; project: WallProject; openProjects: () => void
 }) {
-  const { layout, setLayout, width, height, bounds } = useWallLayout(project.id)
+  const { workspace, layout, setLayout, width, height, bounds } = useWallLayout(project.id)
   const [tool, setTool] = useState<WallTool>('pan')
   const [note, edit] = useState<Note | null>(null)
   const wall = useWallObjects(project)
   const split = !!layout.right
+  const halfGap = 7
 
   function pane(side: 'left' | 'right', view: WallView, left: number, paneWidth: number) {
     return <WallViewport side={side} split={split} active={layout.active === side}
       activate={() => setLayout(state => state.active === side ? state : { ...state, active: side })}
-      left={left} center={{ x: paneWidth / 2, y: height / 2 }} view={view}
+      left={left} center={{ x: Math.max(0, paneWidth) / 2, y: height / 2 }} view={view}
       setView={update => setLayout(state => {
         const current = state[side]
         return current ? { ...state, [side]: update(current) } : state
@@ -122,26 +123,30 @@ function WallWorkspace({ settings, project, openProjects }: {
   }
 
   return <>
-    {pane('left', layout.left, 0, split ? bounds.position : width)}
-    {layout.right && pane('right', layout.right, bounds.position, width - bounds.position)}
-    {split && <WallSplit {...bounds} onMove={x => setLayout(state => ({ ...state, ratio: x / width }))} />}
-    <h1 className="wall-title">
-      <svg viewBox="0 0 32 32" aria-hidden="true">
-        <path fill="#819bf8" d="M16 0 20 12 32 16 20 20 16 32 12 20 0 16 12 12Z" />
-        <path fill="#d8e2ff" d="M16 0v16L12 12Zm0 16 4-4 12 4Zm0 0v16l4-12Zm0 0-4 4-12-4Z" />
-      </svg>
-      {t('Стена')}
-      <button className="wall-project-trigger" onClick={openProjects} aria-haspopup="dialog" title={t('Мои проекты')}
-        aria-label={t('Мои проекты')}>
-        <span>{project.id === defaultProject.id ? t('Мои проекты') : project.name}</span>
-        <svg viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true">
-          <path d="m4 6 4 4 4-4" />
+    <header className="wall-header">
+      <h1 className="wall-title">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path fill="#819bf8" d="M16 0 20 12 32 16 20 20 16 32 12 20 0 16 12 12Z" />
+          <path fill="#d8e2ff" d="M16 0v16L12 12Zm0 16 4-4 12 4Zm0 0v16l4-12Zm0 0-4 4-12-4Z" />
         </svg>
-      </button>
-    </h1>
+        {t('Стена')}
+        <button className="wall-project-trigger" onClick={openProjects} aria-haspopup="dialog" title={t('Мои проекты')}
+          aria-label={t('Мои проекты')}>
+          <span>{project.id === defaultProject.id ? t('Мои проекты') : project.name}</span>
+          <svg viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6" fill="none" aria-hidden="true">
+            <path d="m4 6 4 4 4-4" />
+          </svg>
+        </button>
+      </h1>
+      <WallSettings {...settings} onProjects={openProjects} />
+    </header>
+    <div ref={workspace} className="wall-workspace">
+      {pane('left', layout.left, 0, split ? bounds.position - halfGap : width)}
+      {layout.right && pane('right', layout.right, bounds.position + halfGap, width - bounds.position - halfGap)}
+      {split && width > 0 && <WallSplit {...bounds} onMove={x => setLayout(state => ({ ...state, ratio: x / width }))} />}
+    </div>
     <WallToolbar tool={tool} onTool={setTool} split={split} onSplit={() => setLayout(toggleSplit)}
       undo={wall.undo} redo={wall.redo} canUndo={wall.canUndo} canRedo={wall.canRedo} />
-    <WallSettings {...settings} onProjects={openProjects} />
     {note && <NoteEditor note={note} error={wall.error} onCancel={() => edit(null)} onSave={value => {
       if (wall.put(value)) return
       edit(null)

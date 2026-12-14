@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { maxZoom, minZoom, singlePane, splitBounds, type WallLayout, type WallView } from '../domain/wall'
 
 const viewPrefix = 'arena-atlas:wall:view:v1'
@@ -22,31 +22,35 @@ function restoreLayout(viewKey: string): WallLayout {
   } catch { return singlePane }
 }
 
-function viewport() {
-  return typeof window === 'undefined' ? { width: 0, height: 0 } :
-    { width: window.innerWidth, height: window.innerHeight }
-}
-
 export function useWallLayout(projectId: string) {
   const viewKey = projectId === 'default' ? viewPrefix : viewPrefix + ':' + projectId
   const [layout, setLayout] = useState(() => restoreLayout(viewKey))
-  const [size, setSize] = useState(viewport)
+  const workspace = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ width: 0, height: 0 })
   const save = useEffectEvent(() => {
     const { left, ...rest } = layout
     try { sessionStorage.setItem(viewKey, JSON.stringify({ ...left, ...rest })) } catch { /* Private tab */ }
   })
 
+  useLayoutEffect(() => {
+    const field = workspace.current!
+    function measure() {
+      setSize({ width: field.clientWidth, height: field.clientHeight })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(field)
+    return () => observer.disconnect()
+  }, [])
+
   useEffect(() => {
-    function resize() { setSize(viewport()) }
-    window.addEventListener('resize', resize)
     window.addEventListener('pagehide', save)
     return () => {
       save()
-      window.removeEventListener('resize', resize)
       window.removeEventListener('pagehide', save)
     }
   }, [])
 
   const bounds = splitBounds(size.width, layout.ratio)
-  return { layout, setLayout, ...size, bounds }
+  return { workspace, layout, setLayout, ...size, bounds }
 }
