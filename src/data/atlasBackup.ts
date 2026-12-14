@@ -2,6 +2,8 @@ import { importTimeline } from './timelineStorage.ts'
 import { readReference, referenceId, referenceKey } from './referenceStorage.ts'
 import { parseStudy, studyStorageKey } from '../domain/study.ts'
 import { parseWallObjects, wallObjectsKey } from '../domain/wallObjects.ts'
+import { activeWallProjectKey, isWallProjectKey, parseWallProject, wallProjectKey } from './wallProjects.ts'
+import { checkedModulesKey, parseCheckedModules } from '../domain/wallModules.ts'
 import { parseNameLibrary } from '../domain/nameLibrary.ts'
 import { isStoredCabinetLandscapeId, cabinetLandscapeStorageKey } from '../domain/cabinetLandscapes.ts'
 import type { Timeline } from '../domain/timeline.ts'
@@ -16,8 +18,8 @@ const toggleKeys = new Set([
   'arena-atlas:ui:wall-grid', 'arena-atlas:ui:wall-axes',
 ])
 const fixedKeys = new Set([
-  referenceKey, studyStorageKey, wallObjectsKey, namesKey, activeKey, selectionKey, cabinetLandscapeStorageKey,
-  'arena-atlas:ui:language', ...toggleKeys,
+  referenceKey, studyStorageKey, wallObjectsKey, activeWallProjectKey, namesKey, activeKey, selectionKey, cabinetLandscapeStorageKey,
+  'arena-atlas:ui:language', checkedModulesKey, ...toggleKeys,
   'arena-atlas:music-volume', 'arena-atlas:ui:music-volume',
 ])
 
@@ -35,7 +37,7 @@ export type FullAtlasBackupPreview = {
   createdAt: string
   worlds: { id: string; name: string; calendars: number; characters: number; events: number }[]
   referenceName: string | null
-  books: number; cards: number; links: number; names: number; settings: number
+  books: number; cards: number; links: number; names: number; projects: number; settings: number
   music: { name: string; size: number } | null
 }
 export type AtlasBackupStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'length' | 'key'>
@@ -58,7 +60,7 @@ function requireOnlyKeys(value: Record<string, unknown>, keys: string[]) {
   if (Object.keys(value).some(key => !keys.includes(key))) throw new Error(t('В записи есть неподдерживаемые поля.'))
 }
 function allowedKey(key: string) {
-  return fixedKeys.has(key) || (key.startsWith(timelinePrefix) && Boolean(key.slice(timelinePrefix.length).trim()) &&
+  return fixedKeys.has(key) || isWallProjectKey(key) || (key.startsWith(timelinePrefix) && Boolean(key.slice(timelinePrefix.length).trim()) &&
     key.slice(timelinePrefix.length) !== referenceId && key.length <= 1024)
 }
 function assertNoDroppedFields(source: unknown, parsed: unknown) {
@@ -92,8 +94,9 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
   const values = new Map<string, string>()
   let bytes = 0
   const worlds = new Map<string, Timeline>()
+  let selectedProjectKey: string | undefined
   let reference: Timeline | null = null
-  let books = 0, cards = 0, links = 0, names = 0, settings = 0
+  let books = 0, cards = 0, links = 0, names = 0, projects = 0, settings = 0
   for (const entry of entries) {
     if (!record(entry)) throw new Error(t('Некорректная запись хранилища.'))
     requireKeys(entry, ['key', 'value'])
@@ -106,7 +109,8 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
     try {
       if (entry.key.startsWith(timelinePrefix)) worlds.set(entry.key.slice(timelinePrefix.length), readTimeline(entry.value, false))
       else if (entry.key === referenceKey) reference = readTimeline(entry.value, true)
-      else if (entry.key === wallObjectsKey) parseWallObjects(entry.value)
+      else if (entry.key === wallObjectsKey) { parseWallObjects(entry.value); projects++ }
+      else if (isWallProjectKey(entry.key)) { parseWallProject(entry.value); projects++ }
       else if (entry.key === studyStorageKey) {
         const study = parseStudy(entry.value)
         requireKeys(study as unknown as Record<string, unknown>, ['version', 'books', 'cards', 'links'])
@@ -124,15 +128,20 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
         names = library.entries.length
       } else {
         settings++
+        if (entry.key === activeWallProjectKey) selectedProjectKey = wallProjectKey(entry.value)
         if (entry.key === 'arena-atlas:ui:language' && !['ru', 'en'].includes(entry.value)) throw new Error(t('Некорректный язык.'))
+        if (entry.key === checkedModulesKey && parseCheckedModules(entry.value) === null) throw new Error(t('Некорректная настройка интерфейса.'))
         if (toggleKeys.has(entry.key) && !['true', 'false'].includes(entry.value)) throw new Error(t('Некорректная настройка интерфейса.'))
         if (['arena-atlas:music-volume', 'arena-atlas:ui:music-volume'].includes(entry.key) &&
           (!entry.value.trim() || !Number.isFinite(Number(entry.value)) || Number(entry.value) < 0 || Number(entry.value) > 100)) throw new Error(t('Некорректная громкость.'))
         if (entry.key === cabinetLandscapeStorageKey && !isStoredCabinetLandscapeId(entry.value)) throw new Error(t('Неподдерживаемый пейзаж.'))
       }
     } catch (issue) {
-      throw new Error(`${t('Не удалось проверить запись')} «${entry.key}». ${issue instanceof Error ? issue.message : t('Данные повреждены.')}`)
+      throw new Error(`${t('Не удалось проверить запись')} «${entry.key}». ${issue instanceof Error ? t(issue.message) : t('Данные повреждены.')}`)
     }
+  }
+  if (selectedProjectKey !== undefined && !values.has(selectedProjectKey)) {
+    throw new Error(t('Выбранный проект отсутствует в общей копии.'))
   }
   const active = values.get(activeKey)
   if (active !== undefined && active !== '' && active !== referenceId && !worlds.has(active)) throw new Error(t('Выбранный мир отсутствует в общей копии.'))
@@ -152,7 +161,7 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
   return {
     createdAt: '', worlds: [...worlds].map(([id, world]) => ({ id, name: world.name, calendars: world.calendars.length,
       characters: world.characters?.length ?? 0, events: world.events?.length ?? 0 })),
-    referenceName: reference?.name ?? null, books, cards, links, names, settings, music: null,
+    referenceName: reference?.name ?? null, books, cards, links, names, projects, settings, music: null,
   }
 }
 

@@ -1,9 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
-import { isWallObject, parseWallObjects, wallObjectsKey, type WallObject } from '../domain/wallObjects.ts'
+import { isWallObject, wallObjectsKey, type WallObject } from '../domain/wallObjects.ts'
+import { defaultProject, encodeWallProject, readStoredWall, wallProjectKey, type WallProject } from './wallProjects.ts'
 
 const historyLimit = 50
 type WallStorage = Pick<Storage, 'getItem' | 'setItem'>
 type WallState = {
+  project: WallProject
   objects: WallObject[]
   past: WallObject[][]
   future: WallObject[][]
@@ -12,13 +14,12 @@ type WallState = {
 }
 type Change = { put: WallObject } | { remove: string } | 'undo' | 'redo'
 
-export function readWallState(storage?: WallStorage): WallState {
+export function readWallState(storage?: WallStorage, project: WallProject = defaultProject): WallState {
   try {
-    const raw = (storage ?? localStorage).getItem(wallObjectsKey)
-    return { objects: raw === null ? [] : parseWallObjects(raw), past: [], future: [], raw, error: '' }
+    return { ...readStoredWall(project.id, storage ?? localStorage), past: [], future: [], error: '' }
   } catch {
     // An unreadable wall must never be overwritten by a new empty one.
-    return { objects: [], past: [], future: [], raw: undefined, error: 'Не удалось прочитать объекты стены.' }
+    return { project, objects: [], past: [], future: [], raw: undefined, error: 'Не удалось прочитать объекты стены.' }
   }
 }
 
@@ -37,6 +38,9 @@ export function changeWallState(state: WallState, change: Change, storage?: Wall
     if ('put' in change) {
       if (!isWallObject(change.put)) return { ...state, error: 'Не удалось сохранить изменения на стене.' }
       const index = items.findIndex(item => item.id === change.put.id)
+      if (index >= 0 && JSON.stringify(items[index]) === JSON.stringify(change.put)) {
+        return state.error ? { ...state, error: '' } : state
+      }
       items[index < 0 ? items.length : index] = change.put
     } else {
       const index = items.findIndex(item => item.id === change.remove)
@@ -47,27 +51,30 @@ export function changeWallState(state: WallState, change: Change, storage?: Wall
   }
 
   try {
-    const raw = JSON.stringify({ version: 1, objects: next.objects })
-    if (raw === state.raw) return state
+    const key = wallProjectKey(state.project.id)
+    const project = key === wallObjectsKey ? defaultProject : { ...state.project, updatedAt: new Date().toISOString() }
+    const raw = project.updatedAt === null ? JSON.stringify({ version: 1, objects: next.objects })
+      : encodeWallProject(project.name, next.objects, project.updatedAt)
     const target = storage ?? localStorage
-    if (target.getItem(wallObjectsKey) !== state.raw) {
+    if (target.getItem(key) !== state.raw) {
       return { ...state, error: 'Стена изменилась в другой вкладке. Обновите страницу.' }
     }
-    target.setItem(wallObjectsKey, raw)
-    return { ...next, raw, error: '' }
+    target.setItem(key, raw)
+    return { ...next, project, raw, error: '' }
   } catch {
     return { ...state, error: 'Не удалось сохранить изменения на стене.' }
   }
 }
 
-export function useWallObjects() {
-  const [state, setState] = useState(() => readWallState())
+export function useWallObjects(project: WallProject = defaultProject) {
+  const [state, setState] = useState(() => readWallState(undefined, project))
   const current = useRef(state)
   const actions = useMemo(() => {
     // Both panes can commit in the same event before React renders again.
     function commit(change: Change) {
       current.current = changeWallState(current.current, change)
       setState(current.current)
+      return current.current.error
     }
     return {
       put: (item: WallObject) => commit({ put: item }),

@@ -20,22 +20,32 @@ function openRestoredAtlas() {
   window.location.reload()
 }
 
-/** onRestored should reload or remount all consumers, since they keep data in React state. */
-export function AtlasBackupTools({ onRestored }: { onRestored?: () => void } = {}) {
+type PreparedBackup = { json: string; preview: FullAtlasBackupPreview }
+type AtlasBackupToolsProps = {
+  initialBackup?: PreparedBackup
+  onCancel?: () => void
+  onLockChange?: (locked: boolean) => void
+  /** Reload or remount all consumers, since they keep data in React state. */
+  onRestored?: () => void
+}
+
+export function AtlasBackupTools({ initialBackup, onCancel, onLockChange, onRestored }: AtlasBackupToolsProps = {}) {
   const headingId = useId()
   const inputId = useId()
   const reloadHeadingId = useId()
   const fileInput = useRef<HTMLInputElement>(null)
   const reloadDialog = useRef<HTMLDialogElement>(null)
   const [pasted, setPasted] = useState('')
-  const [prepared, setPrepared] = useState<{ json: string; preview: FullAtlasBackupPreview } | null>(null)
+  const [prepared, setPrepared] = useState<PreparedBackup | null>(initialBackup ?? null)
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [restored, setRestored] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [recovery, setRecovery] = useState('')
+  const [recoveryRequested, setRecoveryRequested] = useState(false)
   const disabled = busy || restored || Boolean(recovery)
+  useLayoutEffect(() => { onLockChange?.(disabled) }, [disabled, onLockChange])
   useLayoutEffect(() => {
     if (restored && reloadDialog.current && !reloadDialog.current.open) reloadDialog.current.showModal()
   }, [restored])
@@ -80,33 +90,39 @@ export function AtlasBackupTools({ onRestored }: { onRestored?: () => void } = {
     try { onRestored?.() }
     catch { /* The restore succeeded; the reload button remains available. */ }
   }
-  const preview = prepared?.preview
+  const preview = initialBackup && recovery ? undefined : prepared?.preview
 
-  return <section className="atlas-backup-tools" aria-labelledby={headingId} aria-busy={busy}>
-    <h3 id={headingId}>{t('Общая резервная копия Атласа')}</h3>
-    <p>{t('Один файл сохраняет все миры, независимый справочник, книги, рабочий стол, базу имён, настройки, пейзаж и вашу музыку.')}</p>
-    <div className="atlas-backup-actions">
-      <button type="button" disabled={disabled} onClick={() => void download()}>{t('Скачать весь Атлас')}</button>
-      <button type="button" disabled={disabled} onClick={() => fileInput.current?.click()}>{busy ? t('Подождите…') : t('Загрузить общую копию')}</button>
-      <input ref={fileInput} type="file" hidden disabled={disabled} accept=".json,application/json" onChange={event => void chooseFile(event)} />
-    </div>
-    <details className="atlas-backup-paste"><summary>{t('Вставить JSON общей копии')}</summary>
-      <label htmlFor={inputId}>{t('Текст общей копии Атласа')}</label>
-      <textarea id={inputId} rows={6} value={pasted} disabled={disabled} spellCheck={false} onChange={event => {
-        setPasted(event.currentTarget.value); setPrepared(null); setConfirmed(false); setError(''); setMessage('')
-      }} />
-      <button type="button" disabled={disabled || !pasted.trim()} onClick={() => {
-        try { prepare(pasted) }
-        catch (issue) { setError(issue instanceof Error ? t(issue.message) : t('Не удалось прочитать общую копию. Проверьте JSON-файл.')) }
-      }}>{t('Проверить общую копию')}</button>
-    </details>
+  return <section className="atlas-backup-tools" aria-labelledby={initialBackup ? undefined : headingId} aria-busy={busy}>
+    {!initialBackup && <>
+      <h3 id={headingId}>{t('Общая резервная копия Атласа')}</h3>
+      <p>{t('Один файл сохраняет все миры, независимый справочник, книги, рабочий стол, базу имён, настройки, пейзаж и вашу музыку.')}</p>
+      <div className="atlas-backup-actions">
+        <button type="button" disabled={disabled} onClick={() => void download()}>{t('Скачать весь Атлас')}</button>
+        <button type="button" disabled={disabled} onClick={() => fileInput.current?.click()}>{busy ? t('Подождите…') : t('Загрузить общую копию')}</button>
+        <input ref={fileInput} type="file" hidden disabled={disabled} accept=".json,application/json" onChange={event => void chooseFile(event)} />
+      </div>
+      <details className="atlas-backup-paste"><summary>{t('Вставить JSON общей копии')}</summary>
+        <label htmlFor={inputId}>{t('Текст общей копии Атласа')}</label>
+        <textarea id={inputId} rows={6} value={pasted} disabled={disabled} spellCheck={false} onChange={event => {
+          setPasted(event.currentTarget.value); setPrepared(null); setConfirmed(false); setError(''); setMessage('')
+        }} />
+        <button type="button" disabled={disabled || !pasted.trim()} onClick={() => {
+          try { prepare(pasted) }
+          catch (issue) { setError(issue instanceof Error ? t(issue.message) : t('Не удалось прочитать общую копию. Проверьте JSON-файл.')) }
+        }}>{t('Проверить общую копию')}</button>
+      </details>
+    </>}
     {error && <p className="atlas-backup-error" role="alert">{error}</p>}
     {message && <p className="atlas-backup-status" role="status">{message}</p>}
     {recovery && <div className="atlas-backup-recovery">
       <p>{t('Исходная копия подготовлена до начала восстановления. Сохраните её, прежде чем закрывать страницу.')}</p>
-      <button type="button" onClick={() => downloadJson(recovery, 'atlas-recovery-before-restore.json')}>{t('Скачать исходную копию для восстановления')}</button>
+      <button type="button" onClick={() => {
+        downloadJson(recovery, 'atlas-recovery-before-restore.json')
+        setRecoveryRequested(true)
+      }}>{t('Скачать исходную копию для восстановления')}</button>
     </div>}
-    {restored && <dialog ref={reloadDialog} className="atlas-backup-reload-dialog" aria-labelledby={reloadHeadingId} onCancel={event => { event.preventDefault(); event.stopPropagation() }}>
+    {initialBackup && (restored || recoveryRequested) && <button type="button" className="atlas-backup-reload" onClick={() => window.location.reload()}>{t('Обновить страницу')}</button>}
+    {restored && !initialBackup && <dialog ref={reloadDialog} className="atlas-backup-reload-dialog" aria-labelledby={reloadHeadingId} onCancel={event => { event.preventDefault(); event.stopPropagation() }}>
       <h3 id={reloadHeadingId}>{t('Атлас восстановлен')}</h3>
       <p>{t('Обновите страницу, чтобы открыть восстановленные данные.')}</p>
       <button type="button" className="atlas-backup-reload" autoFocus onClick={openRestoredAtlas}>{t('Обновить страницу')}</button>
@@ -115,6 +131,7 @@ export function AtlasBackupTools({ onRestored }: { onRestored?: () => void } = {
       <h4>{t('Предварительный просмотр')}</h4>
       <p>{t('Дата копии')}: {new Date(preview.createdAt).toLocaleString()}</p>
       <dl>
+        <div><dt>{t('Проектов в копии')}</dt><dd>{preview.projects}</dd></div>
         <div><dt>{t('Миров в копии')}</dt><dd>{preview.worlds.length}</dd></div>
         <div><dt>{t('Независимый справочник')}</dt><dd>{preview.referenceName ?? t('Нет сохранённых записей')}</dd></div>
         <div><dt>{t('Книги')}</dt><dd>{preview.books}</dd></div>
@@ -128,15 +145,18 @@ export function AtlasBackupTools({ onRestored }: { onRestored?: () => void } = {
         <strong>{world.name}</strong> — {t('Календари')}: {world.calendars}; {t('Персонажи')}: {world.characters}; {t('События')}: {world.events}
       </li>)}</ul>}
       {preview.worlds.length > 20 && <p>{t('Показаны первые 20 миров. Будут восстановлены все миры из копии.')}</p>}
-      <p className="atlas-backup-replace-warning">{t('Полное восстановление заменит текущие миры, справочник, книги, стол, базу имён, настройки и музыку данными из копии. Отсутствующие в копии данные будут удалены из Атласа.')}</p>
+      <p className="atlas-backup-replace-warning">
+        {t('Полное восстановление заменит текущие миры, справочник, книги, стол, базу имён, настройки и музыку данными из копии. Отсутствующие в копии данные будут удалены из Атласа.')}{' '}
+        {t('Проекты также будут заменены данными из копии.')}
+      </p>
       <label className="atlas-backup-confirm"><input type="checkbox" checked={confirmed} disabled={disabled} onChange={event => setConfirmed(event.currentTarget.checked)} />
         <span>{t('Понимаю, что текущие данные Атласа будут полностью заменены этой копией.')}</span>
       </label>
       <div className="atlas-backup-actions">
-        <button type="button" className="atlas-backup-replace" disabled={disabled || !confirmed} onClick={() => void restore()}>{t('Заменить текущий Атлас')}</button>
-        <button type="button" disabled={disabled} onClick={() => { setPrepared(null); setConfirmed(false) }}>{t('Отмена')}</button>
+        <button type="button" className="atlas-backup-replace" disabled={disabled || !confirmed} onClick={() => void restore()}>{initialBackup && busy ? t('Подождите…') : t('Заменить текущий Атлас')}</button>
+        <button type="button" disabled={disabled} onClick={() => { setPrepared(null); setConfirmed(false); onCancel?.() }}>{t('Отмена')}</button>
       </div>
     </section>}
-    <p className="atlas-backup-note">{t('Общая копия: до 64 МБ, ваша музыка: MP3 до 20 МБ. Старые копии миров загружайте отдельно в разделе копий миров.')}</p>
+    {!initialBackup && <p className="atlas-backup-note">{t('Общая копия: до 64 МБ, ваша музыка: MP3 до 20 МБ. Старые копии миров загружайте отдельно в разделе копий миров.')}</p>}
   </section>
 }

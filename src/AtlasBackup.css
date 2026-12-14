@@ -28,3 +28,60 @@
 .atlas-backup-reload-dialog::backdrop { background: #152119b8; }
 .atlas-backup-reload-dialog button { padding: .7rem 1rem; background: #234b34; color: #fff0ce; border: 1px solid #a58a58; border-radius: .25rem; cursor: pointer; }
 @media (max-width: 600px) { .atlas-backup-actions > button { width: 100%; } .atlas-backup-preview { padding: .7rem; } }
+
+.atlas-wall .atlas-backup-tools {
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+  font-size: .875rem;
+}
+.atlas-wall :is(.atlas-backup-preview, .atlas-backup-recovery) {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+.atlas-wall .atlas-backup-preview h4 { margin: 0 0 4px; font-size: 1rem; }
+.atlas-wall .atlas-backup-preview h4 + p { margin: 0; color: var(--subtle); }
+.atlas-wall .atlas-backup-preview dl {
+  background: #191b23;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 6px 12px;
+}
+.atlas-wall .atlas-backup-preview dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(48%);
+  gap: 8px;
+}
+.atlas-wall .atlas-backup-preview dt { color: #c7ccda; }
+.atlas-wall .atlas-backup-preview dd { text-align: right; font-variant-numeric: tabular-nums; }
+.atlas-wall .atlas-backup-preview ul { max-height: 8rem; padding-left: 1rem; scrollbar-width: thin; }
+.atlas-wall .atlas-backup-replace-warning {
+  color: #ffc5bc;
+  background: #381f25;
+  border: 1px solid #683940;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-weight: 500;
+}
+.atlas-wall .atlas-backup-confirm input { accent-color: var(--accent); margin: .12rem 0 0; }
+.atlas-wall .atlas-backup-actions { margin: 0; }
+.atlas-wall .atlas-backup-tools button {
+  flex: auto;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #464b5c;
+  background: #2a2d37;
+  color: #eef2fc;
+  font: inherit;
+  font-weight: 600;
+}
+.atlas-wall .atlas-backup-tools button:enabled:hover { background: #353946; }
+.atlas-wall .atlas-backup-tools .atlas-backup-replace { background: #a63c43; border-color: #c75b60; color: white; }
+.atlas-wall .atlas-backup-tools .atlas-backup-replace:enabled:hover { background: #bd464d; }
+.atlas-wall .atlas-backup-tools button:focus-visible { outline-color: var(--accent); }
+.atlas-wall .atlas-backup-tools .atlas-backup-error { color: #ffb4b0; margin: 0 0 14px; }
+.atlas-wall .atlas-backup-status { color: #a3e3c0; }
+.atlas-wall .atlas-backup-reload { margin-top: 12px; }

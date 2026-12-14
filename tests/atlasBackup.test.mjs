@@ -5,6 +5,8 @@ import { AtlasBackupRestoreError, exportFullAtlasBackup, fullAtlasBackupByteLimi
 import { standardYear } from '../src/domain/calendar.ts'
 import { emptyLore } from '../src/domain/lore.ts'
 import { wallObjectsKey } from '../src/domain/wallObjects.ts'
+import { activateWallProject, activeWallProject, activeWallProjectKey, createWallProject, wallProjectKey } from '../src/data/wallProjects.ts'
+import { checkedModulesKey, wallModules } from '../src/domain/wallModules.ts'
 import { setInterfaceLanguage, t } from '../src/i18n.ts'
 
 const worldKey = 'arena-atlas:timeline:v1:fixture-world'
@@ -35,6 +37,7 @@ function values(name = 'Тестовый мир') {
     ['arena-atlas:selection:v1', JSON.stringify({ id: 'fixture-world', calendarIndex: 0 })],
     ['arena-atlas:ui:language', 'en'], ['arena-atlas:ui:large-text', 'true'], ['arena-atlas:ui:music-animation', 'false'],
     ['arena-atlas:ui:wall-grid', 'true'], ['arena-atlas:ui:wall-axes', 'false'],
+    [checkedModulesKey, '["wall","items"]'],
     ['arena-atlas:cabinet-landscape:v1', 'world-portal'],
     ['arena-atlas:music-volume', '27'], ['arena-atlas:ui:music-volume', '40'],
   ])
@@ -106,6 +109,45 @@ test('full restore replaces all Atlas families with original IDs and removes abs
   assert.equal(music.track.name, 'author.mp3')
   assert.deepEqual(await music.track.arrayBuffer(), await track().arrayBuffer())
   assert.equal(storage.writes.every(([, key]) => key.startsWith('arena-atlas:')), true)
+})
+
+test('full backup preserves empty and complete module lists and accepts earlier backups without module marks', async () => {
+  for (const marks of [undefined, [], wallModules.map(([id]) => id)]) {
+    const original = values()
+    if (marks) original.set(checkedModulesKey, JSON.stringify(marks))
+    else original.delete(checkedModulesKey)
+    const music = memoryMusic()
+    const json = await exportFullAtlasBackup({ storage: memoryStorage(original), music })
+    const storage = memoryStorage(values())
+    await restoreFullAtlasBackup(json, { storage, music })
+    assert.deepEqual(storage.data, original)
+  }
+})
+
+test('full backup round-trips wall projects and refuses invalid IDs, payloads and dangling selections', async () => {
+  const storage = memoryStorage(values()), music = memoryMusic()
+  const selected = createWallProject('Хроники', [{ id: 'a', kind: 'note', text: 'Идея', x: 0, y: 5 }], storage)
+  createWallProject('Второй', [], storage)
+  activateWallProject(selected, storage)
+  const json = await exportFullAtlasBackup({ storage, music })
+  assert.equal(previewFullAtlasBackup(json).projects, 3)
+  const restored = memoryStorage()
+  await restoreFullAtlasBackup(json, { storage: restored, music })
+  assert.deepEqual(restored.data, storage.data)
+  assert.deepEqual(activeWallProject(restored), selected)
+  const key = wallProjectKey(selected.id)
+  const invalid = [
+    edit(json, b => { b.storage.find(e => e.key === key).key = 'arena-atlas:wall:project:v1:other' }),
+    edit(json, b => { b.storage.find(e => e.key === key).value = '{}' }),
+    edit(json, b => { b.storage.find(e => e.key === activeWallProjectKey).value = crypto.randomUUID() }),
+    edit(json, b => { b.storage.find(e => e.key === activeWallProjectKey).value = 'invalid' }),
+  ]
+  for (const input of invalid) {
+    const target = memoryStorage()
+    assert.throws(() => previewFullAtlasBackup(input))
+    await assert.rejects(restoreFullAtlasBackup(input, { storage: target, music }))
+    assert.equal(target.writes.length, 0)
+  }
 })
 
 test('empty full backup resets Atlas data and uploaded music, retaining other applications', async () => {
@@ -245,6 +287,7 @@ test('broken timelines, study references, wall objects, names, preferences and w
     ['arena-atlas:selection:v1', JSON.stringify({ id: 'fixture-world', calendarIndex: 100 })],
     ['arena-atlas:active-world:v1', 'missing'], ['arena-atlas:ui:language', 'unknown'],
     ['arena-atlas:ui:wall-grid', 'bad'], ['arena-atlas:ui:wall-axes', '1'],
+    [checkedModulesKey, 'not-json'], [checkedModulesKey, 'true'], [checkedModulesKey, '["missing"]'], [checkedModulesKey, '["wall","wall"]'],
     ['arena-atlas:music-volume', 'NaN'], ['arena-atlas:cabinet-landscape:v1', 'missing'],
     [worldKey, JSON.stringify({ ...world(), version: 2 })],
   ]

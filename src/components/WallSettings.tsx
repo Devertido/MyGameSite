@@ -1,30 +1,17 @@
 import { useRef } from 'react'
 import { version } from '../../package.json'
 import type { useInterfacePreferences } from '../data/uiPreferences'
+import { wallModules } from '../domain/wallModules'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
 import './WallModules.css'
 
-const modules = [
-  ['Стена', 'compass'],
-  ['Игровое поле', 'desk'],
-  ['Хронология', 'hourglass'],
-  ['Персонаж', 'person'],
-  ['Заклинания и способности', 'spark'],
-  ['Дерево диалогов', 'tree'],
-  ['Бестиарий', 'paw'],
-  ['Фракции', 'flag'],
-  ['События', 'calendar'],
-  ['Классы', 'swords'],
-  ['Культура', 'temple'],
-  ['Предметы', 'gem'],
-] as const
-
 export type WallSettingsProps = ReturnType<typeof useInterfacePreferences>
 
-export function WallSettings({ preferences, setPreference, error }: WallSettingsProps) {
+export function WallSettings({ preferences, setPreference, error, onProjects }: WallSettingsProps & { onProjects: () => void }) {
   const menu = useRef<HTMLElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
+  const { checkedModules } = preferences
 
   function openSettings() {
     menu.current?.hidePopover()
@@ -49,6 +36,11 @@ export function WallSettings({ preferences, setPreference, error }: WallSettings
 
     <nav ref={menu} id="wall-menu" popover="auto" aria-label={t('Настройки')}>
       <header><strong>{t('Настройки')}</strong><small>{version}</small></header>
+      <button onClick={() => { menu.current?.hidePopover(); onProjects() }} aria-haspopup="dialog">
+        <StudyIcon name="library" />
+        {t('Мои проекты')}
+        <StudyIcon name="chevron" />
+      </button>
       <button onClick={openSettings} aria-haspopup="dialog">
         <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
           <path d="M3 7h4m6 0h8M3 17h8m6 0h4" /><circle cx="10" cy="7" r="3" /><circle cx="14" cy="17" r="3" />
@@ -98,10 +90,17 @@ export function WallSettings({ preferences, setPreference, error }: WallSettings
         <section className="wall-modules" aria-labelledby="wall-modules-title">
           <h3 id="wall-modules-title">{t('Список модулей')}</h3>
           <ol>
-            {modules.map(([name, icon]) => (
-              <li key={name} aria-current={name === 'Стена' ? 'true' : undefined}>
-                <StudyIcon name={icon} />
-                {t(name)}
+            {wallModules.map(([id, name, icon], index) => (
+              <li key={id} aria-current={id === 'wall' ? 'true' : undefined}>
+                <label>
+                  <span className="wall-module-number" aria-hidden="true">{index + 1}</span>
+                  <StudyIcon name={icon} />
+                  <span>{t(name)}</span>
+                  <input type="checkbox" value={id} checked={checkedModules.includes(id)}
+                    onChange={event => setPreference('checkedModules', event.target.checked
+                      ? [...checkedModules, id]
+                      : checkedModules.filter(key => key !== id))} />
+                </label>
               </li>
             ))}
           </ol>

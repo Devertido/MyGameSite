@@ -36,7 +36,7 @@ type LayerProps = {
   ruler: Ruler | null
 }
 
-export function WallLayer({ view, center, objects, draft, selected, ruler }: LayerProps) {
+export const WallLayer = memo(function WallLayer({ view, center, objects, draft, selected, ruler }: LayerProps) {
   const x = center.x - view.x * view.zoom
   const y = center.y + view.y * view.zoom
   return <svg className="wall-layer" width="100%" height="100%">
@@ -54,9 +54,11 @@ export function WallLayer({ view, center, objects, draft, selected, ruler }: Lay
       </text>
     </g>}
   </svg>
-}
+})
 
-export function NoteEditor({ note, onSave, onCancel }: { note: Note; onSave: (value: Note) => void; onCancel: () => void }) {
+export function NoteEditor({ note, error, onSave, onCancel }: {
+  note: Note; error: string; onSave: (value: Note) => void; onCancel: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [text, setText] = useState(note.text)
   useEffect(() => { dialog.current?.showModal() }, [])
@@ -68,6 +70,7 @@ export function NoteEditor({ note, onSave, onCancel }: { note: Note; onSave: (va
       <label>{t('Заметка')}
         <textarea autoFocus rows={6} value={text} onChange={event => setText(event.target.value)} />
       </label>
+      {error && <p role="alert">{t(error)}</p>}
       <footer>
         <button type="button" onClick={onCancel}>{t('Отмена')}</button>
         <button type="submit" disabled={!text.trim()}>{t('Сохранить')}</button>

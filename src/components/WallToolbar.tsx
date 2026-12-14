@@ -62,7 +62,7 @@ export function WallToolbar({ tool, onTool, split, onSplit, undo, redo, canUndo,
       {expanded && t('Инструменты стены')}
     </button>
     <div id="wall-tool-list" onClick={() => { if (expanded && window.innerWidth <= 640) setExpanded(false) }}>
-      <button onClick={onSplit} aria-pressed={split} aria-label={splitLabel} title={splitLabel}>
+      <button onClick={() => { setExpanded(false); onSplit() }} aria-pressed={split} aria-label={splitLabel} title={splitLabel}>
         <Icon name={split ? 'merge' : 'split'} />
         {expanded && splitLabel}
       </button>

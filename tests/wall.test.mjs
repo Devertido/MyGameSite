@@ -1,6 +1,34 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { gridStep, initialView, maxZoom, minZoom, moveView, worldPoint, zoomView } from '../src/domain/wall.ts'
+import {
+  gridStep, initialView, maxZoom, minZoom, moveView, paneOffset, singlePane, splitBounds, toggleSplit, worldPoint, zoomView,
+} from '../src/domain/wall.ts'
+
+test('Перегородка не скрывает ни одну часть стены даже на узком экране', () => {
+  assert.deepEqual(splitBounds(1200, 0.5), { min: 240, max: 960, position: 600 })
+  assert.equal(splitBounds(1200, 0.625).position, 750)
+  assert.equal(splitBounds(320, -1).position, 112)
+  assert.equal(splitBounds(320, 2).position, 208)
+})
+
+test('При разделении сохраняется вид, при объединении остаётся активная часть', () => {
+  const left = { x: 250, y: -15, zoom: 2.5 }
+  const both = toggleSplit({ ...singlePane, left, ratio: 0.6 })
+  assert.deepEqual(both.right, left)
+  const right = moveView(both.right, { x: 150, y: -50 })
+  assert.deepEqual(toggleSplit({ ...both, right }), { ...singlePane, left, ratio: 0.6 })
+  assert.deepEqual(toggleSplit({ ...both, right, active: 'right' }), { ...singlePane, left: right, ratio: 0.6 })
+})
+
+test('Координаты мыши и центр масштабирования учитывают положение правой части', () => {
+  for (const left of [300, 600, 960]) {
+    const center = { x: (1200 - left) / 2, y: 400 }
+    const cursor = { x: left + center.x + 50, y: center.y - 40 }
+    const offset = paneOffset(cursor, left, center)
+    assert.deepEqual(offset, { x: 50, y: -40 })
+    assert.deepEqual(worldPoint(zoomView(initialView, 2, offset), offset), { x: 50, y: 40 })
+  }
+})
 
 test('Стена открывается в начале координат, X растёт вправо, Y вверх', () => {
   assert.deepEqual(initialView, { x: 0, y: 0, zoom: 1 })
