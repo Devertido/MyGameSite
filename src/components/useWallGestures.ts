@@ -206,6 +206,7 @@ export function useWallGestures({ active, readOnly, activate, view, setView, lef
 
   return {
     coordinates: cursor ? worldPoint(view, cursor) : view,
+    select,
     layer: { draft, selected: active && tool === 'select' ? selected : null, ruler },
     handlers: {
       ref: surface, onPointerDown: start, onPointerMove: move, onPointerUp: end, onLostPointerCapture: cancel,

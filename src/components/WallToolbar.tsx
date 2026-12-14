@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { t } from '../i18n'
 import './WallToolbar.css'
 
@@ -26,6 +26,16 @@ type WallToolbarProps = {
 }
 
 const icons = {
+  zoomIn: 'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 6 6M6 10h8m-4-4v8',
+  zoomOut: 'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 6 6M6 10h8',
+  center: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 1v6m0 10v6M1 12h6m10 0h6',
+  labels: 'M4 8V4h16v4m-8-4v16m-4 0h8',
+  restore: 'M3 4v6h6M3 10a9 9 0 1 1 2 8',
+  open: 'M13 4h7v7m0-7L10 14M9 5H4v15h15v-5',
+  clear: 'M5 5l14 14M5 19 19 5',
+  reverse: 'M4 8h16l-4-4M20 16H4l4 4',
+  copy: 'M9 9h12v12H9ZM5 15H3V3h12v2',
+  trash: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
   expand: 'M6 6l6 6-6 6m7-12 6 6-6 6',
   collapse: 'M18 6l-6 6 6 6M11 6l-6 6 6 6',
   split: 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM12 4v16',
@@ -46,6 +56,36 @@ function Icon({ name }: { name: keyof typeof icons }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={icons[name]} />
   </svg>
+}
+
+type ContextAction = {
+  icon: keyof typeof icons
+  label: string
+  run: () => void
+  pressed?: boolean
+  disabled?: boolean
+}
+
+export function ContextTools({ title, actions }: { title: string; actions: ContextAction[] }) {
+  const [expanded, setExpanded] = useState(false)
+  const id = useId()
+  const toggle = t(expanded ? 'Свернуть инструменты' : 'Раскрыть инструменты')
+  return <div className="wall-panel wall-toolbar context-tools" role="group" aria-label={t(title)}
+    onKeyDown={event => { if (event.key === 'Escape') setExpanded(false) }}>
+    <button type="button" aria-controls={id} aria-expanded={expanded} title={toggle} aria-label={toggle}
+      onClick={() => setExpanded(!expanded)}>
+      <Icon name={expanded ? 'collapse' : 'expand'} />
+      {expanded && t(title)}
+    </button>
+    <div className="context-actions" id={id}>
+      {actions.map(({ icon, label, run, pressed, disabled }) =>
+        <button type="button" key={label} title={t(label)} aria-label={t(label)} aria-pressed={pressed}
+          disabled={disabled} onClick={() => { run(); if (window.innerWidth <= 640) setExpanded(false) }}>
+          <Icon name={icon} />
+          {expanded && t(label)}
+        </button>)}
+    </div>
+  </div>
 }
 
 export function WallToolbar({ tool, onTool, onSplit, undo, redo, canUndo, canRedo }: WallToolbarProps) {

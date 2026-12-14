@@ -18,7 +18,7 @@ import { WorkspacePanes } from './WorkspacePanes'
 import { MarkdownPageEditor } from './MarkdownPageEditor'
 import { MarkdownGraph } from './MarkdownGraph'
 import { useWallLayout } from './useWallLayout'
-import { WallToolbar, type WallTool } from './WallToolbar'
+import { ContextTools, WallToolbar, type WallTool } from './WallToolbar'
 import { useWallGestures, type PaneProps } from './useWallGestures'
 import './Wall.css'
 
@@ -127,10 +127,25 @@ function Coordinates({ point, center, onJump }: { point: Point; center: Point; o
   </>
 }
 
-function WallViewport(props: PaneProps & { grid: boolean; axes: boolean }) {
+function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool: (tool: WallTool) => void; onSplit: () => void }) {
   const { grid, axes, center, left, view, active, tool, wall, setView } = props
-  const { coordinates, handlers, layer } = useWallGestures(props)
+  const { coordinates, handlers, layer, select } = useWallGestures(props)
+  const item = wall.objects.find(object => object.id === layer.selected)
   return <>
+    {active && !props.readOnly && (item ? <ContextTools title="Инструменты объекта" actions={[
+      ...(item.kind === 'note' ? [{ icon: 'pen' as const, label: 'Изменить текст заметки', run: () => props.edit(item) }] : []),
+      ...(item.kind === 'arrow' ? [{ icon: 'reverse' as const, label: 'Развернуть стрелку',
+        run: () => wall.put({ ...item, points: [...item.points].reverse() }) }] : []),
+      { icon: 'copy', label: 'Создать копию объекта', run: () => {
+        const id = crypto.randomUUID()
+        if (!wall.put({ ...item, id, x: item.x + 24 / view.zoom, y: item.y - 24 / view.zoom })) select(id)
+      } },
+      { icon: 'trash', label: 'Удалить объект со стены', run: () => { if (!wall.remove(item.id)) select(null) } },
+      { icon: 'clear', label: 'Снять выделение', run: () => select(null) },
+      { icon: 'undo', label: 'Отменить действие', disabled: !wall.canUndo, run: wall.undo },
+      { icon: 'redo', label: 'Повторить действие', disabled: !wall.canRedo, run: wall.redo },
+    ]} /> : <WallToolbar tool={tool} onTool={props.onTool} onSplit={props.onSplit}
+      undo={wall.undo} redo={wall.redo} canUndo={wall.canUndo} canRedo={wall.canRedo} />)}
     <div className="wall-surface" {...handlers} tabIndex={0} role="region"
       aria-label={t('Стена')} data-tool={tool}
       style={{ left, width: center.x * 2 }}>
@@ -172,9 +187,7 @@ function WallWorkspace({ settings, project, active, readOnly, onActivate, onSpli
       left={0} center={{ x: width / 2, y: height / 2 }} view={layout.left}
       setView={update => setLayout(state => ({ ...state, left: update(state.left) }))}
       grid={settings.preferences.wallGrid} axes={settings.preferences.wallAxes}
-      wall={wall} tool={readOnly ? 'pan' : tool} edit={edit} />
-    {!readOnly && <WallToolbar tool={tool} onTool={setTool} onSplit={onSplit}
-      undo={wall.undo} redo={wall.redo} canUndo={wall.canUndo} canRedo={wall.canRedo} />}
+      wall={wall} tool={readOnly ? 'pan' : tool} edit={edit} onTool={setTool} onSplit={onSplit} />
     {note && <NoteEditor note={note} error={wall.error} onCancel={() => edit(null)} onSave={value => {
       if (wall.put(value)) return
       edit(null)
@@ -194,7 +207,7 @@ export function Wall(settings: WallSettingsProps) {
     return makePane('main', { id: 'main-initial', item: wall ? { kind: 'wall', id: wall.id } : null })
   })
   const [activePane, setActivePane] = useState('main')
-  const [markdownToolbarHost, setMarkdownToolbarHost] = useState<HTMLDivElement | null>(null)
+  const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null)
   const [drafts, setDrafts] = useState<Record<string, { title: string; body: string }>>({})
   const [pages, setPages] = useState(() => {
     try { return readMarkdownPages() } catch { return [] }
@@ -371,7 +384,7 @@ export function Wall(settings: WallSettingsProps) {
 
   return <main className="atlas-wall" data-theme={theme.id} data-color-scheme={theme.scheme} data-surface={theme.surface}
     data-active-document={focusedItem?.kind} aria-label={t('Стена')}>
-    <div ref={setMarkdownToolbarHost} />
+    <div ref={setToolbarHost} />
     <header className="wall-header">
       <h1 className="wall-title">
         <span className="wall-brand-star" aria-hidden="true"><svg viewBox="0 0 32 32">
@@ -516,7 +529,10 @@ export function Wall(settings: WallSettingsProps) {
       }}
       render={pane => {
         const current = currentPaneItem(pane)
-        if (current?.kind === 'graph') return <MarkdownGraph pages={projectPages} onOpen={id => {
+        if (current?.kind === 'graph') return <MarkdownGraph key={pane.activeTab} pages={projectPages}
+          storageKey={`arena-atlas:graph:v1:${vaultId}:${pane.activeTab}`}
+          toolbarHost={activePane === pane.id ? toolbarHost : null}
+          onActivate={() => setActivePane(pane.id)} onOpen={id => {
           const page = projectPages.find(item => item.path === id)
           if (page) openPage(page, pane.id, true)
         }} />
@@ -524,7 +540,7 @@ export function Wall(settings: WallSettingsProps) {
         const markdown = projectPages.find(item => current?.kind === 'page' && current.id === item.path)
         if (markdown) return <MarkdownPageEditor key={markdown.path} page={markdown} draft={drafts[markdown.path] ?? markdown}
           pages={projectPages} initialRead={pane.id !== 'main'} onOpen={next => openPage(next, pane.id)}
-          toolbarHost={activePane === pane.id ? markdownToolbarHost : null}
+          toolbarHost={activePane === pane.id ? toolbarHost : null}
           onDraft={(field, value) => setDrafts(previous => ({
             ...previous, [markdown.path]: { ...(previous[markdown.path] ?? markdown), [field]: value },
           }))}

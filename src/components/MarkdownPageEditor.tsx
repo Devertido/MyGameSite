@@ -168,7 +168,7 @@ export function MarkdownPageEditor({ page, draft, pages, initialRead, toolbarHos
       </div>
       <button type="submit" className="markdown-save">{t('Сохранить')}</button>
     </header>
-    {toolbarHost && createPortal(<div className="wall-panel markdown-format-bar" role="group" aria-label={t('Форматирование Markdown')}>
+    {toolbarHost && mode !== 'read' && createPortal(<div className="wall-panel markdown-format-bar" role="group" aria-label={t('Форматирование Markdown')}>
       <button type="button" aria-label={t('Отменить действие')} title={t('Отменить действие')} disabled={!history.past.length} onClick={() => step(false)}>↶</button>
       <button type="button" aria-label={t('Повторить действие')} title={t('Повторить действие')} disabled={!history.future.length} onClick={() => step(true)}>↷</button>
       {blockFormats.map(({ label, symbol, prefix }) =>

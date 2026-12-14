@@ -335,10 +335,22 @@
 @media (prefers-reduced-motion: reduce) {
   .wall-brand-star:hover svg { animation: none; }
 }
-.markdown-graph { position: absolute; inset: 0; }
+.markdown-graph {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+  overscroll-behavior: none;
+}
+.markdown-graph:active, .atlas-wall .markdown-graph-node:active { cursor: grabbing; }
+.atlas-wall .markdown-graph:focus-visible { outline-offset: -2px; }
 .markdown-graph > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .markdown-graph line { stroke: var(--subtle); opacity: .5; }
-.atlas-wall .markdown-graph-node {
+.markdown-graph line[data-highlight=true] { stroke: var(--accent); opacity: 1; }
+.atlas-wall .markdown-graph .markdown-graph-node {
+  cursor: grab;
   position: absolute;
   transform: translate(-50%, -50%);
   min-width: 24px;
@@ -364,10 +376,22 @@
   background: var(--glass-overlay, #fff);
   color: #202b3f;
 }
-.markdown-graph-node:is(:hover, :focus-visible) { z-index: 1; }
-.markdown-graph-node:is(:hover, :focus-visible) .markdown-graph-label { display: block; }
+.markdown-graph-node[aria-pressed=true] .markdown-graph-dot {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.markdown-graph-node:is(:hover, :focus-visible, [aria-pressed=true]) { z-index: 1; }
+.markdown-graph[data-labels=true] .markdown-graph-label,
+.markdown-graph-node:is(:hover, :focus-visible, [aria-pressed=true]) .markdown-graph-label { display: block; }
 .markdown-graph-empty { margin: 0; padding: 18px; color: var(--subtle); }
-.atlas-wall[data-active-document=graph] .wall-toolbar { display: none; }
+.context-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
 .atlas-wall .wall-project-trigger {
   gap: 6px;
   pointer-events: auto;
