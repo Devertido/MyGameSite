@@ -32,6 +32,7 @@ function values(name = 'Тестовый мир') {
     ['arena-atlas:active-world:v1', 'fixture-world'],
     ['arena-atlas:selection:v1', JSON.stringify({ id: 'fixture-world', calendarIndex: 0 })],
     ['arena-atlas:ui:language', 'en'], ['arena-atlas:ui:large-text', 'true'], ['arena-atlas:ui:music-animation', 'false'],
+    ['arena-atlas:ui:wall-grid', 'true'], ['arena-atlas:ui:wall-axes', 'false'],
     ['arena-atlas:cabinet-landscape:v1', 'world-portal'],
     ['arena-atlas:music-volume', '27'], ['arena-atlas:ui:music-volume', '40'],
   ])
@@ -240,6 +241,7 @@ test('broken timelines, study references, names, preferences and world selection
     ['arena-atlas:selection:v1', JSON.stringify({ id: 'missing', calendarIndex: 0 })],
     ['arena-atlas:selection:v1', JSON.stringify({ id: 'fixture-world', calendarIndex: 100 })],
     ['arena-atlas:active-world:v1', 'missing'], ['arena-atlas:ui:language', 'unknown'],
+    ['arena-atlas:ui:wall-grid', 'bad'], ['arena-atlas:ui:wall-axes', '1'],
     ['arena-atlas:music-volume', 'NaN'], ['arena-atlas:cabinet-landscape:v1', 'missing'],
     [worldKey, JSON.stringify({ ...world(), version: 2 })],
   ]

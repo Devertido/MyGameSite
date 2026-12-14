@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { atlasSections, isArchiveRoute, parseAtlasRoute, referenceHref, resolveRouteWorld } from '../src/domain/atlasRoute.ts'
 
-test('Главный адрес открывает серый лист, а кабинет и прежние пространства — архив', () => {
-  for (const hash of ['', '#', '#unknown', '#bookmarks', '#?section=items']) {
+test('Главный адрес открывает Стену, а кабинет и прежние пространства — архив', () => {
+  for (const hash of ['', '#', '#wall', '#unknown', '#bookmarks', '#?section=items']) {
     assert.equal(isArchiveRoute(hash), false, hash)
   }
   for (const hash of ['#cabinet', '#archive', '#book', '#reader', '#desk', '#reference', '#lore']) {

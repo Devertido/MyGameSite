@@ -1,10 +1,22 @@
 import { useEffect, useState } from 'react'
 import type { Language } from '../i18n'
 
-export type InterfacePreferences = { language: Language; largeText: boolean; musicAnimation: boolean }
+export type InterfacePreferences = {
+  language: Language
+  largeText: boolean
+  musicAnimation: boolean
+  wallGrid: boolean
+  wallAxes: boolean
+}
 export type SetInterfacePreference = <Key extends keyof InterfacePreferences>(key: Key, value: InterfacePreferences[Key]) => void
-const defaults: InterfacePreferences = { language: 'ru', largeText: false, musicAnimation: true }
-const keys = { language: 'arena-atlas:ui:language', largeText: 'arena-atlas:ui:large-text', musicAnimation: 'arena-atlas:ui:music-animation' } as const
+const defaults: InterfacePreferences = { language: 'ru', largeText: false, musicAnimation: true, wallGrid: true, wallAxes: true }
+const keys = {
+  language: 'arena-atlas:ui:language',
+  largeText: 'arena-atlas:ui:large-text',
+  musicAnimation: 'arena-atlas:ui:music-animation',
+  wallGrid: 'arena-atlas:ui:wall-grid',
+  wallAxes: 'arena-atlas:ui:wall-axes',
+} as const
 const changeEvent = 'atlas-interface-preferences-change'
 
 function readPreferences() {
@@ -13,6 +25,8 @@ function readPreferences() {
       language: localStorage.getItem(keys.language) === 'en' ? 'en' : 'ru',
       largeText: localStorage.getItem(keys.largeText) === 'true',
       musicAnimation: localStorage.getItem(keys.musicAnimation) !== 'false',
+      wallGrid: localStorage.getItem(keys.wallGrid) !== 'false',
+      wallAxes: localStorage.getItem(keys.wallAxes) !== 'false',
     } as InterfacePreferences, error: '' }
   } catch {
     return { preferences: defaults, error: 'Не удалось прочитать настройки браузера. Изменения будут действовать до закрытия страницы.' }

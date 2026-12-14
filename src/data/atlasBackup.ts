@@ -10,9 +10,13 @@ const timelinePrefix = 'arena-atlas:timeline:v1:'
 const namesKey = 'arena-atlas:names:v1'
 const activeKey = 'arena-atlas:active-world:v1'
 const selectionKey = 'arena-atlas:selection:v1'
+const toggleKeys = new Set([
+  'arena-atlas:ui:large-text', 'arena-atlas:ui:music-animation',
+  'arena-atlas:ui:wall-grid', 'arena-atlas:ui:wall-axes',
+])
 const fixedKeys = new Set([
   referenceKey, studyStorageKey, namesKey, activeKey, selectionKey, cabinetLandscapeStorageKey,
-  'arena-atlas:ui:language', 'arena-atlas:ui:large-text', 'arena-atlas:ui:music-animation',
+  'arena-atlas:ui:language', ...toggleKeys,
   'arena-atlas:music-volume', 'arena-atlas:ui:music-volume',
 ])
 
@@ -119,7 +123,7 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
       } else {
         settings++
         if (entry.key === 'arena-atlas:ui:language' && !['ru', 'en'].includes(entry.value)) throw new Error(t('Некорректный язык.'))
-        if (['arena-atlas:ui:large-text', 'arena-atlas:ui:music-animation'].includes(entry.key) && !['true', 'false'].includes(entry.value)) throw new Error(t('Некорректная настройка интерфейса.'))
+        if (toggleKeys.has(entry.key) && !['true', 'false'].includes(entry.value)) throw new Error(t('Некорректная настройка интерфейса.'))
         if (['arena-atlas:music-volume', 'arena-atlas:ui:music-volume'].includes(entry.key) &&
           (!entry.value.trim() || !Number.isFinite(Number(entry.value)) || Number(entry.value) < 0 || Number(entry.value) > 100)) throw new Error(t('Некорректная громкость.'))
         if (entry.key === cabinetLandscapeStorageKey && !isStoredCabinetLandscapeId(entry.value)) throw new Error(t('Неподдерживаемый пейзаж.'))
