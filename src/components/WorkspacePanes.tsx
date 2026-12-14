@@ -1,39 +1,99 @@
-import type { DragEvent, ReactNode } from 'react'
+import { useState, type DragEvent, type ReactNode } from 'react'
 import { t } from '../i18n'
 
-import type { PaneDirection, PaneLayout, WorkspacePane } from '../domain/workspacePanes'
+import { currentPaneItem, type PaneDirection, type PaneItem, type PaneLayout, type WorkspacePane } from '../domain/workspacePanes'
 
 type Area = { x: number; y: number; width: number; height: number }
+const tabDragType = 'application/x-atlas-tab'
 
-export function WorkspacePanes({ layout, active, label, render, onActivate, onSplit, onClose, onResize, onDragOver, onDrop }: {
+export function WorkspacePanes({ layout, active, label, render, onActivate, onSplit, onClose, onResize,
+  onNewTab, onSelectTab, onCloseTab, onMoveTab, onDragOver, onDrop }: {
   layout: PaneLayout
   active: string
-  label: (pane: WorkspacePane) => string
+  label: (item: PaneItem | null) => string
   render: (pane: WorkspacePane) => ReactNode
   onActivate: (id: string) => void
-  onSplit: (id: string, direction: PaneDirection) => void
+  onSplit: (id: string, direction: PaneDirection, tabId?: string, sourceId?: string) => void
   onClose: (id: string) => void
   onResize: (id: string, ratio: number) => void
+  onNewTab: (id: string) => void
+  onSelectTab: (id: string, tab: string) => void
+  onCloseTab: (id: string, tab: string) => void
+  onMoveTab: (source: string, tab: string, target: string, before?: string) => void
   onDragOver: (event: DragEvent<HTMLElement>) => void
   onDrop: (event: DragEvent<HTMLElement>, id: string) => void
 }) {
+  const [contextTab, setContextTab] = useState<{ pane: string; tab: string } | null>(null)
+  const [dropEdge, setDropEdge] = useState<{ pane: string; direction: PaneDirection } | null>(null)
   const parts: ReactNode[] = []
+  function dropTab(event: DragEvent<HTMLElement>, target: string, before?: string) {
+    const raw = event.dataTransfer.getData(tabDragType)
+    if (!raw) return false
+    event.preventDefault()
+    event.stopPropagation()
+    const [source, tab] = raw.split(' ')
+    if (source && tab) {
+      if (!before && dropEdge?.pane === target) onSplit(target, dropEdge.direction, tab, source)
+      else onMoveTab(source, tab, target, before)
+    }
+    setDropEdge(null)
+    return true
+  }
+
   function place(node: PaneLayout, area: Area) {
     const { x, y, width, height } = area
-    if ('item' in node) {
-      const title = label(node)
+    if ('tabs' in node) {
+      const title = label(currentPaneItem(node))
+      const picked = contextTab?.pane === node.id ? contextTab.tab : undefined
       parts.push(<section key={node.id} className="workspace-pane" aria-label={title} data-active={node.id === active}
+        data-drop-edge={dropEdge?.pane === node.id ? dropEdge.direction : undefined}
         style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` }}
         onFocus={() => onActivate(node.id)} onPointerDown={() => onActivate(node.id)}
-        onDragOver={onDragOver} onDrop={event => onDrop(event, node.id)}>
+        onDragOver={event => {
+          if (!event.dataTransfer.types.includes(tabDragType)) { onDragOver(event); return }
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'move'
+          const rect = event.currentTarget.getBoundingClientRect()
+          const x = (event.clientX - rect.left) / rect.width
+          const y = (event.clientY - rect.top) / rect.height
+          const direction = y > .78 ? 'down' : y > .2 && x > .8 ? 'right' : null
+          setDropEdge(current => current?.pane === node.id && current.direction === direction ? current
+            : direction ? { pane: node.id, direction } : null)
+        }} onDragLeave={event => {
+          if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+          setDropEdge(current => current?.pane === node.id ? null : current)
+        }} onDrop={event => { if (!dropTab(event, node.id)) onDrop(event, node.id) }}>
         <header className="workspace-pane-header">
-          <span title={title}>{title}</span>
+          <div className="workspace-tabs" role="group" aria-label={t('Вкладки окна')}>
+            {node.tabs.map(tab => {
+              const tabTitle = label(tab.item)
+              return <div className="workspace-tab" key={tab.id} data-selected={node.activeTab === tab.id}
+                draggable onDragStart={event => {
+                  event.dataTransfer.setData(tabDragType, `${node.id} ${tab.id}`)
+                  event.dataTransfer.effectAllowed = 'move'
+                }} onDragEnd={() => setDropEdge(null)} onDrop={event => dropTab(event, node.id, tab.id)}
+                onContextMenu={event => {
+                  event.preventDefault()
+                  const menu = event.currentTarget.closest('header')?.querySelector('details')
+                  if (menu) menu.open = true
+                  setContextTab({ pane: node.id, tab: tab.id })
+                }}>
+                <button type="button" className="workspace-tab-title" title={tabTitle}
+                  aria-pressed={node.activeTab === tab.id} onClick={() => onSelectTab(node.id, tab.id)}>{tabTitle}</button>
+                <button type="button" className="workspace-tab-close" aria-label={`${t('Закрыть вкладку')} «${tabTitle}»`}
+                  onClick={() => onCloseTab(node.id, tab.id)}>×</button>
+              </div>
+            })}
+          </div>
+          <button type="button" className="workspace-new-tab" title={t('Новая вкладка')} aria-label={t('Новая вкладка')}
+            onClick={() => onNewTab(node.id)}>+</button>
           <details className="workspace-pane-menu">
-            <summary aria-label={t('Действия окна')} title={t('Действия окна')}>⋯</summary>
+            <summary aria-label={t('Действия окна')} title={t('Действия окна')} onClick={() => setContextTab(null)}>⋯</summary>
             <div>
               {(['right', 'down'] as const).map(direction => <button key={direction} type="button" onClick={event => {
                 event.currentTarget.closest('details')!.open = false
-                onSplit(node.id, direction)
+                onSplit(node.id, direction, picked)
+                setContextTab(null)
               }}>{t(direction === 'right' ? 'Разделить вправо' : 'Разделить вниз')}</button>)}
               {node.id !== 'main' && <button type="button" onClick={() => onClose(node.id)}>{t('Закрыть окно')}</button>}
             </div>
