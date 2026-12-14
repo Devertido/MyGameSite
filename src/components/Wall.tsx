@@ -22,6 +22,7 @@ import { useWallLayout } from './useWallLayout'
 import { ContextTools, WallToolbar, type WallTool } from './WallToolbar'
 import { useWallGestures, type PaneProps } from './useWallGestures'
 import './Wall.css'
+import './LibraryTheme.css'
 
 const wallDragType = 'application/x-atlas-wall'
 const pageDragType = 'application/x-atlas-markdown'

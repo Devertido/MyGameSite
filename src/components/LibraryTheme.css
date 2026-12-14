@@ -1,0 +1,63 @@
+.atlas-wall[data-theme=library] {
+  --edge: #a4854f;
+  --subtle: #dcc393;
+  --accent: #eed08a;
+  --library-green: linear-gradient(145deg, #233e31, #14291f 70%);
+  --library-ink: #42291c;
+  --library-paper: #efd9a9;
+  background: linear-gradient(#20150b35, #21150b70), #352216 url('/study/walnut.png') center / cover;
+  color: #fff0cf;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.atlas-wall[data-theme=library] :is(.wall-header, .wall-elements, .wall-panel, .workspace-pane-header, .workspace-pane-menu[open] > div, [popover], dialog, .wall-modules) {
+  background: var(--library-green);
+  border-color: var(--edge);
+  box-shadow: inset 0 0 0 1px #eac88026, 0 4px 12px #120b0752;
+}
+.atlas-wall[data-theme=library] .wall-header {
+  background: linear-gradient(#21180e70, #21180eac), url('/study/walnut.png') center / cover;
+}
+.atlas-wall[data-theme=library] .workspace-pane { background: var(--library-paper); }
+.atlas-wall[data-theme=library] .workspace-pane-body {
+  --edge: #b99a61;
+  --subtle: #65462e;
+  --accent: #79502f;
+  color: var(--library-ink);
+  color-scheme: light;
+  background: var(--library-paper) url('/ui/aged-book-page.png') center / 100% 100%;
+}
+.atlas-wall[data-theme=library] .workspace-pane-body :is(.wall-surface, .lore-overview, .markdown-editor) { background: transparent; }
+.atlas-wall[data-theme=library] .markdown-editor {
+  --markdown-paper: transparent;
+  --markdown-control: #bb8b4636;
+}
+.atlas-wall[data-theme=library] .lore-overview { --lore-paper: #fbebc9; }
+.atlas-wall[data-theme=library] :is(button, a) { color: #ffedc6; }
+.atlas-wall[data-theme=library] .workspace-pane-body :is(button, a) { color: #4e301e; }
+.atlas-wall[data-theme=library] :is(button:enabled, a):hover { background: #b38b4940; color: #fff9e9; }
+.atlas-wall[data-theme=library] .workspace-pane-body :is(button:enabled, a):hover { background: #b38b4940; color: #352013; }
+.atlas-wall[data-theme=library] :is(.wall-elements button[aria-current=true], .wall-modules li[data-selected=true], .wall-toolbar button[aria-pressed=true]) {
+  background: linear-gradient(135deg, #925d37, #67432a);
+  color: #fff3d6;
+}
+.atlas-wall[data-theme=library] .workspace-pane-body .wall-zoom :is(button, .wall-percent),
+.atlas-wall[data-theme=library] .workspace-pane-body .wall-toolbar button { color: #fff0cf; }
+.atlas-wall[data-theme=library] .workspace-pane-body .wall-coordinates {
+  background: #21372df0;
+  color: #fff0cf;
+}
+.atlas-wall[data-theme=library] .wall-coordinates :is(span, svg) { color: #ecd394; }
+.atlas-wall[data-theme=library] .wall-grid circle { fill: #806040; }
+.atlas-wall[data-theme=library] .wall-grid line { stroke: #89654273; }
+.atlas-wall[data-theme=library] .wall-grid text { fill: #764f30; }
+.atlas-wall[data-theme=library] .wall-projects h2 { color: inherit; }
+.atlas-wall[data-theme=library] :is(.project-list li, .project-action, .wall-projects input, .wall-settings select, #wall-jump input) {
+  background: #10251c;
+  color: #fff0cf;
+  border-color: var(--edge);
+}
+.atlas-wall[data-theme=library] .project-action.primary {
+  background: linear-gradient(135deg, #a46d42, #71462b);
+  border-color: #b58e55;
+}
+.atlas-wall[data-theme=library] .lore-hero a { color: #24382b; }
