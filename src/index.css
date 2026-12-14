@@ -8,32 +8,71 @@
 }
 
 :root:has(.blank-home) {
-  background: #fff;
+  background: #dadada;
   cursor: auto;
 }
 
 .blank-home {
+  --home-top: max(1rem, env(safe-area-inset-top));
+  --home-right: max(1rem, env(safe-area-inset-right));
   min-height: 100dvh;
-  background-color: #fff;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
 }
 
-.home-settings-button {
+.blank-home .home-settings-button {
   position: fixed;
-  top: 3.25rem;
-  right: max(1.25rem, env(safe-area-inset-right));
-  width: 2.5rem;
-  height: 2.5rem;
+  top: var(--home-top);
+  right: var(--home-right);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border: 1px solid #efa63d;
-  border-radius: 0.5rem;
-  background: #174b43;
-  color: #f0f7f4;
-  font-size: 1.25rem;
+  border: 1px solid #0002;
+  border-radius: 50%;
+  background: #f5f5f5;
+  color: #303030;
+  box-shadow: 0 1px 3px #0001;
   cursor: pointer;
 }
+
+.blank-home svg { width: 22px; height: 22px; stroke-width: 1.7; }
+.blank-home .home-settings-button:hover { background: white; }
+.blank-home:has(:popover-open) .home-settings-button { color: white; background: #393939; }
+.blank-home :focus-visible { outline: 2px solid #333; outline-offset: 2px; }
+
+.home-settings-menu {
+  position: fixed;
+  inset: calc(var(--home-top) + 52px) var(--home-right) auto auto;
+  box-sizing: border-box;
+  margin: 0;
+  width: min(17rem, calc(100vw - var(--home-right) - 1rem));
+  max-height: calc(100dvh - var(--home-top) - 64px);
+  padding: 6px;
+  border: 1px solid #0002;
+  border-radius: 14px;
+  background: #fafafa;
+  color: #242424;
+  box-shadow: 0 6px 24px #0002;
+}
+
+.home-settings-menu header, .home-settings-menu a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.home-settings-menu header { justify-content: space-between; border-bottom: 1px solid #dedede; }
+.home-settings-menu small { display: block; color: #626262; font-size: .8125rem; font-weight: 400; }
+.home-settings-menu a {
+  margin-top: 5px;
+  border-radius: 9px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.home-settings-menu a:is(:hover, :focus-visible) { background: #eaeaea; }
+.home-settings-menu a svg:last-child { margin-left: auto; width: 16px; transform: rotate(-90deg); }
 
 .home-settings-dialog {
   box-sizing: border-box;
@@ -69,17 +108,6 @@
 .home-background-option:has(input:checked) img,
 .home-background-option:has(input:checked) .home-white-preview { border-color: #174b43; }
 .home-background-option input { accent-color: #174b43; cursor: pointer; }
-
-.home-version {
-  position: fixed;
-  top: max(1rem, env(safe-area-inset-top));
-  right: max(1.25rem, env(safe-area-inset-right));
-  color: #666;
-  font-size: 0.8rem;
-  background: #ffffffe6;
-  padding: 0.2rem 0.45rem;
-  border-radius: 0.25rem;
-}
 
 body {
   margin: 0;

@@ -21,6 +21,12 @@ function sectionName(value: string | null | undefined): AtlasSection | '' {
   return atlasSections.find(section => section === value) ?? ''
 }
 
+// The cabinet is also the legacy parser's fallback for an empty or unknown URL.
+export function isArchiveRoute(hash: string) {
+  const path = hash.replace(/^#/, '').split('?', 1)[0]
+  return path === 'cabinet' || path === 'archive' || parseAtlasRoute(hash).page !== 'cabinet'
+}
+
 /** Both old bookmark routes and the new reference menu open the same records. */
 export function parseAtlasRoute(hash: string): AtlasRoute {
   const raw = hash.replace(/^#/, '')

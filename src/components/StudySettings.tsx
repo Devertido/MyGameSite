@@ -65,6 +65,7 @@ export function StudySettings({ close, preferences, setPreference, preferenceErr
     <button className="atlas-settings-close" onClick={close} aria-label={t('Закрыть настройки')}>×</button>
     <aside><h2 id="cabinet-settings-title">{t('Настройки')}</h2><p>{t('Внешний вид, библиотека, данные и звук Атласа.')}</p>
       <nav aria-label={t('Разделы настроек')}>{sections.map(([name, icon]) => <button type="button" key={name} aria-pressed={section === name} onClick={() => { setSection(name); if (name === 'Звук') setMusicOpened(true); setLocalError('') }}><SettingsGlyph name={icon} /><span className="atlas-settings-menu-label">{t(name)}</span><span aria-hidden="true">›</span></button>)}</nav>
+      <a className="atlas-settings-return" href="#" onClick={close}>← {t('Вернуться в новую версию')}</a>
     </aside>
     <section>
       <h2>{t(section)}</h2>

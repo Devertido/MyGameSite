@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Атлас — Концепты интерфейса</title>
+  <style>
+    :root {
+      --paper: #f8f6ef;
+      --ink: #1c322b;
+      --muted: #535e57;
+      --accent: #9e482e;
+      --line: #c9cbc1;
+      --serif: Georgia, "Times New Roman", serif;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.45 "Segoe UI", Arial, sans-serif;
+      scrollbar-gutter: stable;
+    }
+    * { box-sizing: border-box; }
+    body, h1, h2, p { margin: 0; }
+    button, a { color: inherit; font: inherit; cursor: pointer; }
+    button { border: 0; padding: 0; background: none; text-align: left; }
+    svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .album { width: min(92%, 2040px); margin: auto; padding: clamp(24px, 3.3vw, 64px) 0 64px; }
+    h1 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: clamp(18px, 2vw, 36px);
+      margin-bottom: clamp(24px, 2.5vw, 48px);
+      border-bottom: 1px solid;
+      font: 400 clamp(38px, 4.6vw, 78px)/1 var(--serif);
+      letter-spacing: -.05em;
+    }
+    .name { display: flex; gap: .22em; align-items: center; }
+    .compass { width: .83em; height: .83em; color: var(--accent); }
+    .subtitle {
+      font: 400 clamp(16px, 1.65vw, 30px)/1.12 "Segoe UI", Arial, sans-serif;
+      letter-spacing: -.025em;
+      text-align: right;
+    }
+    main {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: clamp(36px, 3.8vw, 76px) clamp(24px, 2.6vw, 50px);
+    }
+    article { position: relative; }
+    .preview {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: contain;
+      background: #eeeae1;
+      box-shadow: 0 0 0 1px #1c322b20, 0 4px 14px #4838220a;
+    }
+    .caption {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: baseline;
+      column-gap: clamp(12px, 1.2vw, 22px);
+      padding-top: clamp(12px, 1.2vw, 22px);
+    }
+    .number { color: var(--accent); font: 400 18px/1.2 Consolas, monospace; }
+    .heading { display: flex; align-items: baseline; gap: 5px 16px; flex-wrap: wrap; }
+    h2 { font: 400 clamp(25px, 2.15vw, 40px)/1.15 var(--serif); letter-spacing: -.025em; }
+    .expand { letter-spacing: inherit; }
+    .expand::after { content: ""; position: absolute; inset: 0; cursor: zoom-in; }
+    .expand:focus-visible { outline: none; }
+    .expand:focus-visible::after { outline: 3px solid var(--accent); outline-offset: 6px; }
+    .caption svg { align-self: start; margin-top: 4px; }
+    .theme { font-size: 14px; color: var(--muted); }
+    .action { margin-top: 7px; color: var(--muted); font-size: clamp(15px, 1.05vw, 18px); }
+    article:hover .expand, article:hover .caption svg { color: var(--accent); }
+    article:hover .preview { box-shadow: 0 0 0 1px #9e482e99, 0 6px 20px #48382210; }
+    .viewing { overflow: hidden; }
+    dialog {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      border: 0;
+      margin: 0;
+      padding: 10px clamp(10px, 1.2vw, 24px) 14px;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    dialog[open] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas: "title tools close" "image image image";
+      align-items: center;
+      gap: 10px 20px;
+    }
+    dialog::backdrop { background: var(--paper); }
+    .current { grid-area: title; display: flex; align-items: center; gap: 18px; }
+    .current h2 { font-size: clamp(20px, 1.8vw, 30px); }
+    .counter { white-space: nowrap; color: var(--muted); font: 15px/1.2 Consolas, monospace; }
+    .tools { grid-area: tools; display: flex; align-items: center; gap: 6px; }
+    #close { grid-area: close; }
+    dialog button, dialog a {
+      min-width: 44px;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+    }
+    dialog a { padding: 0 16px; gap: 8px; margin-right: 14px; font-size: 15px; text-decoration: none; }
+    dialog a svg { width: 16px; height: 16px; stroke-width: 2; }
+    dialog button:hover, dialog a:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    #image { grid-area: image; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+    @media (max-width: 800px) {
+      main { grid-template-columns: minmax(0, 1fr); }
+      .album { width: calc(100% - 36px); }
+    }
+    @media (max-width: 660px) and (orientation: portrait) {
+      dialog[open] {
+        grid-template-areas: "title close" "image image" "tools tools";
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+      }
+      .tools a { margin-right: auto; }
+      .current { gap: 10px; }
+    }
+    @media (orientation: landscape) and (max-height: 500px) {
+      dialog[open] { padding: 4px 8px 8px; gap: 4px 8px; }
+      .current { gap: 8px; }
+      .current h2 { font-size: 17px; }
+      dialog a { padding: 0 10px; margin-right: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="album">
+    <h1>
+      <span class="name">
+        <svg class="compass" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="24" stroke-width="1.2"/>
+          <path d="M15 15 49 49 M15 49 49 15" stroke-width="1.2"/>
+          <path d="M32 2 38 26 62 32 38 38 32 62 26 38 2 32 26 26Z" fill="var(--paper)" stroke-width="1"/>
+          <path d="M32 2 38 26 32 32 62 32 38 38 32 32 32 62 26 38 32 32 2 32 26 26 32 32Z" fill="currentColor" stroke="none"/>
+        </svg>
+        Атлас
+      </span>
+      <span class="subtitle">Концепты интерфейса</span>
+    </h1>
+    <main id="gallery"></main>
+  </div>
+
+  <template id="concept">
+    <article>
+      <img class="preview" alt="" loading="lazy">
+      <div class="caption">
+        <span class="number"></span>
+        <div>
+          <div class="heading">
+            <h2><button class="expand" type="button" aria-haspopup="dialog"></button></h2>
+            <span class="theme"></span>
+          </div>
+          <p class="action"></p>
+        </div>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H20V10 M20 4 14 10 M10 20H4V14 M4 20 10 14"/></svg>
+      </div>
+    </article>
+  </template>
+
+  <dialog id="viewer" aria-labelledby="title">
+    <div class="current" aria-live="polite" aria-atomic="true">
+      <span class="counter"><span id="number" class="number"></span> / <span id="total"></span></span>
+      <h2 id="title"></h2>
+    </div>
+    <div class="tools">
+      <a id="original" target="_blank" rel="noopener">
+        Оригинал
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5 M6 5H19V18"/></svg>
+      </a>
+      <button type="button" id="prev" aria-label="Предыдущий макет" aria-keyshortcuts="ArrowLeft">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4 M11 5 4 12 11 19"/></svg>
+      </button>
+      <button type="button" id="next" aria-label="Следующий макет" aria-keyshortcuts="ArrowRight">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12H20 M13 5 20 12 13 19"/></svg>
+      </button>
+    </div>
+    <button type="button" id="close" aria-label="Закрыть" aria-keyshortcuts="Escape" autofocus>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19 M5 19 19 5"/></svg>
+    </button>
+    <img id="image" alt="">
+  </dialog>
+
+  <script src="album.js"></script>
+  <script>
+    (() => {
+      const concepts = window.atlasConcepts;
+      const byId = id => document.getElementById(id);
+      const viewer = byId('viewer');
+      const number = id => String(id).padStart(2, '0');
+      let current = 0;
+
+      function show(index) {
+        current = (index + concepts.length) % concepts.length;
+        const item = concepts[current];
+        byId('number').textContent = number(item.id);
+        byId('title').textContent = item.title;
+        byId('image').alt = item.title + ' — ' + item.style;
+        byId('image').src = byId('original').href = item.slug + '.png';
+      }
+
+      byId('total').textContent = number(concepts.length);
+      concepts.forEach((item, index) => {
+        const card = byId('concept').content.firstElementChild.cloneNode(true);
+        const preview = card.querySelector('.preview');
+        if (index < 2) preview.loading = 'eager';
+        preview.src = item.slug + '.png';
+        card.querySelector('.number').textContent = number(item.id);
+        card.querySelector('.theme').textContent = item.style;
+        card.querySelector('.action').textContent = item.action;
+        const expand = card.querySelector('.expand');
+        expand.textContent = item.title;
+        expand.setAttribute('aria-label', 'Развернуть макет «' + item.title + '»');
+        expand.addEventListener('click', () => {
+          show(index);
+          document.documentElement.classList.add('viewing');
+          viewer.showModal();
+        });
+        byId('gallery').append(card);
+      });
+
+      byId('prev').addEventListener('click', () => show(current - 1));
+      byId('next').addEventListener('click', () => show(current + 1));
+      byId('close').addEventListener('click', () => viewer.close());
+      viewer.addEventListener('close', () => document.documentElement.classList.remove('viewing'));
+      viewer.addEventListener('keydown', event => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === 'ArrowLeft') show(current - 1);
+        if (event.key === 'ArrowRight') show(current + 1);
+      });
+    })();
+  </script>
+</body>
+</html>

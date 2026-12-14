@@ -1,6 +1,24 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseAtlasRoute, referenceHref, resolveRouteWorld } from '../src/domain/atlasRoute.ts'
+import { atlasSections, isArchiveRoute, parseAtlasRoute, referenceHref, resolveRouteWorld } from '../src/domain/atlasRoute.ts'
+
+test('Главный адрес открывает серый лист, а кабинет и прежние пространства — архив', () => {
+  for (const hash of ['', '#', '#unknown', '#bookmarks', '#?section=items']) {
+    assert.equal(isArchiveRoute(hash), false, hash)
+  }
+  for (const hash of ['#cabinet', '#archive', '#book', '#reader', '#desk', '#reference', '#lore']) {
+    assert.equal(isArchiveRoute(hash), true, hash)
+  }
+})
+
+test('Ссылки на записи во всех разделах продолжают открывать архив', () => {
+  for (const section of atlasSections) {
+    const href = referenceHref(section, { world: 'Арена', entry: 'Запись' })
+    assert.equal(isArchiveRoute(href), true, href)
+    assert.equal(isArchiveRoute(href.replace('#reference', '#lore')), true, section)
+    assert.equal(isArchiveRoute('#' + section + '?entry=Запись'), true, section)
+  }
+})
 
 test('Старые ссылки на события и организации сохраняют выбранную запись', () => {
   assert.deepEqual(parseAtlasRoute('#events?event=first%20battle&year=0'), {

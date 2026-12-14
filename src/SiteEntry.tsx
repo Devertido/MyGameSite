@@ -1,14 +1,14 @@
-import { version } from '../package.json'
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { AtlasCursors } from './components/AtlasCursors'
 import { emptyStudy, parseStudy, removeStudyExamples, studyStorageKey, type Study } from './domain/study'
 import { StudyIcon } from './components/StudyIcon'
 import { CabinetLivingBook } from './components/CabinetLivingBook'
 import { PageBoundary } from './components/PageBoundary'
 import { activeWorldKey, loadWorldLibrary, restoreActiveWorld, worldLibraryEvent } from './data/worldLibrary'
 import { parseAtlasRoute, referenceHref, resolveRouteWorld } from './domain/atlasRoute'
-import { useInterfacePreferences } from './data/uiPreferences'
+import type { useInterfacePreferences } from './data/uiPreferences'
 import { StudyChangedError, writeStudySnapshot } from './data/studyStorage'
-import { setInterfaceLanguage, t } from './i18n'
+import { t } from './i18n'
 // Keep the material/style cascade stable as page code loads independently.
 import './AtlasArticles.css'
 import './Organizations.css'
@@ -49,13 +49,11 @@ function readWorldCatalog() {
   } catch { return { entries: [], skipped: 0, error: 'Не удалось открыть миры из хранилища браузера.' } }
 }
 
-export default function SiteEntry() {
+export default function SiteEntry({ preferences, setPreference, error: preferenceError }: ReturnType<typeof useInterfacePreferences>) {
   const settings = useRef<HTMLDialogElement>(null)
   const [settingsOpened, setSettingsOpened] = useState(false)
   const [route, setRoute] = useState(() => parseAtlasRoute(window.location.hash))
   const page = route.page
-  const { preferences, setPreference, error: preferenceError } = useInterfacePreferences()
-  setInterfaceLanguage(preferences.language)
   const [animationTarget, setAnimationTarget] = useState<HTMLDivElement | null>(null)
   const [catalog, setCatalog] = useState(readWorldCatalog)
   const [worldId, setWorldId] = useState(() => {
@@ -108,18 +106,6 @@ export default function SiteEntry() {
     window.addEventListener('storage', storage)
     return () => { window.removeEventListener(worldLibraryEvent, refresh); window.removeEventListener('storage', storage) }
   }, [])
-  useEffect(() => {
-    document.documentElement.lang = preferences.language
-    document.title = preferences.language === 'en' ? 'Arena Atlas' : 'Атлас Арены'
-    document.documentElement.classList.toggle('atlas-large-text', preferences.largeText)
-  }, [preferences.language, preferences.largeText])
-  useEffect(() => {
-    const legacy = new URL(window.location.href)
-    if (legacy.searchParams.has('archive')) {
-      legacy.searchParams.delete('archive')
-      window.history.replaceState(null, '', legacy)
-    }
-  }, [])
   const [loaded] = useState(() => {
     try {
       const json = localStorage.getItem(studyStorageKey)
@@ -142,6 +128,7 @@ export default function SiteEntry() {
     : t(catalog.error))
   return <main className={`cabinet-home study-page-${page}`} aria-label={t('Кабинет хранителя мира')}
     style={{ '--study-wood-image': `url("${import.meta.env.BASE_URL}study/walnut-4k.png")` } as CSSProperties}>
+    <AtlasCursors />
     <header className="cabinet-header">
       <nav aria-label={t('Пространства Атласа')}>
         <a className={page === 'cabinet' ? 'cabinet-nav-active' : ''} href="#cabinet" aria-current={page === 'cabinet' ? 'page' : undefined}><StudyIcon name="home" /><span>{t('Кабинет')}</span></a>
@@ -151,7 +138,7 @@ export default function SiteEntry() {
         <a className={page === 'reference' ? 'cabinet-nav-active' : ''} href="#reference" aria-current={page === 'reference' ? 'page' : undefined}><StudyIcon name="compass" /><span>{t('Справочник')}</span></a>
       </nav>
       <div className="cabinet-brand"><StudyIcon name="tree" /><h1>{t('Атлас')}</h1><p>{t('— кабинет хранителя мира —')}</p></div>
-      <div className="cabinet-tools"><span lang="en">Version {version}</span>
+      <div className="cabinet-tools"><span>{t('Архив')} · 0.1.143</span>
         <button type="button" aria-label={t('Настройки')} title={t('Настройки')} onClick={() => { setSettingsOpened(true); settings.current?.showModal() }}><StudyIcon name="gear" /></button>
       </div>
     </header>
