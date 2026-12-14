@@ -7,7 +7,7 @@
   --header-height: 54px;
   --header-bottom: calc(var(--top) + var(--header-height) + 10px);
   --workspace-top: var(--header-bottom);
-  --sidebar-width: clamp(150px, 19vw, 230px);
+  --sidebar-width: clamp(190px, 19vw, 230px);
   --tools-left: calc(var(--left) + var(--sidebar-width) + 10px);
   --toolbar-width: 46px;
   --edge: #373b47;
@@ -60,14 +60,37 @@
 }
 .wall-elements button[aria-current=true] { background: #353c55; color: #eff1f9; }
 .wall-elements [role=alert] { margin: 6px; color: #ffc5c5; }
-#wall-folder-create {
+#wall-folder-create, #wall-page-create {
   inset: calc(var(--header-bottom) + 48px) auto auto var(--left);
   width: 16rem;
   padding: 12px;
 }
-#wall-folder-create:popover-open, #wall-folder-create label { display: grid; gap: 8px; }
-#wall-folder-create input { min-width: 0; padding: 6px; font: inherit; }
-.atlas-wall #wall-folder-create button { background: #353c55; }
+:is(#wall-folder-create, #wall-page-create):popover-open,
+:is(#wall-folder-create, #wall-page-create) label { display: grid; gap: 8px; }
+:is(#wall-folder-create, #wall-page-create) input { min-width: 0; padding: 6px; font: inherit; }
+.atlas-wall :is(#wall-folder-create, #wall-page-create) button { background: #353c55; }
+.wall-markdown-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: #15171e;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+}
+.wall-markdown-editor h2 { margin: 0; font-size: 1.125rem; overflow-wrap: anywhere; }
+.atlas-wall .wall-markdown-editor button { padding-inline: 12px; background: #353c55; }
+.wall-markdown-editor textarea {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #101218;
+  color: inherit;
+  font: .9rem/1.5 ui-monospace, Consolas, monospace;
+}
 .wall-workspace {
   position: absolute;
   inset: var(--workspace-top) var(--right) var(--bottom) calc(var(--tools-left) + var(--toolbar-width) + 10px);

@@ -1,5 +1,7 @@
 import { memo, useId, useReducer, useState, type DragEvent } from 'react'
 import { useWallObjects } from '../data/useWallObjects'
+import { readMarkdownPages, saveMarkdownPages } from '../data/markdownPages'
+import type { ObsidianNote } from '../domain/obsidian'
 import { readWallFolders, saveWallFolders, type WallFolder } from '../data/wallFolders'
 import { activateWallProject, activeWallProject, activeWallProjectKey, defaultProject, listWallProjects, type WallProject } from '../data/wallProjects'
 import { legacyVaultId, readWallVaults, saveWallVaults, wallsInVault } from '../data/wallVaults'
@@ -200,6 +202,10 @@ function WallWorkspace({ settings, project, projects, openWall }: {
 
 export function Wall(settings: WallSettingsProps) {
   const [openedWall, setProject] = useState(() => activeWallProject())
+  const [page, setPage] = useState<ObsidianNote | null>(null)
+  const [pages, setPages] = useState(() => {
+    try { return readMarkdownPages() } catch { return [] }
+  })
   const [menu, setMenu] = useState<'projects' | 'walls' | 'create' | null>(null)
   const [error, setError] = useState('')
   const [legacyFolders, setFolders] = useState(() => {
@@ -230,6 +236,7 @@ export function Wall(settings: WallSettingsProps) {
     localStorage.removeItem(activeWallProjectKey)
     setCatalog(next)
     setProject(null)
+    setPage(null)
     setError('')
     setMenu(null)
   }
@@ -239,6 +246,7 @@ export function Wall(settings: WallSettingsProps) {
     try {
       activateWallProject(next)
       setProject(next)
+      setPage(null)
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : 'Не удалось открыть проект.')
     }
@@ -273,7 +281,7 @@ export function Wall(settings: WallSettingsProps) {
   function projectRow(item: WallProject) {
     const name = item.id === defaultProject.id ? t(item.name) : item.name
     return <li key={item.id}>
-      <button type="button" title={name} aria-current={item.id === project?.id || undefined} onClick={() => openWall(item)}
+      <button type="button" title={name} aria-current={!page && item.id === project?.id || undefined} onClick={() => openWall(item)}
         draggable onDragStart={event => {
           event.dataTransfer.setData(wallDragType, item.id)
           event.dataTransfer.effectAllowed = 'move'
@@ -282,6 +290,19 @@ export function Wall(settings: WallSettingsProps) {
   }
 
   const grouped = new Set(folders.flatMap(folder => folder.projectIds))
+  function writePage(next: ObsidianNote, creating: boolean) {
+    const stored = readMarkdownPages()
+    const key = next.path.normalize('NFC').toLowerCase()
+    const samePath = (item: ObsidianNote) => item.path.normalize('NFC').toLowerCase() === key
+    if (creating && stored.some(samePath)) throw new Error(t('Страница с таким именем уже существует.'))
+    if (!creating && !stored.some(samePath)) throw new Error(t('Не удалось сохранить страницу.'))
+    const updated = creating ? [...stored, next] : stored.map(item => samePath(item) ? next : item)
+    saveMarkdownPages(updated)
+    setPages(updated)
+    setPage(next)
+    setError('')
+  }
+
   return <main className="atlas-wall" aria-label={t('Стена')}>
     <header className="wall-header">
       <h1 className="wall-title">
@@ -304,15 +325,43 @@ export function Wall(settings: WallSettingsProps) {
       <div className="wall-elements-heading" onDragOver={allowWallDrop} onDrop={event => dropInFolder(event, null)}>
         <h2 id="wall-elements-title">{t('Элементы')}</h2>
         <div className="wall-elements-actions">
+          <button type="button" aria-label={t('Создать Markdown-страницу')} title={t('Создать Markdown-страницу')}
+            popoverTarget="wall-page-create">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <path d="M13 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8M10 14l4-1 7-7-3-3-7 7z" />
+            </svg>
+          </button>
+          <button type="button" aria-label={t('Создать стену')} title={t('Создать стену')}
+            aria-haspopup="dialog" onClick={() => setMenu('create')}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M12 8v8m-4-4h8" />
+            </svg>
+          </button>
           <button type="button" aria-label={t('Создать папку')} title={t('Создать папку')} popoverTarget="wall-folder-create">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
               <path d="M3 5h7l2 2h9v13H3zM12 10v7m-3.5-3.5h7" />
             </svg>
           </button>
-          <button type="button" aria-label={t('Создать стену')} title={t('Создать стену')}
-            aria-haspopup="dialog" onClick={() => setMenu('create')}>+</button>
         </div>
       </div>
+      <form id="wall-page-create" popover="auto" onSubmit={event => {
+        event.preventDefault()
+        const form = event.currentTarget
+        const title = String(new FormData(form).get('name') ?? '').trim().replace(/\.md$/i, '').trim()
+        if (!title || /[\\/:]/.test(title)) {
+          setError('Введите имя страницы без косой черты и двоеточия.')
+          return
+        }
+        try {
+          writePage({ path: `${vaultId}/${title}.md`, title, body: '' }, true)
+          form.reset()
+          form.hidePopover()
+        } catch (issue) { setError(issue instanceof Error ? issue.message : 'Не удалось сохранить страницу.') }
+      }}>
+        <label>{t('Название страницы')}<input name="name" required maxLength={120} autoFocus /></label>
+        <button type="submit">{t('Создать Markdown-страницу')}</button>
+        {error && <p role="alert">{t(error)}</p>}
+      </form>
       <form id="wall-folder-create" popover="auto" onSubmit={event => {
         event.preventDefault()
         const form = event.currentTarget
@@ -337,10 +386,21 @@ export function Wall(settings: WallSettingsProps) {
           </details>
         </li>)}
         {projects.filter(item => !grouped.has(item.id)).map(projectRow)}
+        {pages.filter(item => item.path.startsWith(`${vaultId}/`)).map(item => <li key={item.path}>
+          <button type="button" title={item.title} aria-current={page?.path === item.path || undefined}
+            onClick={() => { setPage(item); setError('') }}>{item.title}.md</button>
+        </li>)}
       </ul>
       {error && <p role="alert">{t(error)}</p>}
     </aside>}
-    {project
+    {page ? <form key={page.path} className="wall-workspace wall-markdown-editor" onSubmit={event => {
+      event.preventDefault()
+      const body = String(new FormData(event.currentTarget).get('body') ?? '')
+      try { writePage({ ...page, body }, false) } catch { setError('Не удалось сохранить страницу.') }
+    }}>
+      <header><h2>{page.title}</h2><button type="submit">{t('Сохранить')}</button></header>
+      <textarea name="body" aria-label={t('Текст Markdown')} defaultValue={page.body} />
+    </form> : project
       ? <WallWorkspace key={project.id} settings={settings} project={project} projects={projects}
         openWall={openWall} />
       : vaultId
@@ -375,6 +435,7 @@ export function Wall(settings: WallSettingsProps) {
         activateWallProject(next)
         setError('')
         setProject(next)
+        setPage(null)
         setMenu(null)
       }} />}
   </main>
