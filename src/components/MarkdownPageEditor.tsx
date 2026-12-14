@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { articleBlocks } from '../domain/articleBlocks'
 import { resolveObsidianNote, type ObsidianNote } from '../domain/obsidian'
 import { t } from '../i18n'
@@ -93,9 +94,9 @@ function MarkdownReading({ text, title, resolve, onOpen }: {
   </article>
 }
 
-export function MarkdownPageEditor({ page, draft, pages, initialRead, onDraft, onSave, onOpen }: {
+export function MarkdownPageEditor({ page, draft, pages, initialRead, toolbarHost, onDraft, onSave, onOpen }: {
   page: ObsidianNote; draft: Draft; pages: ObsidianNote[]
-  initialRead: boolean; onDraft: (field: keyof Draft, value: string) => void
+  initialRead: boolean; toolbarHost: HTMLElement | null; onDraft: (field: keyof Draft, value: string) => void
   onSave: () => void; onOpen: (note: ObsidianNote) => void
 }) {
   const [mode, setMode] = useState<'edit' | 'read' | 'source'>(initialRead ? 'read' : 'edit')
@@ -105,6 +106,7 @@ export function MarkdownPageEditor({ page, draft, pages, initialRead, onDraft, o
   const snapshot = () => ({ value: draft.body, ...selection.current })
 
   function restore(next: Snapshot) {
+    if (mode === 'read') setMode('edit')
     onDraft('body', next.value)
     selection.current = { start: next.start, end: next.end }
     requestAnimationFrame(() => {
@@ -166,7 +168,7 @@ export function MarkdownPageEditor({ page, draft, pages, initialRead, onDraft, o
       </div>
       <button type="submit" className="markdown-save">{t('Сохранить')}</button>
     </header>
-    {mode !== 'read' && <div className="markdown-format-bar" role="group" aria-label={t('Форматирование Markdown')}>
+    {toolbarHost && createPortal(<div className="wall-panel markdown-format-bar" role="group" aria-label={t('Форматирование Markdown')}>
       <button type="button" aria-label={t('Отменить действие')} title={t('Отменить действие')} disabled={!history.past.length} onClick={() => step(false)}>↶</button>
       <button type="button" aria-label={t('Повторить действие')} title={t('Повторить действие')} disabled={!history.future.length} onClick={() => step(true)}>↷</button>
       {blockFormats.map(({ label, symbol, prefix }) =>
@@ -176,7 +178,7 @@ export function MarkdownPageEditor({ page, draft, pages, initialRead, onDraft, o
       <button type="button" title={t('Таблица')} aria-label={t('Таблица')}
         onClick={() => insertBlock(`| ${t('Название')} | ${t('Описание')} |\n| --- | --- |\n|  |  |`)}>▦</button>
       <button type="button" title={t('Горизонтальная линия')} aria-label={t('Горизонтальная линия')} onClick={() => insertBlock('---')}>―</button>
-    </div>}
+    </div>, toolbarHost)}
     <div className="markdown-editor-content">
       {mode !== 'read' && <textarea ref={source} aria-label={t('Текст Markdown')} value={draft.body}
         onSelect={event => { selection.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd } }}

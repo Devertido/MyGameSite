@@ -16,6 +16,7 @@ import { changePane, closePane, currentPaneItem, findPane, makePane, mapPaneItem
   parsePaneLayout, removePaneTab, splitPaneLayout, type PaneDirection, type PaneItem, type PaneLayout, type WorkspacePane } from '../domain/workspacePanes'
 import { WorkspacePanes } from './WorkspacePanes'
 import { MarkdownPageEditor } from './MarkdownPageEditor'
+import { MarkdownGraph } from './MarkdownGraph'
 import { useWallLayout } from './useWallLayout'
 import { WallToolbar, type WallTool } from './WallToolbar'
 import { useWallGestures, type PaneProps } from './useWallGestures'
@@ -193,6 +194,7 @@ export function Wall(settings: WallSettingsProps) {
     return makePane('main', { id: 'main-initial', item: wall ? { kind: 'wall', id: wall.id } : null })
   })
   const [activePane, setActivePane] = useState('main')
+  const [markdownToolbarHost, setMarkdownToolbarHost] = useState<HTMLDivElement | null>(null)
   const [drafts, setDrafts] = useState<Record<string, { title: string; body: string }>>({})
   const [pages, setPages] = useState(() => {
     try { return readMarkdownPages() } catch { return [] }
@@ -367,13 +369,15 @@ export function Wall(settings: WallSettingsProps) {
     catch (issue) { setError(issue instanceof Error ? issue.message : 'Не удалось сохранить страницу.') }
   }
 
-  return <main className="atlas-wall" data-theme={theme.id} data-color-scheme={theme.scheme} data-surface={theme.surface} aria-label={t('Стена')}>
+  return <main className="atlas-wall" data-theme={theme.id} data-color-scheme={theme.scheme} data-surface={theme.surface}
+    data-active-document={focusedItem?.kind} aria-label={t('Стена')}>
+    <div ref={setMarkdownToolbarHost} />
     <header className="wall-header">
       <h1 className="wall-title">
-        <svg viewBox="0 0 32 32" aria-hidden="true">
+        <span className="wall-brand-star" aria-hidden="true"><svg viewBox="0 0 32 32">
           <path fill="#819bf8" d="M16 0 20 12 32 16 20 20 16 32 12 20 0 16 12 12Z" />
           <path fill="#d8e2ff" d="M16 0v16L12 12Zm0 16 4-4 12 4Zm0 0v16l4-12Zm0 0-4 4-12-4Z" />
-        </svg>
+        </svg></span>
         <button className="wall-project-trigger" onClick={() => setMenu('projects')} aria-haspopup="dialog"
           title={t('Мои проекты')} aria-label={t('Мои проекты')}>
           {vaultId !== legacyVaultId && <span>{vaultName}</span>}
@@ -389,6 +393,13 @@ export function Wall(settings: WallSettingsProps) {
       <div className="wall-elements-heading" onDragOver={allowWallDrop} onDrop={event => dropInFolder(event, null)}>
         <h2 id="wall-elements-title">{t('Элементы')}</h2>
         <div className="wall-elements-actions">
+          <button type="button" aria-label={t('Граф связей')} title={t('Граф связей')}
+            onClick={() => showItem(activePane, { kind: 'graph', id: vaultId }, true)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <path d="m7 8 8 2M7 16l8-4" /><circle cx="5" cy="7" r="2" /><circle cx="5" cy="17" r="2" />
+              <circle cx="17" cy="11" r="2" />
+            </svg>
+          </button>
           <button type="button" aria-label={t('Создать Markdown-страницу')} title={t('Создать Markdown-страницу')}
             popoverTarget="wall-page-create">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
@@ -498,16 +509,22 @@ export function Wall(settings: WallSettingsProps) {
         else if (markdown) openPage(markdown, id)
       }}
       label={current => {
+        if (current?.kind === 'graph') return t('Граф')
         const wall = projects.find(item => current?.kind === 'wall' && current.id === item.id)
         const markdown = projectPages.find(item => current?.kind === 'page' && current.id === item.path)
         return markdown?.title ?? (wall ? (wall.id === defaultProject.id ? t(wall.name) : wall.name) : '')
       }}
       render={pane => {
         const current = currentPaneItem(pane)
+        if (current?.kind === 'graph') return <MarkdownGraph pages={projectPages} onOpen={id => {
+          const page = projectPages.find(item => item.path === id)
+          if (page) openPage(page, pane.id, true)
+        }} />
         const wall = projects.find(item => current?.kind === 'wall' && current.id === item.id)
         const markdown = projectPages.find(item => current?.kind === 'page' && current.id === item.path)
         if (markdown) return <MarkdownPageEditor key={markdown.path} page={markdown} draft={drafts[markdown.path] ?? markdown}
           pages={projectPages} initialRead={pane.id !== 'main'} onOpen={next => openPage(next, pane.id)}
+          toolbarHost={activePane === pane.id ? markdownToolbarHost : null}
           onDraft={(field, value) => setDrafts(previous => ({
             ...previous, [markdown.path]: { ...(previous[markdown.path] ?? markdown), [field]: value },
           }))}

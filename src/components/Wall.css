@@ -37,7 +37,8 @@
 .wall-elements-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .wall-elements-heading h2 { margin: 0; padding-inline: 6px; font-size: .875rem; }
 .wall-elements-actions { display: flex; }
-.atlas-wall .wall-elements-heading button { font-size: 1.25rem; }
+.atlas-wall .wall-elements-actions button { min-width: 0; width: 29px; font-size: 1.25rem; }
+.atlas-wall .wall-elements-actions button svg { width: 18px; height: 18px; }
 .wall-elements ul { overflow: auto; margin: 0; padding: 0; list-style: none; }
 .wall-elements details { padding: 4px 0; }
 .wall-elements details ul { margin-inline-start: 14px; }
@@ -327,6 +328,46 @@
   text-shadow: 0 1px 4px #15171e;
 }
 .wall-title svg { width: 27px; height: 27px; }
+.wall-brand-star { display: grid; place-items: center; pointer-events: auto; }
+.wall-brand-star svg { display: block; pointer-events: none; transform-origin: center; }
+.wall-brand-star:hover svg { animation: wall-star-rotate 1s linear infinite; }
+@keyframes wall-star-rotate { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .wall-brand-star:hover svg { animation: none; }
+}
+.markdown-graph { position: absolute; inset: 0; }
+.markdown-graph > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.markdown-graph line { stroke: var(--subtle); opacity: .5; }
+.atlas-wall .markdown-graph-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 24px;
+  min-height: 24px;
+}
+.markdown-graph-dot { display: block; aspect-ratio: 1; border-radius: 50%; background: var(--accent); }
+.markdown-graph-label {
+  display: none;
+  position: absolute;
+  inset: 100% auto auto 50%;
+  transform: translateX(-50%);
+  max-width: 10rem;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--glass-overlay, #1f222c);
+  color: #eff1f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.atlas-wall[data-color-scheme=light] .markdown-graph-label {
+  background: var(--glass-overlay, #fff);
+  color: #202b3f;
+}
+.markdown-graph-node:is(:hover, :focus-visible) { z-index: 1; }
+.markdown-graph-node:is(:hover, :focus-visible) .markdown-graph-label { display: block; }
+.markdown-graph-empty { margin: 0; padding: 18px; color: var(--subtle); }
+.atlas-wall[data-active-document=graph] .wall-toolbar { display: none; }
 .atlas-wall .wall-project-trigger {
   gap: 6px;
   pointer-events: auto;
