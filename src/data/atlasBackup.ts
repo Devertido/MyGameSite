@@ -1,6 +1,7 @@
 import { importTimeline } from './timelineStorage.ts'
 import { readReference, referenceId, referenceKey } from './referenceStorage.ts'
 import { parseStudy, studyStorageKey } from '../domain/study.ts'
+import { parseWallObjects, wallObjectsKey } from '../domain/wallObjects.ts'
 import { parseNameLibrary } from '../domain/nameLibrary.ts'
 import { isStoredCabinetLandscapeId, cabinetLandscapeStorageKey } from '../domain/cabinetLandscapes.ts'
 import type { Timeline } from '../domain/timeline.ts'
@@ -15,7 +16,7 @@ const toggleKeys = new Set([
   'arena-atlas:ui:wall-grid', 'arena-atlas:ui:wall-axes',
 ])
 const fixedKeys = new Set([
-  referenceKey, studyStorageKey, namesKey, activeKey, selectionKey, cabinetLandscapeStorageKey,
+  referenceKey, studyStorageKey, wallObjectsKey, namesKey, activeKey, selectionKey, cabinetLandscapeStorageKey,
   'arena-atlas:ui:language', ...toggleKeys,
   'arena-atlas:music-volume', 'arena-atlas:ui:music-volume',
 ])
@@ -105,6 +106,7 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
     try {
       if (entry.key.startsWith(timelinePrefix)) worlds.set(entry.key.slice(timelinePrefix.length), readTimeline(entry.value, false))
       else if (entry.key === referenceKey) reference = readTimeline(entry.value, true)
+      else if (entry.key === wallObjectsKey) parseWallObjects(entry.value)
       else if (entry.key === studyStorageKey) {
         const study = parseStudy(entry.value)
         requireKeys(study as unknown as Record<string, unknown>, ['version', 'books', 'cards', 'links'])

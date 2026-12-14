@@ -4,6 +4,7 @@ import { AtlasBackupRestoreError, exportFullAtlasBackup, fullAtlasBackupByteLimi
   previewFullAtlasBackup, restoreFullAtlasBackup } from '../src/data/atlasBackup.ts'
 import { standardYear } from '../src/domain/calendar.ts'
 import { emptyLore } from '../src/domain/lore.ts'
+import { wallObjectsKey } from '../src/domain/wallObjects.ts'
 import { setInterfaceLanguage, t } from '../src/i18n.ts'
 
 const worldKey = 'arena-atlas:timeline:v1:fixture-world'
@@ -28,6 +29,7 @@ function values(name = 'Тестовый мир') {
     [worldKey, JSON.stringify(world(name), null, 2)],
     [referenceKey, JSON.stringify({ version: 1, timeline: world('Независимый справочник') })],
     [studyKey, JSON.stringify(study())],
+    [wallObjectsKey, JSON.stringify({ version: 1, objects: [{ id: 'n', kind: 'note', text: 'План', x: -50, y: 1 }] })],
     ['arena-atlas:names:v1', JSON.stringify({ version: 1, names: ['Лира', 'Арен'] })],
     ['arena-atlas:active-world:v1', 'fixture-world'],
     ['arena-atlas:selection:v1', JSON.stringify({ id: 'fixture-world', calendarIndex: 0 })],
@@ -230,12 +232,13 @@ test('corrupt envelopes, unknown versions and foreign or duplicate keys fail bef
   }
 })
 
-test('broken timelines, study references, names, preferences and world selection are rejected', async () => {
+test('broken timelines, study references, wall objects, names, preferences and world selection are rejected', async () => {
   const json = await fixtureJson()
   const cases = [
     [worldKey, JSON.stringify({ ...world(), events: [{ id: 'broken', title: 'Bad', description: '', year: 0, characterIds: ['missing'] }] })],
     [studyKey, JSON.stringify({ ...study(), links: [{ id: 'broken', from: 'a', to: 'missing', label: '' }] })],
     [studyKey, JSON.stringify({ ...study(), books: [{ ...study().books[0], futureVersion: 2 }] })],
+    [wallObjectsKey, JSON.stringify({ version: 1, objects: [{ id: 'x', kind: 'pen', x: 0, y: 0, points: [] }] })],
     ['arena-atlas:names:v1', JSON.stringify({ version: 2, names: [] })],
     ['arena-atlas:names:v1', JSON.stringify({ version: 1, names: ['Лира', 'лира'] })],
     ['arena-atlas:selection:v1', JSON.stringify({ id: 'missing', calendarIndex: 0 })],

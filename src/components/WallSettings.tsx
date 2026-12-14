@@ -3,6 +3,22 @@ import { version } from '../../package.json'
 import type { useInterfacePreferences } from '../data/uiPreferences'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
+import './WallModules.css'
+
+const modules = [
+  ['Стена', 'compass'],
+  ['Игровое поле', 'desk'],
+  ['Хронология', 'hourglass'],
+  ['Персонаж', 'person'],
+  ['Заклинания и способности', 'spark'],
+  ['Дерево диалогов', 'tree'],
+  ['Бестиарий', 'paw'],
+  ['Фракции', 'flag'],
+  ['События', 'calendar'],
+  ['Классы', 'swords'],
+  ['Культура', 'temple'],
+  ['Предметы', 'gem'],
+] as const
 
 export type WallSettingsProps = ReturnType<typeof useInterfacePreferences>
 
@@ -56,25 +72,41 @@ export function WallSettings({ preferences, setPreference, error }: WallSettings
           </svg>
         </button>
       </header>
-      <label>{t('Язык интерфейса')}
-        <select value={preferences.language} onChange={event => setPreference('language', event.target.value === 'en' ? 'en' : 'ru')}>
-          <option lang="ru" value="ru">Русский</option>
-          <option lang="en" value="en">English</option>
-        </select>
-      </label>
-      <label>{t('Увеличенный текст')}
-        <input type="checkbox" role="switch" checked={preferences.largeText} onChange={event => setPreference('largeText', event.target.checked)} />
-      </label>
-      <h3>{t('Стена')}</h3>
-      <label>{t('Точечная сетка')}
-        <input type="checkbox" role="switch" checked={preferences.wallGrid} onChange={event => setPreference('wallGrid', event.target.checked)} />
-      </label>
-      <label>{t('Оси X и Y')}
-        <input type="checkbox" role="switch" checked={preferences.wallAxes} onChange={event => setPreference('wallAxes', event.target.checked)} />
-      </label>
-      <p>{t('Перетаскивайте поле мышью или пальцем. Для изменения масштаба используйте колесо мыши или жест двумя пальцами.')}</p>
-      <p>{t('Стрелки перемещают поле, клавиша Home возвращает к началу координат.')}</p>
-      {error && <p role="alert">{t(error)}</p>}
+      <div className="wall-settings-body">
+        <div className="wall-preferences">
+          <h3>{t('Интерфейс')}</h3>
+          <label>{t('Язык интерфейса')}
+            <select value={preferences.language} onChange={event => setPreference('language', event.target.value === 'en' ? 'en' : 'ru')}>
+              <option lang="ru" value="ru">Русский</option>
+              <option lang="en" value="en">English</option>
+            </select>
+          </label>
+          <label>{t('Увеличенный текст')}
+            <input type="checkbox" role="switch" checked={preferences.largeText} onChange={event => setPreference('largeText', event.target.checked)} />
+          </label>
+          <h3>{t('Стена')}</h3>
+          <label>{t('Точечная сетка')}
+            <input type="checkbox" role="switch" checked={preferences.wallGrid} onChange={event => setPreference('wallGrid', event.target.checked)} />
+          </label>
+          <label>{t('Оси X и Y')}
+            <input type="checkbox" role="switch" checked={preferences.wallAxes} onChange={event => setPreference('wallAxes', event.target.checked)} />
+          </label>
+          <p>{t('Перетаскивайте поле мышью или пальцем. Для изменения масштаба используйте колесо мыши или жест двумя пальцами.')}</p>
+          <p>{t('Стрелки перемещают поле, клавиша Home возвращает к началу координат.')}</p>
+          {error && <p role="alert">{t(error)}</p>}
+        </div>
+        <section className="wall-modules" aria-labelledby="wall-modules-title">
+          <h3 id="wall-modules-title">{t('Список модулей')}</h3>
+          <ol>
+            {modules.map(([name, icon]) => (
+              <li key={name} aria-current={name === 'Стена' ? 'true' : undefined}>
+                <StudyIcon name={icon} />
+                {t(name)}
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
     </dialog>
   </>
 }

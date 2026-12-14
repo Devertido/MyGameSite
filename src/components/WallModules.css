@@ -1,0 +1,65 @@
+.atlas-wall dialog.wall-settings {
+  container-type: inline-size;
+  width: min(46rem, calc(100% - var(--left) - var(--right)));
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 76px;
+}
+.atlas-wall .wall-settings > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 14px 18px 14px 24px;
+  margin: 0;
+  background: inherit;
+  border-bottom: 1px solid var(--edge);
+}
+.wall-settings-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.wall-settings-body h3:first-child {
+  margin: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.wall-preferences { padding: 20px 24px 24px; }
+.wall-modules {
+  padding: 20px 14px 16px;
+  border-top: 1px solid var(--edge);
+  background: #1a1d26;
+}
+.wall-settings .wall-modules h3 { padding-inline: 10px; }
+.wall-modules ol { margin: 6px 0 0; padding: 0; list-style: none; }
+.wall-modules li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  color: #d2d5e1;
+  font-size: .875rem;
+}
+.wall-modules svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--subtle); }
+.wall-modules [aria-current] {
+  color: var(--accent);
+  background: #30384f;
+  border-radius: 7px;
+  font-weight: 600;
+}
+.wall-modules [aria-current] svg { color: inherit; }
+@container (min-width: 39rem) {
+  .wall-settings-body { grid-template-columns: 17rem minmax(0, 1fr); }
+  .wall-modules {
+    grid-area: 1 / 1;
+    border-top: none;
+    border-right: 1px solid var(--edge);
+  }
+}
+@container (max-width: 25rem) {
+  .atlas-wall .wall-settings > header { padding: 10px 10px 10px 16px; }
+  .wall-preferences { padding: 16px; }
+  .wall-modules { padding: 16px 6px; }
+  .wall-preferences label { flex-wrap: wrap; padding-block: 4px; }
+}

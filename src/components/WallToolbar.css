@@ -1,0 +1,51 @@
+.atlas-wall .wall-toolbar {
+  --control: 36px;
+  --offset: calc(var(--top) + 62px);
+  --reserve: calc(var(--bottom) + 60px);
+  top: var(--offset);
+  left: var(--left);
+  right: auto;
+  z-index: 3;
+  flex-direction: column;
+  align-items: stretch;
+  width: calc(var(--control) + 10px);
+  max-height: calc(100dvh - var(--offset) - var(--reserve));
+  font-size: .875rem;
+}
+.wall-toolbar:has([aria-expanded=true]) {
+  width: min(14.5rem, calc(100% - var(--left) - var(--right)));
+}
+#wall-tool-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.wall-toolbar hr {
+  flex: none;
+  margin: 4px 5px;
+  border: 0;
+  border-top: 1px solid #444854;
+}
+.atlas-wall .wall-toolbar button {
+  flex: none;
+  min-height: var(--control);
+  justify-content: flex-start;
+  padding: 4px calc((var(--control) - 20px) / 2);
+  gap: 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.wall-toolbar button[aria-expanded] { color: var(--subtle); font-weight: 600; }
+.wall-toolbar button[aria-pressed=true] { background: #353c55; color: var(--accent); }
+.wall-toolbar button[aria-pressed=true]:enabled:hover { background: #414a67; color: #dce5ff; }
+.wall-toolbar button:focus-visible { outline-offset: -2px; }
+
+@media (pointer: coarse) {
+  .atlas-wall .wall-toolbar { --control: 40px; }
+}
+@media (max-width: 640px) {
+  .atlas-wall .wall-toolbar { --reserve: calc(var(--bottom) + 108px); }
+}
