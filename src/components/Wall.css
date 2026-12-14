@@ -59,6 +59,18 @@
   white-space: nowrap;
 }
 .wall-elements button[aria-current=true] { background: #353c55; color: #eff1f9; }
+.wall-element-row { display: flex; align-items: flex-start; }
+.wall-element-row > :first-child { flex: 1; min-width: 0; }
+.atlas-wall .wall-elements .wall-element-delete {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  flex: none;
+  padding: 0;
+  color: var(--subtle);
+}
+.atlas-wall .wall-elements .wall-element-delete:hover { color: #ffb4b0; background: #542d37; }
+.wall-folder-row > .wall-element-delete { margin-top: 1px; }
 .wall-elements [role=alert] { margin: 6px; color: #ffc5c5; }
 #wall-folder-create, #wall-page-create {
   inset: calc(var(--header-bottom) + 48px) auto auto var(--left);
@@ -310,6 +322,13 @@
   box-shadow: none;
 }
 .wall-divider { height: 22px; width: 1px; margin: 0 3px; background: #444854; }
+.wall-build-version {
+  padding-inline: 6px;
+  color: var(--subtle);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .wall-tools .wall-gear svg { width: 22px; height: 22px; }
 .wall-tools button[aria-pressed="true"] { color: var(--accent); }
 .wall-tools button[aria-pressed="false"] { color: #898f9f; }

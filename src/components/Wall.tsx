@@ -3,7 +3,7 @@ import { useWallObjects } from '../data/useWallObjects'
 import { readMarkdownPages, saveMarkdownPages } from '../data/markdownPages'
 import type { ObsidianNote } from '../domain/obsidian'
 import { readWallFolders, saveWallFolders, type WallFolder } from '../data/wallFolders'
-import { activateWallProject, activeWallProject, activeWallProjectKey, defaultProject, listWallProjects, type WallProject } from '../data/wallProjects'
+import { activateWallProject, activeWallProject, activeWallProjectKey, defaultProject, deleteWallProject, listWallProjects, type WallProject } from '../data/wallProjects'
 import { legacyVaultId, readWallVaults, saveWallVaults, wallsInVault } from '../data/wallVaults'
 import { gridStep, initialView, maxZoom, minZoom, toggleSplit, zoomView, type Point, type WallView } from '../domain/wall'
 import { t } from '../i18n'
@@ -280,13 +280,36 @@ export function Wall(settings: WallSettingsProps) {
 
   function projectRow(item: WallProject) {
     const name = item.id === defaultProject.id ? t(item.name) : item.name
-    return <li key={item.id}>
+    return <li key={item.id} className="wall-element-row">
       <button type="button" title={name} aria-current={!page && item.id === project?.id || undefined} onClick={() => openWall(item)}
         draggable onDragStart={event => {
           event.dataTransfer.setData(wallDragType, item.id)
           event.dataTransfer.effectAllowed = 'move'
         }}>{name}</button>
+      {deleteButton('Удалить стену', name, () => {
+        deleteWallProject(item)
+        afterWallDeletion(item)
+      })}
     </li>
+  }
+
+  function afterWallDeletion(item: WallProject) {
+    if (item.id === openedWall?.id) setProject(null)
+    refreshCatalog()
+  }
+
+  function deleteButton(label: string, name: string, remove: () => void) {
+    const caption = `${t(label)} «${name}»`
+    return <button type="button" className="wall-element-delete" title={caption} aria-label={caption}
+      onClick={() => {
+        if (!window.confirm(`${caption}?`)) return
+        setError('')
+        try { remove() } catch { setError('Не удалось удалить элемент.') }
+      }}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
+      </svg>
+    </button>
   }
 
   const grouped = new Set(folders.flatMap(folder => folder.projectIds))
@@ -376,7 +399,7 @@ export function Wall(settings: WallSettingsProps) {
         <button type="submit">{t('Создать папку')}</button>
       </form>
       <ul>
-        {folders.map(folder => <li key={folder.id}>
+        {folders.map(folder => <li key={folder.id} className="wall-element-row wall-folder-row">
           <details onDragOver={allowWallDrop} onDrop={event => {
             dropInFolder(event, folder.id)
             event.currentTarget.open = true
@@ -384,11 +407,18 @@ export function Wall(settings: WallSettingsProps) {
             <summary title={folder.name}>{folder.name}</summary>
             <ul>{projects.filter(item => folder.projectIds.includes(item.id)).map(projectRow)}</ul>
           </details>
+          {deleteButton('Удалить папку', folder.name, () => changeFolders(current => current.filter(item => item.id !== folder.id)))}
         </li>)}
         {projects.filter(item => !grouped.has(item.id)).map(projectRow)}
-        {pages.filter(item => item.path.startsWith(`${vaultId}/`)).map(item => <li key={item.path}>
+        {pages.filter(item => item.path.startsWith(`${vaultId}/`)).map(item => <li key={item.path} className="wall-element-row">
           <button type="button" title={item.title} aria-current={page?.path === item.path || undefined}
             onClick={() => { setPage(item); setError('') }}>{item.title}.md</button>
+          {deleteButton('Удалить страницу', item.title, () => {
+            const updated = readMarkdownPages().filter(existing => existing.path !== item.path)
+            saveMarkdownPages(updated)
+            setPages(updated)
+            if (page?.path === item.path) setPage(null)
+          })}
         </li>)}
       </ul>
       {error && <p role="alert">{t(error)}</p>}
@@ -421,10 +451,7 @@ export function Wall(settings: WallSettingsProps) {
     }} onCreate={name => selectVault(crypto.randomUUID(), name)} onClose={() => setMenu(null)} />}
     {(menu === 'walls' || menu === 'create') && <WallProjects language={settings.preferences.language} current={project}
       projects={projects} createWall={menu === 'create'} onClose={() => setMenu(null)}
-      onDelete={deleted => {
-        if (deleted.id === project?.id) setProject(null)
-        refreshCatalog()
-      }}
+      onDelete={afterWallDeletion}
       onOpen={next => {
         if (vault && !owned.has(next.id)) {
           setCatalog(saveWallVaults(current => ({
