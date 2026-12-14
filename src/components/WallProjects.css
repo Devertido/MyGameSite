@@ -1,8 +1,11 @@
 .wall-welcome {
   position: absolute;
-  inset: 0;
-  background: radial-gradient(#515765 1px, transparent 1.2px) center / 20px 20px;
+  inset: var(--workspace-top) var(--right) var(--bottom) var(--tools-left);
+  display: grid;
+  place-items: center;
 }
+.wall-welcome > div { width: min(20rem, calc(100% - 32px)); }
+.wall-welcome [role=alert] { color: #ffc5c5; }
 .atlas-wall dialog.wall-projects {
   width: min(26rem, calc(100% - var(--left) - var(--right)));
   background: #1e2029;
@@ -51,7 +54,7 @@
   border: 1px solid #494f61;
   border-radius: 8px;
 }
-.atlas-wall .wall-projects .project-action {
+.atlas-wall .project-action {
   width: 100%;
   min-height: 48px;
   margin-top: 10px;
@@ -64,14 +67,14 @@
   font-weight: 550;
   gap: 9px;
 }
-.atlas-wall .wall-projects .primary {
+.atlas-wall .project-action.primary {
   background: #225ff1;
   border-color: #427aff;
   color: #fff;
   box-shadow: 0 3px 14px #144ce126;
 }
-.atlas-wall .wall-projects .project-action:enabled:hover { background: #353946; }
-.atlas-wall .wall-projects .primary:enabled:hover { background: #3972ff; }
+.atlas-wall .project-action:enabled:hover { background: #353946; }
+.atlas-wall .project-action.primary:enabled:hover { background: #3972ff; }
 .project-action:not(.primary) svg { color: #87b1ff; }
 .project-or {
   display: flex;
@@ -82,12 +85,6 @@
   color: var(--subtle);
 }
 .project-or::before, .project-or::after { content: ""; flex: 1; height: 1px; background: var(--edge); }
-.atlas-wall .wall-projects .project-skip {
-  font-size: .9rem;
-  margin: auto;
-  gap: 8px;
-  padding-inline: 12px;
-}
 .wall-projects h3 { display: flex; gap: 8px; align-items: center; font: 500 .875rem system-ui; margin: 0 0 10px; color: #ced2de; }
 .wall-projects h3 svg { color: #afb8cb; }
 .project-list {

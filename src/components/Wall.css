@@ -5,7 +5,10 @@
   --bottom: max(var(--inset), env(safe-area-inset-bottom));
   --left: max(var(--inset), env(safe-area-inset-left));
   --header-height: 54px;
-  --workspace-top: calc(var(--top) + var(--header-height) + 10px);
+  --header-bottom: calc(var(--top) + var(--header-height) + 10px);
+  --workspace-top: var(--header-bottom);
+  --sidebar-width: clamp(150px, 19vw, 230px);
+  --tools-left: calc(var(--left) + var(--sidebar-width) + 10px);
   --toolbar-width: 46px;
   --edge: #373b47;
   --subtle: #a9afc1;
@@ -19,9 +22,36 @@
   font: 400 .9375rem/1.4 system-ui, sans-serif;
 }
 .atlas-wall *, .atlas-wall *::before { box-sizing: border-box; }
+.wall-elements {
+  position: absolute;
+  inset: var(--header-bottom) auto var(--bottom) var(--left);
+  width: var(--sidebar-width);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: #1f222c;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+.wall-elements-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.wall-elements-heading h2 { margin: 0; padding-inline: 6px; font-size: .875rem; }
+.atlas-wall .wall-elements-heading button { font-size: 1.25rem; }
+.wall-elements ul { overflow: auto; margin: 0; padding: 0; list-style: none; }
+.atlas-wall .wall-elements li button {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wall-elements button[aria-current=true] { background: #353c55; color: #eff1f9; }
+.wall-elements [role=alert] { margin: 6px; color: #ffc5c5; }
 .wall-workspace {
   position: absolute;
-  inset: var(--workspace-top) var(--right) var(--bottom) calc(var(--left) + var(--toolbar-width) + 10px);
+  inset: var(--workspace-top) var(--right) var(--bottom) calc(var(--tools-left) + var(--toolbar-width) + 10px);
 }
 .wall-surface {
   position: absolute;
@@ -229,7 +259,7 @@
 .atlas-wall .wall-coordinates {
   position: fixed;
   bottom: var(--bottom);
-  left: var(--left);
+  left: var(--tools-left);
   justify-content: flex-start;
   min-width: min(13rem, calc(100% - var(--left) - var(--right)));
   min-height: 46px;
@@ -251,7 +281,7 @@
   overflow: auto;
 }
 #wall-menu {
-  inset: var(--workspace-top) var(--right) auto auto;
+  inset: var(--header-bottom) var(--right) auto auto;
   width: 19rem;
   padding: 6px;
 }
@@ -270,7 +300,7 @@
 #wall-menu svg:first-child { color: var(--accent); }
 #wall-menu svg:last-child { margin-left: auto; transform: rotate(-90deg); color: var(--subtle); width: 16px; }
 #wall-jump {
-  inset: auto auto calc(var(--bottom) + 54px) var(--left);
+  inset: auto auto calc(var(--bottom) + 54px) var(--tools-left);
   width: 18rem;
   padding: 16px;
 }
@@ -329,7 +359,20 @@
   .atlas-wall button { min-width: 40px; min-height: 40px; }
 }
 @media (max-width: 640px) {
-  .atlas-wall { --inset: 10px; }
+  .atlas-wall {
+    --inset: 10px;
+    --tools-left: var(--left);
+    --workspace-top: calc(var(--header-bottom) + 58px);
+  }
+  .wall-elements {
+    inset: var(--header-bottom) var(--right) auto var(--left);
+    width: auto;
+    min-height: 48px;
+    flex-direction: row;
+    align-items: center;
+  }
+  .wall-elements ul { display: flex; gap: 4px; }
+  .wall-elements li { flex: none; max-width: 14rem; }
   .atlas-wall .wall-coordinates { max-width: calc(100% - var(--left) - var(--right)); bottom: calc(var(--bottom) + 56px); min-height: 40px; }
   #wall-jump { bottom: calc(var(--bottom) + 104px); max-height: calc(100dvh - var(--top) - var(--bottom) - 110px); }
   .wall-title { padding-left: 2px; }

@@ -3,7 +3,7 @@
   --offset: var(--workspace-top);
   --reserve: calc(var(--bottom) + 60px);
   top: var(--offset);
-  left: var(--left);
+  left: var(--tools-left);
   right: auto;
   z-index: 3;
   flex-direction: column;
@@ -13,7 +13,7 @@
   font-size: .875rem;
 }
 .wall-toolbar:has([aria-expanded=true]) {
-  width: min(14.5rem, calc(100% - var(--left) - var(--right)));
+  width: min(14.5rem, calc(100% - var(--tools-left) - var(--right)));
 }
 .wall-toolbar:has([aria-expanded=true]) #wall-tool-list { scrollbar-width: thin; }
 #wall-tool-list {

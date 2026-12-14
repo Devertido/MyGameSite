@@ -36,15 +36,16 @@ function Compass() {
 type ProjectMenuProps = {
   current: WallProject | null
   language: Language
+  createWall: boolean
   onOpen: (project: WallProject) => void
   onClose: () => void
 }
 
-export function WallProjects({ current, language, onOpen, onClose }: ProjectMenuProps) {
+export function WallProjects({ current, language, createWall, onOpen, onClose }: ProjectMenuProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const [projects] = useState(() => listWallProjects())
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(createWall)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -55,7 +56,7 @@ export function WallProjects({ current, language, onOpen, onClose }: ProjectMenu
   function back() {
     if (busy) return
     setError('')
-    if (creating) setCreating(false)
+    if (creating && !createWall) setCreating(false)
     else if (backup) setBackup(null)
     else onClose()
   }
@@ -101,7 +102,7 @@ export function WallProjects({ current, language, onOpen, onClose }: ProjectMenu
     } catch { setError('Не удалось сохранить резервную копию.') }
   }
 
-  const title = backup ? 'Общая резервная копия Атласа' : creating ? 'Новый проект' : 'Атлас Арены'
+  const title = backup ? 'Общая резервная копия Атласа' : createWall ? 'Создать стену' : creating ? 'Новый проект' : 'Атлас Арены'
   return <dialog ref={dialog} className="wall-projects" aria-labelledby="wall-project-heading"
     onCancel={event => { event.preventDefault(); back() }}>
     <button type="button" className="project-close" disabled={busy} aria-label={t('Закрыть')} onClick={back}>
@@ -115,11 +116,11 @@ export function WallProjects({ current, language, onOpen, onClose }: ProjectMenu
       event.preventDefault()
       open(() => createWallProject(name))
     }}>
-      <label>{t('Название проекта')}
+      <label>{t(createWall ? 'Название стены' : 'Название проекта')}
         <input autoFocus type="text" required maxLength={120} value={name} onChange={event => setName(event.target.value)} />
       </label>
       <button className="project-action primary" type="submit" disabled={!name.trim()}>
-        {t('Создать проект')}<Icon name="arrow" />
+        {t(createWall ? 'Создать стену' : 'Создать проект')}<Icon name="arrow" />
       </button>
       <button className="project-action" type="button" onClick={back}>{t('Отмена')}</button>
     </form> : <>
@@ -131,8 +132,8 @@ export function WallProjects({ current, language, onOpen, onClose }: ProjectMenu
       <button className="project-action" disabled={busy} onClick={() => input.current?.click()}>
         <Icon name="file" />{busy ? t('Чтение файла…') : t('Загрузить из резервной копии JSON')}
       </button>
-      <div className="project-or">{t('или')}</div>
-      {projects.length > 0 ? <>
+      {projects.length > 0 && <>
+        <div className="project-or">{t('или')}</div>
         <h3><Icon name="folder" />{t('Продолжить проект')}</h3>
         <ul className="project-list">
           {projects.map(project => {
@@ -153,9 +154,7 @@ export function WallProjects({ current, language, onOpen, onClose }: ProjectMenu
             </li>
           })}
         </ul>
-      </> : <button className="project-skip" disabled={busy} onClick={onClose}>
-        {t('Открыть стену')}<Icon name="arrow" />
-      </button>}
+      </>}
     </>}
     {error && <p role="alert">{t(error)}</p>}
   </dialog>

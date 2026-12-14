@@ -1,6 +1,6 @@
 import { memo, useId, useState } from 'react'
 import { useWallObjects } from '../data/useWallObjects'
-import { activateWallProject, activeWallProject, defaultProject, type WallProject } from '../data/wallProjects'
+import { activateWallProject, activeWallProject, defaultProject, listWallProjects, type WallProject } from '../data/wallProjects'
 import { gridStep, initialView, maxZoom, minZoom, toggleSplit, zoomView, type Point, type WallView } from '../domain/wall'
 import { t } from '../i18n'
 import { NoteEditor, WallLayer, type Note } from './WallLayer'
@@ -158,21 +158,51 @@ function WallWorkspace({ settings, project, openProjects }: {
 
 export function Wall(settings: WallSettingsProps) {
   const [project, setProject] = useState(() => activeWallProject())
-  const [showProjects, setShowProjects] = useState(!project)
+  const [menu, setMenu] = useState<'projects' | 'create' | null>(null)
+  const [error, setError] = useState('')
+  const projects = listWallProjects().sort((a, b) => a.name.localeCompare(b.name, settings.preferences.language)
+    || a.id.localeCompare(b.id))
 
-  function closeProjects() {
-    if (!project) {
-      try { activateWallProject(defaultProject) } catch { /* The wall reports unreadable storage directly. */ }
-      setProject(defaultProject)
+  function openWall(next: WallProject) {
+    setError('')
+    try {
+      activateWallProject(next)
+      setProject(next)
+    } catch (issue) {
+      setError(issue instanceof Error ? issue.message : 'Не удалось открыть проект.')
     }
-    setShowProjects(false)
   }
 
   return <main className="atlas-wall" aria-label={t('Стена')}>
+    <aside className="wall-elements" aria-labelledby="wall-elements-title">
+      <div className="wall-elements-heading">
+        <h2 id="wall-elements-title">{t('Элементы')}</h2>
+        <button type="button" aria-label={t('Создать стену')} title={t('Создать стену')}
+          aria-haspopup="dialog" onClick={() => setMenu('create')}>+</button>
+      </div>
+      <ul>
+        {projects.map(item => {
+          const name = item.id === defaultProject.id ? t(item.name) : item.name
+          return <li key={item.id}>
+            <button type="button" title={name} aria-current={item.id === project?.id || undefined} onClick={() => openWall(item)}>
+              {name}
+            </button>
+          </li>
+        })}
+      </ul>
+      {error && <p role="alert">{t(error)}</p>}
+    </aside>
     {project
-      ? <WallWorkspace key={project.id} settings={settings} project={project} openProjects={() => setShowProjects(true)} />
-      : <div className="wall-welcome" aria-hidden="true" />}
-    {showProjects && <WallProjects language={settings.preferences.language} current={project} onClose={closeProjects}
-      onOpen={next => { setProject(next); setShowProjects(false) }} />}
+      ? <WallWorkspace key={project.id} settings={settings} project={project} openProjects={() => setMenu('projects')} />
+      : <div className="wall-welcome">
+        <div>
+          <button className="project-action primary" aria-haspopup="dialog" onClick={() => setMenu('create')}>{t('Создать стену')}</button>
+          <button className="project-action" aria-haspopup="dialog" onClick={() => setMenu('projects')}>
+            {t('Мои проекты')}
+          </button>
+        </div>
+      </div>}
+    {menu && <WallProjects language={settings.preferences.language} current={project} createWall={menu === 'create'} onClose={() => setMenu(null)}
+      onOpen={next => { setError(''); setProject(next); setMenu(null) }} />}
   </main>
 }
