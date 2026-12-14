@@ -18,7 +18,6 @@ export type WallTool = typeof tools[number][0]
 type WallToolbarProps = {
   tool: WallTool
   onTool: (next: WallTool) => void
-  split: boolean
   onSplit: () => void
   undo: () => void
   redo: () => void
@@ -49,10 +48,10 @@ function Icon({ name }: { name: keyof typeof icons }) {
   </svg>
 }
 
-export function WallToolbar({ tool, onTool, split, onSplit, undo, redo, canUndo, canRedo }: WallToolbarProps) {
+export function WallToolbar({ tool, onTool, onSplit, undo, redo, canUndo, canRedo }: WallToolbarProps) {
   const [expanded, setExpanded] = useState(false)
   const toggleLabel = t(expanded ? 'Свернуть инструменты' : 'Раскрыть инструменты')
-  const splitLabel = t(split ? 'Объединить' : 'Разделить стену')
+  const splitLabel = t('Разделить вправо')
 
   return <div className="wall-panel wall-toolbar" role="group" aria-label={t('Инструменты стены')}
     onKeyDown={event => { if (event.key === 'Escape') setExpanded(false) }}>
@@ -62,8 +61,8 @@ export function WallToolbar({ tool, onTool, split, onSplit, undo, redo, canUndo,
       {expanded && t('Инструменты стены')}
     </button>
     <div id="wall-tool-list" onClick={() => { if (expanded && window.innerWidth <= 640) setExpanded(false) }}>
-      <button onClick={() => { setExpanded(false); onSplit() }} aria-pressed={split} aria-label={splitLabel} title={splitLabel}>
-        <Icon name={split ? 'merge' : 'split'} />
+      <button onClick={() => { setExpanded(false); onSplit() }} aria-label={splitLabel} title={splitLabel}>
+        <Icon name="split" />
         {expanded && splitLabel}
       </button>
       <hr />

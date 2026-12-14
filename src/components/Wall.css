@@ -90,7 +90,16 @@
   border: 1px solid var(--edge);
   border-radius: 16px;
 }
-.wall-markdown-editor h2 { margin: 0; font-size: 1.125rem; overflow-wrap: anywhere; }
+.wall-markdown-editor header input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  background: #101218;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  color: inherit;
+  font: 600 1.125rem system-ui, sans-serif;
+}
 .atlas-wall .wall-markdown-editor button { padding-inline: 12px; background: #353c55; }
 .wall-markdown-editor textarea {
   flex: 1;
@@ -106,6 +115,91 @@
 .wall-workspace {
   position: absolute;
   inset: var(--workspace-top) var(--right) var(--bottom) calc(var(--tools-left) + var(--toolbar-width) + 10px);
+}
+.workspace-pane {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #15171e;
+}
+.workspace-pane[data-active=true] { border-color: var(--accent); z-index: 1; }
+.atlas-wall .workspace-pane-header {
+  position: relative;
+  height: 36px;
+  flex: none;
+  padding: 0 6px 0 12px;
+  background: #1f222c;
+  border-bottom: 1px solid var(--edge);
+  border-radius: 9px 9px 0 0;
+}
+.workspace-pane-header > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-pane-menu { flex: none; }
+.workspace-pane-menu summary { list-style: none; width: 28px; text-align: center; cursor: pointer; }
+.workspace-pane-menu[open] > div {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  right: 4px;
+  min-width: 9rem;
+  padding: 4px;
+  background: #1f222c;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  box-shadow: 0 4px 15px #0005;
+}
+.atlas-wall .workspace-pane-menu button { width: 100%; justify-content: flex-start; padding-inline: 8px; }
+.workspace-pane-body { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 0 0 9px 9px; }
+.workspace-wall { position: absolute; inset: 0; }
+.workspace-wall .wall-surface { border-radius: 0; }
+.atlas-wall .workspace-wall .wall-coordinates { position: absolute; left: 6px; bottom: 6px; min-width: 0; }
+.atlas-wall .workspace-wall .wall-zoom { position: absolute; right: 6px; bottom: 6px; }
+.workspace-empty-hint {
+  margin: 0;
+  padding: 12px;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--subtle);
+}
+.workspace-markdown-preview { margin: 0; height: 100%; padding: 16px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.workspace-divider { position: absolute; z-index: 2; touch-action: none; }
+.workspace-divider[data-direction=right] { width: 8px; transform: translateX(-50%); cursor: col-resize; }
+.workspace-divider[data-direction=down] { height: 8px; transform: translateY(-50%); cursor: row-resize; }
+.workspace-divider:is(:hover, :active, :focus-visible) { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.workspace-pane-body > .wall-markdown-editor { height: 100%; border: 0; border-radius: 0; }
+.atlas-wall .workspace-wall[data-narrow=true] .wall-coordinates { bottom: 56px; max-width: calc(100% - 12px); }
+
+.atlas-wall[data-theme=light] {
+  color-scheme: light;
+  --edge: #cbd2df;
+  --subtle: #4d5a72;
+  --accent: #3d63a8;
+  background: #e9edf4;
+  color: #202b3f;
+}
+.atlas-wall[data-theme=light] :is(.wall-header, .wall-elements, .wall-panel, [popover], dialog, .workspace-pane-header, .workspace-pane-menu[open] > div) {
+  background: #f1f4fa;
+}
+.atlas-wall[data-theme=light] :is(.wall-surface, .workspace-pane, .wall-markdown-editor, .wall-markdown-editor input, .wall-markdown-editor textarea, .wall-coordinates) {
+  background: #fff;
+  color: inherit;
+}
+.atlas-wall[data-theme=light] :is(.wall-title) { text-shadow: none; }
+.atlas-wall[data-theme=light] :is(button, a) { color: #243451; }
+.atlas-wall[data-theme=light] :is(button:enabled, a):hover { background: #d7e1f3; color: #182944; }
+.atlas-wall[data-theme=light] :is(.project-list li, .project-action, .project-folder, .wall-markdown-editor button, .wall-toolbar button[aria-pressed=true], .wall-elements button[aria-current=true]) {
+  background: #dfe8f8;
+  color: #243451;
+}
+.atlas-wall[data-theme=light] :is(.wall-projects h2, .project-list .project-open, .wall-tools button, .wall-coordinates, .wall-module-number) { color: #243451; }
+.atlas-wall[data-theme=light] :is(.wall-projects input, .wall-settings select, #wall-jump input) {
+  background: #fff;
+  color: #202b3f;
+  border-color: var(--edge);
 }
 .wall-surface {
   position: absolute;
@@ -125,64 +219,6 @@
 .wall-surface[data-tool=select] { cursor: default; }
 .wall-surface[data-tool=select] [data-wall-id] { cursor: move; }
 .wall-surface[data-tool=erase] [data-wall-id]:hover { opacity: .45; }
-.wall-preview-empty { cursor: default; }
-.wall-preview-picker {
-  position: absolute;
-  top: 10px;
-  display: flex;
-  justify-content: center;
-  padding-inline: 8px;
-  pointer-events: none;
-}
-.wall-preview-picker[data-empty=true] { top: 50%; transform: translateY(-50%); }
-.wall-preview-picker select {
-  max-width: 100%;
-  padding: 7px;
-  border: 1px solid var(--edge);
-  border-radius: 8px;
-  background: #1f222c;
-  color: inherit;
-  font: inherit;
-  pointer-events: auto;
-}
-.wall-split {
-  position: absolute;
-  z-index: 1;
-  inset-block: 0;
-  width: 14px;
-  transform: translateX(-50%);
-  cursor: col-resize;
-  touch-action: none;
-  user-select: none;
-  display: grid;
-  place-items: center;
-  color: #9486e5;
-}
-.wall-split::before {
-  content: "";
-  width: 2px;
-  position: absolute;
-  inset-block: 0;
-  background: var(--edge);
-}
-.wall-split span {
-  position: relative;
-  width: 14px;
-  height: 50px;
-  border: 1px solid currentColor;
-  border-radius: 8px;
-  background: #272839;
-  padding-block: 12px;
-  box-shadow: 0 2px 8px #0006;
-}
-.wall-split span::before {
-  content: "";
-  display: block;
-  height: 100%;
-  background: radial-gradient(circle, currentColor 1.3px, transparent 1.5px) center / 100% 6px;
-}
-.wall-split:is(:hover, :active, :focus-visible) { color: #c0b5ff; }
-.wall-split:is(:hover, :active, :focus-visible)::before { width: 3px; box-shadow: 0 0 8px #9d93ff55; }
 .wall-panel, .wall-coordinates { z-index: 2; }
 .wall-layer { position: absolute; inset: 0; pointer-events: none; }
 .wall-layer [data-wall-id] { pointer-events: visiblePainted; }
@@ -436,7 +472,6 @@
 
 @media (pointer: coarse) {
   .atlas-wall { --toolbar-width: 50px; }
-  .wall-split { width: 28px; }
   .atlas-wall button { min-width: 40px; min-height: 40px; }
 }
 @media (max-width: 640px) {

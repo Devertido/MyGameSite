@@ -35,6 +35,47 @@ export function saveMarkdownPages(pages: readonly ObsidianNote[], storage: Pick<
   storage.setItem(markdownPagesKey, JSON.stringify(validated))
 }
 
+export function storeMarkdownPage(next: ObsidianNote, previousPath: string | null, storage: PageStorage = localStorage) {
+  const stored = readMarkdownPages(storage)
+  const previous = stored.findIndex(page => page.path === previousPath)
+  if (previousPath !== null && previous < 0) throw new Error('Не удалось сохранить страницу.')
+  if (stored.some((page, index) => index !== previous && pageKey(page.path) === pageKey(next.path))) {
+    throw new Error('Страница с таким именем уже существует.')
+  }
+  if (previous < 0) stored.push(next)
+  else {
+    if (previousPath !== next.path) {
+      const oldPath = stored[previous].path
+      const folder = oldPath.slice(0, oldPath.lastIndexOf('/') + 1)
+      const projectPages = stored.filter(page => page.path.startsWith(folder))
+      const affected = new Map<string, number[]>()
+      for (const link of obsidianLinks(projectPages.map(page => page.path === oldPath ? { ...page, body: next.body } : page))) {
+        if (link.target !== oldPath) continue
+        const indices = affected.get(link.source) ?? []
+        indices.push(link.index)
+        affected.set(link.source, indices)
+      }
+      for (const [index, page] of stored.entries()) {
+        const indices = affected.get(page.path)
+        if (!indices) continue
+        let body = page.body
+        for (const start of indices.reverse()) {
+          const link = /^\[\[([^\]#|]+)/.exec(body.slice(start))
+          if (!link) continue
+          const target = link[1].trim()
+          const newTarget = target.includes('/') || target.includes('\\') ? next.path : next.path.split('/').at(-1)!
+          const replacement = /\.md$/i.test(target) ? newTarget : newTarget.replace(/\.md$/i, '')
+          body = body.slice(0, start + 2) + replacement + body.slice(start + link[0].length)
+        }
+        stored[index] = { ...page, body }
+      }
+    }
+    stored[previous] = next
+  }
+  saveMarkdownPages(stored, storage)
+  return stored
+}
+
 export async function importMarkdownFiles(files: Iterable<File>, storage: PageStorage = localStorage) {
   const incoming = await Promise.all(Array.from(files, async file => {
     const path = (file.webkitRelativePath || file.name).replaceAll('\\', '/')

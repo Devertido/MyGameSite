@@ -8,8 +8,8 @@ import './WallModules.css'
 
 export type WallSettingsProps = ReturnType<typeof useInterfacePreferences>
 
-export function WallSettings({ preferences, setPreference, error, onProjects, onWalls }: WallSettingsProps & {
-  onProjects: () => void; onWalls?: () => void
+export function WallSettings({ preferences, setPreference, error, onProjects, onWalls, onProjectSettings }: WallSettingsProps & {
+  onProjects: () => void; onWalls?: () => void; onProjectSettings?: () => void
 }) {
   const menu = useRef<HTMLElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -47,6 +47,11 @@ export function WallSettings({ preferences, setPreference, error, onProjects, on
       {onWalls && <button onClick={() => { menu.current?.hidePopover(); onWalls() }} aria-haspopup="dialog">
         <StudyIcon name="compass" />
         {t('Стены проекта')}
+        <StudyIcon name="chevron" />
+      </button>}
+      {onProjectSettings && <button onClick={() => { menu.current?.hidePopover(); onProjectSettings() }} aria-haspopup="dialog">
+        <StudyIcon name="gear" />
+        {t('Настройки проекта')}
         <StudyIcon name="chevron" />
       </button>}
       <button onClick={openSettings} aria-haspopup="dialog">

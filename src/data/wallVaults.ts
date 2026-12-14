@@ -3,8 +3,13 @@ import { parseWallFolders, type WallFolder } from './wallFolders.ts'
 export const wallVaultsKey = 'arena-atlas:wall:vaults:v1'
 export const legacyVaultId = 'legacy'
 
-export type WallVault = { id: string; name: string; wallIds: string[]; folders: WallFolder[] }
-export type WallVaultCatalog = { active: string | null; vaults: WallVault[] }
+export type WallTheme = 'dark' | 'light'
+export type WallVault = { id: string; name: string; wallIds: string[]; folders: WallFolder[]; theme?: WallTheme }
+export type WallVaultCatalog = { active: string | null; vaults: WallVault[]; legacyTheme?: WallTheme }
+
+function validTheme(value: unknown) {
+  return value === undefined || value === 'dark' || value === 'light'
+}
 
 function isWallVault(value: unknown): value is WallVault {
   return !!value && typeof value === 'object'
@@ -12,6 +17,7 @@ function isWallVault(value: unknown): value is WallVault {
     && 'name' in value && typeof value.name === 'string' && !!value.name.trim() && value.name.length <= 120
     && 'wallIds' in value && Array.isArray(value.wallIds) && value.wallIds.every(id => typeof id === 'string' && id !== 'default')
     && 'folders' in value && Array.isArray(value.folders)
+    && (!('theme' in value) || validTheme(value.theme))
 }
 
 export function parseWallVaults(raw: string): WallVaultCatalog {
@@ -26,7 +32,9 @@ export function parseWallVaults(raw: string): WallVaultCatalog {
     || !(active === null || active === legacyVaultId || typeof active === 'string' && ids.has(active))) {
     throw new Error('Invalid project membership')
   }
-  return { active, vaults }
+  const legacyTheme = 'legacyTheme' in data ? data.legacyTheme : undefined
+  if (!validTheme(legacyTheme)) throw new Error('Invalid project theme')
+  return { active, vaults, legacyTheme: legacyTheme as WallTheme | undefined }
 }
 
 export function readWallVaults() {

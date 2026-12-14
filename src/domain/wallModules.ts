@@ -13,6 +13,7 @@ export const wallModules = [
   ['classes', 'Классы', 'swords'],
   ['culture', 'Культура', 'temple'],
   ['items', 'Предметы', 'gem'],
+  ['map-editor', 'Редактор карт', 'pin'],
 ] as const
 
 export type WallModuleId = typeof wallModules[number][0]

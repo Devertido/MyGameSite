@@ -22,9 +22,9 @@ function restoreLayout(viewKey: string): WallLayout {
   } catch { return singlePane }
 }
 
-export function useWallLayout(projectId: string) {
+export function useWallLayout(projectId: string, persist: boolean) {
   const viewKey = projectId === 'default' ? viewPrefix : viewPrefix + ':' + projectId
-  const [layout, setLayout] = useState(() => restoreLayout(viewKey))
+  const [layout, setLayout] = useState(() => persist ? restoreLayout(viewKey) : singlePane)
   const workspace = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const save = useEffectEvent(() => {
@@ -44,12 +44,13 @@ export function useWallLayout(projectId: string) {
   }, [])
 
   useEffect(() => {
+    if (!persist) return
     window.addEventListener('pagehide', save)
     return () => {
       save()
       window.removeEventListener('pagehide', save)
     }
-  }, [])
+  }, [persist])
 
   const bounds = splitBounds(size.width, layout.ratio)
   return { workspace, layout, setLayout, ...size, bounds }

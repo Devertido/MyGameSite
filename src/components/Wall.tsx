@@ -1,28 +1,62 @@
-import { memo, useId, useReducer, useState, type DragEvent } from 'react'
+import { memo, useId, useLayoutEffect, useReducer, useRef, useState, type DragEvent } from 'react'
 import { useWallObjects } from '../data/useWallObjects'
-import { readMarkdownPages, saveMarkdownPages } from '../data/markdownPages'
+import { readMarkdownPages, saveMarkdownPages, storeMarkdownPage } from '../data/markdownPages'
 import type { ObsidianNote } from '../domain/obsidian'
 import { readWallFolders, saveWallFolders, type WallFolder } from '../data/wallFolders'
 import { activateWallProject, activeWallProject, activeWallProjectKey, defaultProject, deleteWallProject, listWallProjects, type WallProject } from '../data/wallProjects'
-import { legacyVaultId, readWallVaults, saveWallVaults, wallsInVault } from '../data/wallVaults'
-import { gridStep, initialView, maxZoom, minZoom, toggleSplit, zoomView, type Point, type WallView } from '../domain/wall'
+import { legacyVaultId, readWallVaults, saveWallVaults, wallsInVault, type WallTheme, type WallVaultCatalog } from '../data/wallVaults'
+import { gridStep, initialView, maxZoom, minZoom, zoomView, type Point, type WallView } from '../domain/wall'
 import { t } from '../i18n'
 import { NoteEditor, WallLayer, type Note } from './WallLayer'
 import { WallProjects } from './WallProjects'
 import { WallVaults } from './WallVaults'
 import { WallSettings, type WallSettingsProps } from './WallSettings'
-import { WallSplit } from './WallSplit'
+import { changePane, closePane, firstPane, type PaneDirection, type PaneItem, type PaneLayout } from '../domain/workspacePanes'
+import { WorkspacePanes } from './WorkspacePanes'
 import { useWallLayout } from './useWallLayout'
 import { WallToolbar, type WallTool } from './WallToolbar'
 import { useWallGestures, type PaneProps } from './useWallGestures'
 import './Wall.css'
 
 const wallDragType = 'application/x-atlas-wall'
+const pageDragType = 'application/x-atlas-markdown'
 
 function allowWallDrop(event: DragEvent<HTMLElement>) {
-  if (!event.dataTransfer.types.includes(wallDragType)) return
+  if (!event.dataTransfer.types.some(type => type === wallDragType || type === pageDragType)) return
   event.preventDefault()
   event.dataTransfer.dropEffect = 'move'
+}
+
+function ConfirmElementDeletion({ caption, remove, close }: { caption: string; remove: () => void; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => { dialog.current?.showModal() }, [])
+  return <dialog ref={dialog} className="wall-projects" aria-labelledby="wall-delete-title"
+    onCancel={event => { event.preventDefault(); close() }}>
+    <h2 id="wall-delete-title">{caption}?</h2>
+    <button type="button" className="project-action" onClick={close} autoFocus>{t('Отмена')}</button>
+    <button type="button" className="project-action project-danger" onClick={remove}>{t('Удалить')}</button>
+  </dialog>
+}
+
+function ProjectSettings({ theme, onTheme, onClose }: { theme: WallTheme; onTheme: (theme: WallTheme) => void; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [failed, setFailed] = useState(false)
+  useLayoutEffect(() => { dialog.current?.showModal() }, [])
+  return <dialog ref={dialog} className="wall-settings workspace-project-settings" aria-labelledby="workspace-settings-title"
+    onCancel={event => { event.preventDefault(); onClose() }}>
+    <header>
+      <h2 id="workspace-settings-title">{t('Настройки проекта')}</h2>
+      <button onClick={onClose} aria-label={t('Закрыть')}>×</button>
+    </header>
+    <label>{t('Тема проекта')}<select value={theme} onChange={event => {
+      setFailed(false)
+      try { onTheme(event.target.value === 'light' ? 'light' : 'dark') } catch { setFailed(true) }
+    }}>
+      <option value="dark">{t('Тёмная')}</option>
+      <option value="light">{t('Светлая')}</option>
+    </select></label>
+    {failed && <p role="alert">{t('Не удалось сохранить проект.')}</p>}
+  </dialog>
 }
 
 const WallGrid = memo(function WallGrid({ view, center, grid, axes }: { view: WallView; center: Point; grid: boolean; axes: boolean }) {
@@ -80,13 +114,12 @@ function Coordinates({ point, center, onJump }: { point: Point; center: Point; o
   </>
 }
 
-function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; side: 'left' | 'right'; split: boolean }) {
-  const { grid, axes, center, left, view, active, side, split, tool, wall, setView } = props
+function WallViewport(props: PaneProps & { grid: boolean; axes: boolean }) {
+  const { grid, axes, center, left, view, active, tool, wall, setView } = props
   const { coordinates, handlers, layer } = useWallGestures(props)
-  const label = side === 'left' ? 'Левая часть стены' : 'Правая часть стены'
   return <>
-    <div id={'wall-' + side} className="wall-surface" {...handlers} tabIndex={0} role="region"
-      aria-label={t(split ? label : 'Стена')} data-active={split && active} data-tool={tool}
+    <div className="wall-surface" {...handlers} tabIndex={0} role="region"
+      aria-label={t('Стена')} data-tool={tool}
       style={{ left, width: center.x * 2 }}>
       <WallGrid view={view} center={center} grid={grid} axes={axes} />
       <WallLayer view={view} center={center} objects={wall.objects} {...layer} />
@@ -113,105 +146,46 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; side: '
   </>
 }
 
-function WallPreview({ project, ...props }: Omit<Parameters<typeof WallViewport>[0], 'wall' | 'tool' | 'edit' | 'readOnly'>
-  & { project: WallProject }) {
-  const wall = useWallObjects(project)
-  return <>
-    <WallViewport {...props} wall={wall} tool="pan" edit={() => {}} readOnly />
-    {wall.error && <p role="alert" className="wall-error">{t(wall.error)}</p>}
-  </>
-}
-
-function WallWorkspace({ settings, project, projects, openWall }: {
-  settings: WallSettingsProps; project: WallProject; projects: WallProject[]
-  openWall: (project: WallProject) => void
+function WallWorkspace({ settings, project, active, readOnly, onActivate, onSplit }: {
+  settings: WallSettingsProps; project: WallProject; active: boolean; readOnly: boolean
+  onActivate: () => void; onSplit: () => void
 }) {
-  const { workspace, layout, setLayout, width, height, bounds } = useWallLayout(project.id)
+  const { workspace, layout, setLayout, width, height } = useWallLayout(project.id, !readOnly)
   const [tool, setTool] = useState<WallTool>('pan')
   const [note, edit] = useState<Note | null>(null)
-  const [previewId, setPreviewId] = useState('')
   const wall = useWallObjects(project)
-  const split = !!layout.right
-  const otherProjects = projects.filter(item => item.id !== project.id)
-  const preview = otherProjects.find(item => item.id === previewId)
-  const halfGap = 7
-  const rightLeft = bounds.position + halfGap
-  const rightWidth = Math.max(0, width - rightLeft)
-
-  function openPreview(id: string) {
-    setPreviewId(id)
-    setLayout(state => ({ ...state, right: initialView, active: id ? 'right' : 'left' }))
-  }
-
-  function paneProps(side: 'left' | 'right', view: WallView, left: number, paneWidth: number) {
-    return {
-      side, split, active: side === (preview ? layout.active : 'left'),
-      activate: () => setLayout(state => state.active === side ? state : { ...state, active: side }),
-      left, center: { x: Math.max(0, paneWidth) / 2, y: height / 2 }, view,
-      setView: (update: (current: WallView) => WallView) => setLayout(state => {
-        const current = state[side]
-        return current ? { ...state, [side]: update(current) } : state
-      }),
-      grid: settings.preferences.wallGrid, axes: settings.preferences.wallAxes,
-    }
-  }
-
-  return <>
-    <div ref={workspace} className="wall-workspace" onDragOver={allowWallDrop} onDrop={event => {
-      const id = event.dataTransfer.getData(wallDragType)
-      const next = projects.find(item => item.id === id)
-      if (!next) return
-      event.preventDefault()
-      const x = event.clientX - event.currentTarget.getBoundingClientRect().left
-      if (split && x >= bounds.position) {
-        if (id !== project.id) openPreview(id)
-      } else {
-        openWall(next)
-      }
-    }}>
-      <WallViewport {...paneProps('left', layout.left, 0, split ? bounds.position - halfGap : width)}
-        wall={wall} tool={tool} edit={edit} />
-      {layout.right && <>
-        {preview
-          ? <WallPreview key={preview.id} project={preview} {...paneProps('right', layout.right, rightLeft, rightWidth)} />
-          : <div id="wall-right" className="wall-surface wall-preview-empty" style={{ left: rightLeft, width: rightWidth }} />}
-        <div className="wall-preview-picker" style={{ left: rightLeft, width: rightWidth }} data-empty={!preview}>
-          <select aria-label={t('Элемент для просмотра')} value={preview?.id ?? ''} onChange={event => openPreview(event.target.value)}>
-            <option value="">{t(otherProjects.length ? 'Открыть элемент' : 'Нет других элементов')}</option>
-            {otherProjects.map(item => <option key={item.id} value={item.id}>
-              {item.id === defaultProject.id ? t(item.name) : item.name}
-            </option>)}
-          </select>
-        </div>
-      </>}
-      {split && width > 0 && <WallSplit {...bounds} onMove={x => setLayout(state => ({ ...state, ratio: x / width }))} />}
-    </div>
-    <WallToolbar tool={tool} onTool={setTool} split={split} onSplit={() => {
-      setPreviewId('')
-      setLayout(toggleSplit)
-    }}
-      undo={wall.undo} redo={wall.redo} canUndo={wall.canUndo} canRedo={wall.canRedo} />
+  return <div ref={workspace} className="workspace-wall" data-narrow={width < 380}>
+    <WallViewport active={active} activate={onActivate} readOnly={readOnly}
+      left={0} center={{ x: width / 2, y: height / 2 }} view={layout.left}
+      setView={update => setLayout(state => ({ ...state, left: update(state.left) }))}
+      grid={settings.preferences.wallGrid} axes={settings.preferences.wallAxes}
+      wall={wall} tool={readOnly ? 'pan' : tool} edit={edit} />
+    {!readOnly && <WallToolbar tool={tool} onTool={setTool} onSplit={onSplit}
+      undo={wall.undo} redo={wall.redo} canUndo={wall.canUndo} canRedo={wall.canRedo} />}
     {note && <NoteEditor note={note} error={wall.error} onCancel={() => edit(null)} onSave={value => {
       if (wall.put(value)) return
       edit(null)
       setTool('select')
     }} />}
     {!note && wall.error && <p role="alert" className="wall-error">{t(wall.error)}</p>}
-  </>
+  </div>
 }
 
 export function Wall(settings: WallSettingsProps) {
   const [openedWall, setProject] = useState(() => activeWallProject())
   const [page, setPage] = useState<ObsidianNote | null>(null)
+  const [paneLayout, setPaneLayout] = useState<PaneLayout>(firstPane)
+  const [activePane, setActivePane] = useState('main')
   const [pages, setPages] = useState(() => {
     try { return readMarkdownPages() } catch { return [] }
   })
-  const [menu, setMenu] = useState<'projects' | 'walls' | 'create' | null>(null)
+  const [menu, setMenu] = useState<'projects' | 'walls' | 'create' | 'project-settings' | null>(null)
   const [error, setError] = useState('')
+  const [deletion, setDeletion] = useState<{ caption: string; remove: () => void } | null>(null)
   const [legacyFolders, setFolders] = useState(() => {
     try { return readWallFolders() } catch { return [] }
   })
-  const [catalog, setCatalog] = useState(() => {
+  const [catalog, setCatalog] = useState<WallVaultCatalog>(() => {
     try { return readWallVaults() } catch { return { active: null, vaults: [] } }
   })
   const [, refreshCatalog] = useReducer((version: number) => version + 1, 0)
@@ -222,14 +196,32 @@ export function Wall(settings: WallSettingsProps) {
   const vaultId = catalog.active ?? (hasLegacy ? legacyVaultId : null)
   const vault = catalog.vaults.find(item => item.id === vaultId)
   const vaultName = vault?.name ?? (vaultId === legacyVaultId ? t('Сохранённые стены') : t('Мои проекты'))
+  const theme = (vaultId === legacyVaultId ? catalog.legacyTheme : vault?.theme) ?? 'dark'
   const folders = vault?.folders ?? legacyFolders
   const owned = new Set(vaultId ? wallsInVault(catalog, vaultId, wallIds) : [])
   const projects = allWalls.filter(wall => owned.has(wall.id)).sort((a, b) => a.name.localeCompare(b.name, settings.preferences.language)
     || a.id.localeCompare(b.id))
   const project = projects.find(wall => wall.id === openedWall?.id) ?? null
+  const projectPages = pages.filter(item => item.path.startsWith(`${vaultId}/`))
+
+  function splitPane(id: string, direction: PaneDirection) {
+    const newId = crypto.randomUUID()
+    const groupId = crypto.randomUUID()
+    setPaneLayout(layout => changePane(layout, id, first => ({
+      id: groupId, direction, ratio: .5, first, second: { id: newId, item: null },
+    })))
+    setActivePane(newId)
+  }
+
+  function showItem(paneId: string, item: PaneItem) {
+    setPaneLayout(layout => changePane(layout, paneId, pane => ({ id: pane.id, item })))
+    setActivePane(paneId)
+    setError('')
+  }
 
   function selectVault(id: string, name?: string) {
     const next = saveWallVaults(current => ({
+      ...current,
       active: id,
       vaults: name ? [...current.vaults, { id, name, wallIds: [], folders: [] }] : current.vaults,
     }))
@@ -237,19 +229,36 @@ export function Wall(settings: WallSettingsProps) {
     setCatalog(next)
     setProject(null)
     setPage(null)
+    setPaneLayout(firstPane)
+    setActivePane('main')
     setError('')
     setMenu(null)
   }
 
-  function openWall(next: WallProject) {
+  function openWall(next: WallProject, paneId = activePane) {
+    if (paneId !== 'main') {
+      showItem(paneId, { kind: 'wall', id: next.id })
+      return
+    }
     setError('')
     try {
       activateWallProject(next)
       setProject(next)
       setPage(null)
+      setActivePane('main')
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : 'Не удалось открыть проект.')
     }
+  }
+
+  function openPage(next: ObsidianNote, paneId = activePane) {
+    if (paneId !== 'main') {
+      showItem(paneId, { kind: 'page', id: next.path })
+      return
+    }
+    setPage(next)
+    setActivePane('main')
+    setError('')
   }
 
   function changeFolders(update: (current: WallFolder[]) => WallFolder[]) {
@@ -301,11 +310,7 @@ export function Wall(settings: WallSettingsProps) {
   function deleteButton(label: string, name: string, remove: () => void) {
     const caption = `${t(label)} «${name}»`
     return <button type="button" className="wall-element-delete" title={caption} aria-label={caption}
-      onClick={() => {
-        if (!window.confirm(`${caption}?`)) return
-        setError('')
-        try { remove() } catch { setError('Не удалось удалить элемент.') }
-      }}>
+      onClick={() => setDeletion({ caption, remove })}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
         <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
       </svg>
@@ -314,19 +319,23 @@ export function Wall(settings: WallSettingsProps) {
 
   const grouped = new Set(folders.flatMap(folder => folder.projectIds))
   function writePage(next: ObsidianNote, creating: boolean) {
-    const stored = readMarkdownPages()
-    const key = next.path.normalize('NFC').toLowerCase()
-    const samePath = (item: ObsidianNote) => item.path.normalize('NFC').toLowerCase() === key
-    if (creating && stored.some(samePath)) throw new Error(t('Страница с таким именем уже существует.'))
-    if (!creating && !stored.some(samePath)) throw new Error(t('Не удалось сохранить страницу.'))
-    const updated = creating ? [...stored, next] : stored.map(item => samePath(item) ? next : item)
-    saveMarkdownPages(updated)
+    const updated = storeMarkdownPage(next, creating ? null : page?.path ?? null)
     setPages(updated)
     setPage(next)
+    if (creating) setActivePane('main')
+    else if (page && page.path !== next.path) {
+      const oldPath = page.path
+      const rename = (pane: PaneLayout): PaneLayout => {
+        if ('item' in pane) return pane.item?.kind === 'page' && pane.item.id === oldPath
+          ? { ...pane, item: { kind: 'page', id: next.path } } : pane
+        return { ...pane, first: rename(pane.first), second: rename(pane.second) }
+      }
+      setPaneLayout(rename)
+    }
     setError('')
   }
 
-  return <main className="atlas-wall" aria-label={t('Стена')}>
+  return <main className="atlas-wall" data-theme={theme} aria-label={t('Стена')}>
     <header className="wall-header">
       <h1 className="wall-title">
         <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -342,7 +351,8 @@ export function Wall(settings: WallSettingsProps) {
           </svg>
         </button>
       </h1>
-      <WallSettings {...settings} onProjects={() => setMenu('projects')} onWalls={vaultId ? () => setMenu('walls') : undefined} />
+      <WallSettings {...settings} onProjects={() => setMenu('projects')} onWalls={vaultId ? () => setMenu('walls') : undefined}
+        onProjectSettings={vaultId ? () => setMenu('project-settings') : undefined} />
     </header>
     {vaultId && <aside className="wall-elements" aria-labelledby="wall-elements-title">
       <div className="wall-elements-heading" onDragOver={allowWallDrop} onDrop={event => dropInFolder(event, null)}>
@@ -371,8 +381,8 @@ export function Wall(settings: WallSettingsProps) {
         event.preventDefault()
         const form = event.currentTarget
         const title = String(new FormData(form).get('name') ?? '').trim().replace(/\.md$/i, '').trim()
-        if (!title || /[\\/:]/.test(title)) {
-          setError('Введите имя страницы без косой черты и двоеточия.')
+        if (!title || /[\\/:[\]#|]/.test(title)) {
+          setError('Недопустимое имя страницы.')
           return
         }
         try {
@@ -410,10 +420,14 @@ export function Wall(settings: WallSettingsProps) {
           {deleteButton('Удалить папку', folder.name, () => changeFolders(current => current.filter(item => item.id !== folder.id)))}
         </li>)}
         {projects.filter(item => !grouped.has(item.id)).map(projectRow)}
-        {pages.filter(item => item.path.startsWith(`${vaultId}/`)).map(item => <li key={item.path} className="wall-element-row">
+        {projectPages.map(item => <li key={item.path} className="wall-element-row">
           <button type="button" title={item.title} aria-current={page?.path === item.path || undefined}
-            onClick={() => { setPage(item); setError('') }}>{item.title}.md</button>
-          {deleteButton('Удалить страницу', item.title, () => {
+            draggable onDragStart={event => {
+              event.dataTransfer.setData(pageDragType, item.path)
+              event.dataTransfer.effectAllowed = 'move'
+            }}
+            onClick={() => openPage(item)}>{item.title}.md</button>
+          {deleteButton('Удалить страницу', `${item.title}.md`, () => {
             const updated = readMarkdownPages().filter(existing => existing.path !== item.path)
             saveMarkdownPages(updated)
             setPages(updated)
@@ -423,22 +437,58 @@ export function Wall(settings: WallSettingsProps) {
       </ul>
       {error && <p role="alert">{t(error)}</p>}
     </aside>}
-    {page ? <form key={page.path} className="wall-workspace wall-markdown-editor" onSubmit={event => {
+    {vaultId ? <WorkspacePanes layout={paneLayout} active={activePane} onActivate={setActivePane} onSplit={splitPane}
+      onClose={id => {
+        setPaneLayout(layout => closePane(layout, id))
+        setActivePane(current => current === id ? 'main' : current)
+      }}
+      onResize={(id, ratio) => setPaneLayout(layout => changePane(layout, id, pane => 'item' in pane ? pane : { ...pane, ratio }))}
+      onDragOver={allowWallDrop} onDrop={(event, id) => {
+        const wall = projects.find(item => item.id === event.dataTransfer.getData(wallDragType))
+        const markdown = projectPages.find(item => item.path === event.dataTransfer.getData(pageDragType))
+        if (!wall && !markdown) return
+        event.preventDefault()
+        if (wall) openWall(wall, id)
+        else if (markdown) openPage(markdown, id)
+      }}
+      label={pane => {
+        const wall = pane.id === 'main' ? project : projects.find(item => pane.item?.kind === 'wall' && pane.item.id === item.id)
+        const markdown = pane.id === 'main' ? page : projectPages.find(item => pane.item?.kind === 'page' && pane.item.id === item.path)
+        return markdown?.title ?? (wall ? (wall.id === defaultProject.id ? t(wall.name) : wall.name) : t('Пустое окно'))
+      }}
+      render={pane => {
+        if (pane.id !== 'main') {
+          const wall = projects.find(item => pane.item?.kind === 'wall' && pane.item.id === item.id)
+          const markdown = projectPages.find(item => pane.item?.kind === 'page' && pane.item.id === item.path)
+          if (markdown) return <pre className="workspace-markdown-preview">{markdown.body}</pre>
+          if (wall) return <WallWorkspace key={wall.id} project={wall} settings={settings} readOnly active={activePane === pane.id}
+            onActivate={() => setActivePane(pane.id)} onSplit={() => splitPane(pane.id, 'right')} />
+          return <p className="workspace-empty-hint">{t('Откройте или перетащите элемент из списка')}</p>
+        }
+        if (!page) return project ? <WallWorkspace key={project.id} project={project} settings={settings}
+          active={activePane === 'main'} readOnly={false} onActivate={() => setActivePane('main')}
+          onSplit={() => splitPane('main', 'right')} /> : null
+        return <form key={page.path} className="wall-markdown-editor" onSubmit={event => {
       event.preventDefault()
-      const body = String(new FormData(event.currentTarget).get('body') ?? '')
-      try { writePage({ ...page, body }, false) } catch { setError('Не удалось сохранить страницу.') }
+      const form = new FormData(event.currentTarget)
+      const body = String(form.get('body') ?? '')
+      const title = String(form.get('title') ?? '').trim().replace(/\.md$/i, '').trim()
+      if (title !== page.title && (!title || /[\\/:[\]#|]/.test(title))) {
+        setError('Недопустимое имя страницы.')
+        return
+      }
+      const folder = page.path.slice(0, page.path.lastIndexOf('/') + 1)
+      const path = title === page.title ? page.path : `${folder}${title}.md`
+      try { writePage({ path, title, body }, false) }
+      catch (issue) { setError(issue instanceof Error ? issue.message : 'Не удалось сохранить страницу.') }
     }}>
-      <header><h2>{page.title}</h2><button type="submit">{t('Сохранить')}</button></header>
+      <header>
+        <input name="title" aria-label={t('Название страницы')} defaultValue={page.title} required maxLength={120} />
+        <button type="submit">{t('Сохранить')}</button>
+      </header>
       <textarea name="body" aria-label={t('Текст Markdown')} defaultValue={page.body} />
-    </form> : project
-      ? <WallWorkspace key={project.id} settings={settings} project={project} projects={projects}
-        openWall={openWall} />
-      : vaultId
-        ? <div className="wall-workspace" onDragOver={allowWallDrop} onDrop={event => {
-          const next = projects.find(item => item.id === event.dataTransfer.getData(wallDragType))
-          if (next) { event.preventDefault(); openWall(next) }
-        }}><div className="wall-surface wall-preview-empty" style={{ width: '100%' }} /></div>
-        : <div className="wall-welcome">
+    </form>
+      }} /> : <div className="wall-welcome">
           <div><button className="project-action primary" aria-haspopup="dialog" onClick={() => setMenu('projects')}>
             {t('Мои проекты')}
           </button></div>
@@ -449,6 +499,11 @@ export function Wall(settings: WallSettingsProps) {
       if (id === vaultId) setMenu(null)
       else selectVault(id)
     }} onCreate={name => selectVault(crypto.randomUUID(), name)} onClose={() => setMenu(null)} />}
+    {menu === 'project-settings' && <ProjectSettings theme={theme} onClose={() => setMenu(null)} onTheme={next => {
+      setCatalog(saveWallVaults(current => vaultId === legacyVaultId
+        ? { ...current, legacyTheme: next }
+        : { ...current, vaults: current.vaults.map(item => item.id === vaultId ? { ...item, theme: next } : item) }))
+    }} />}
     {(menu === 'walls' || menu === 'create') && <WallProjects language={settings.preferences.language} current={project}
       projects={projects} createWall={menu === 'create'} onClose={() => setMenu(null)}
       onDelete={afterWallDeletion}
@@ -463,7 +518,13 @@ export function Wall(settings: WallSettingsProps) {
         setError('')
         setProject(next)
         setPage(null)
+        setActivePane('main')
         setMenu(null)
       }} />}
+    {deletion && <ConfirmElementDeletion caption={deletion.caption} close={() => setDeletion(null)} remove={() => {
+      setError('')
+      try { deletion.remove() } catch { setError('Не удалось удалить элемент.') }
+      setDeletion(null)
+    }} />}
   </main>
 }
