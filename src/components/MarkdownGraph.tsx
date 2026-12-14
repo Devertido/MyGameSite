@@ -12,6 +12,7 @@ type GraphProps = {
   toolbarHost: HTMLElement | null
   onOpen: (id: string) => void
   onActivate: () => void
+  onLink: (source: string, target: string) => void
 }
 type Layout = { view: WallView; moved: Map<string, Point>; labels: boolean }
 type Drag = {
@@ -50,10 +51,12 @@ function arrange(pages: ObsidianNote[]) {
   return { positions, degrees, edges }
 }
 
-export function MarkdownGraph({ pages, storageKey, toolbarHost, onActivate, onOpen }: GraphProps) {
+export function MarkdownGraph({ pages, storageKey, toolbarHost, onActivate, onOpen, onLink }: GraphProps) {
   const { positions, edges, degrees } = useMemo(() => arrange(pages), [pages])
   const [layout, setLayout] = useState(() => loadLayout(storageKey))
   const [selected, select] = useState<string | null>(null)
+  const [linking, setLinking] = useState(false)
+  const [linkError, setLinkError] = useState('')
   const area = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const suppressClick = useRef(false)
@@ -183,6 +186,36 @@ export function MarkdownGraph({ pages, storageKey, toolbarHost, onActivate, onOp
         <span className="markdown-graph-dot" style={{ width: 8 + Math.min(9, degrees.get(node.id) ?? 0) }} aria-hidden="true" />
         <span className="markdown-graph-label" aria-hidden="true">{node.title}</span>
       </button>)}
+    </div>
+    <div className="markdown-graph-links">
+      {!edges.length && <p>{t('Линии появятся, когда одна заметка будет ссылаться на другую.')}</p>}
+      {pages.length > 1 && !linking && <button type="button" onClick={() => { setLinkError(''); setLinking(true) }}>
+        {t('Связать заметки')}
+      </button>}
+      {linking && <form onSubmit={event => {
+        event.preventDefault()
+        const data = new FormData(event.currentTarget)
+        try {
+          onLink(String(data.get('source')), String(data.get('target')))
+          setLinking(false)
+        } catch (issue) {
+          setLinkError(issue instanceof Error ? issue.message : 'Не удалось сохранить страницу.')
+        }
+      }}>
+        <label>{t('Откуда')}<select name="source" required defaultValue={picked?.id ?? ''}>
+          <option value="" disabled>{t('Выберите заметку')}</option>
+          {pages.map(page => <option key={page.path} value={page.path}>{page.title}</option>)}
+        </select></label>
+        <label>{t('Куда')}<select name="target" required defaultValue="">
+          <option value="" disabled>{t('Выберите заметку')}</option>
+          {pages.map(page => <option key={page.path} value={page.path}>{page.title}</option>)}
+        </select></label>
+        <div>
+          <button type="submit">{t('Связать заметки')}</button>
+          <button type="button" onClick={() => setLinking(false)}>{t('Отмена')}</button>
+        </div>
+        {linkError && <p role="alert">{t(linkError)}</p>}
+      </form>}
     </div>
   </>
 }

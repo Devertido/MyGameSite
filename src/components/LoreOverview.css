@@ -79,5 +79,9 @@
 }
 .lore-empty { margin: 8px 0 0; color: var(--subtle); }
 .atlas-wall .wall-lore-trigger { pointer-events: auto; padding-inline: 10px; border: 1px solid var(--edge); }
+.wall-lore-nav { display: flex; gap: 5px; }
+@media (max-width: 420px) {
+  .atlas-wall .wall-lore-nav .wall-lore-trigger { padding-inline: 4px; font-size: .75rem; }
+}
 .atlas-wall .wall-lore-trigger[aria-pressed=true] { color: var(--accent); }
 .atlas-wall[data-active-document=lore] .wall-toolbar { display: none; }

@@ -7,6 +7,13 @@
   background: var(--site-background);
 }
 
+.atlas-empty-page {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  cursor: auto;
+}
+
 .home-settings-dialog {
   box-sizing: border-box;
   width: min(46rem, calc(100vw - 2rem));

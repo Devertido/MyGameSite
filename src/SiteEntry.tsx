@@ -5,7 +5,7 @@ import { StudyIcon } from './components/StudyIcon'
 import { CabinetLivingBook } from './components/CabinetLivingBook'
 import { PageBoundary } from './components/PageBoundary'
 import { activeWorldKey, loadWorldLibrary, restoreActiveWorld, worldLibraryEvent } from './data/worldLibrary'
-import { parseAtlasRoute, referenceHref, resolveRouteWorld } from './domain/atlasRoute'
+import { archiveWorkspaceHash, parseAtlasRoute, referenceHref, resolveRouteWorld } from './domain/atlasRoute'
 import type { useInterfacePreferences } from './data/uiPreferences'
 import { StudyChangedError, writeStudySnapshot } from './data/studyStorage'
 import { t } from './i18n'
@@ -136,6 +136,7 @@ export default function SiteEntry({ preferences, setPreference, error: preferenc
         <a className={page === 'desk' ? 'cabinet-nav-active' : ''} href="#desk" aria-current={page === 'desk' ? 'page' : undefined}><StudyIcon name="desk" /><span>{t('Стол')}</span></a>
         <a className={page === 'reader' ? 'cabinet-nav-active' : ''} href="#reader" aria-current={page === 'reader' ? 'page' : undefined}><StudyIcon name="book" /><span>{t('Книга')}</span></a>
         <a className={page === 'reference' ? 'cabinet-nav-active' : ''} href="#reference" aria-current={page === 'reference' ? 'page' : undefined}><StudyIcon name="compass" /><span>{t('Справочник')}</span></a>
+        <a href={archiveWorkspaceHash}><StudyIcon name="archive" /><span>{t('Архивная стена')}</span></a>
       </nav>
       <div className="cabinet-brand"><StudyIcon name="tree" /><h1>{t('Атлас')}</h1><p>{t('— кабинет хранителя мира —')}</p></div>
       <div className="cabinet-tools"><span>{t('Архив')} · 0.1.143</span>

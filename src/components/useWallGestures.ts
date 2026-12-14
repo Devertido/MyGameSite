@@ -156,7 +156,7 @@ export function useWallGestures({ active, readOnly, activate, view, setView, lef
       setRuler({ start, end: point })
     } else if (tool === 'select' && item) {
       current.draft = { ...item, x: item.x + dx, y: item.y + dy }
-    } else if (draft && draft.kind !== 'note') {
+    } else if (draft && 'points' in draft) {
       const points = draft.kind === 'pen' ? draft.points : [draft.points[0]]
       current.draft = { ...draft, points: [...points, { x: dx, y: dy }] }
     }

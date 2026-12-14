@@ -13,6 +13,12 @@ const Shape = memo(function Shape({ item, selected }: { item: WallObject; select
       <div className="wall-note" data-selected={selected} title={item.text}>{item.text}</div>
     </foreignObject>
   }
+  if (item.kind === 'character') return <foreignObject data-wall-id={item.id} transform={placement} width="190" height="74">
+    <div className="wall-character-card" data-selected={selected} title={item.character.name}>
+      <span aria-hidden="true">{item.character.name[0]?.toLocaleUpperCase()}</span>
+      <strong>{item.character.name}</strong>
+    </div>
+  </foreignObject>
 
   const [a, b] = item.points
   const path = item.kind === 'rect'

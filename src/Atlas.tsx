@@ -1,23 +1,25 @@
 import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react'
 import { PageBoundary } from './components/PageBoundary'
-import { Wall } from './components/Wall'
 import { useInterfacePreferences } from './data/uiPreferences'
-import { isArchiveRoute } from './domain/atlasRoute'
+import { archiveWorkspaceHash, isArchiveRoute } from './domain/atlasRoute'
 import { setInterfaceLanguage, t } from './i18n'
 
 const ArchivedAtlas = lazy(() => import('./SiteEntry'))
+const ArchivedWorkspace = lazy(() => import('./components/Wall').then(module => ({ default: module.Wall })))
 
 function subscribeToRoute(onChange: () => void) {
   window.addEventListener('hashchange', onChange)
   return () => window.removeEventListener('hashchange', onChange)
 }
 
-function inArchive() {
-  return isArchiveRoute(globalThis.location?.hash ?? '')
+function atlasSurface() {
+  const hash = globalThis.location?.hash ?? ''
+  if (hash === archiveWorkspaceHash) return 'workspace'
+  return isArchiveRoute(hash) ? 'archive' : 'empty'
 }
 
 export default function Atlas() {
-  const archive = useSyncExternalStore(subscribeToRoute, inArchive, inArchive)
+  const surface = useSyncExternalStore(subscribeToRoute, atlasSurface, atlasSurface)
   const settings = useInterfacePreferences()
   const { language, largeText } = settings.preferences
   setInterfaceLanguage(language)
@@ -26,14 +28,14 @@ export default function Atlas() {
     document.documentElement.lang = language
     document.documentElement.classList.toggle('atlas-large-text', largeText)
     const title = language === 'en' ? 'Arena Atlas' : 'Атлас Арены'
-    document.title = `${title} — ${t(archive ? 'Архив' : 'Стена')}`
-  }, [archive, language, largeText])
+    document.title = surface === 'empty' ? title : `${title} — ${t('Архив')}`
+  }, [surface, language, largeText])
 
-  if (archive) return <PageBoundary>
+  if (surface === 'empty') return <main className="atlas-empty-page" />
+  return <PageBoundary key={surface}>
     <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}>
-      <ArchivedAtlas {...settings} />
+      {surface === 'workspace' ? <ArchivedWorkspace {...settings} /> : <ArchivedAtlas {...settings} />}
     </Suspense>
   </PageBoundary>
 
-  return <Wall {...settings} />
 }

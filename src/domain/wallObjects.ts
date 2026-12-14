@@ -4,6 +4,7 @@ export const wallObjectsKey = 'arena-atlas:wall:objects:v1'
 
 export type WallObject = Point & { id: string } & (
   | { kind: 'note'; text: string }
+  | { kind: 'character'; character: { id: string; worldId: string; name: string } }
   | { kind: 'pen' | 'arrow' | 'rect'; points: Point[] }
 )
 
@@ -16,6 +17,13 @@ export function isWallObject(value: unknown): value is WallObject {
   if (!hasCoordinates(value) || Object.keys(value).length !== 5 ||
       typeof value.id !== 'string' || !value.id.trim()) return false
   if (value.kind === 'note') return typeof value.text === 'string'
+  if (value.kind === 'character') {
+    const character = value.character
+    return typeof character === 'object' && character !== null && Object.keys(character).length === 3
+      && 'id' in character && typeof character.id === 'string' && !!character.id.trim()
+      && 'worldId' in character && typeof character.worldId === 'string' && !!character.worldId.trim()
+      && 'name' in character && typeof character.name === 'string' && !!character.name.trim()
+  }
   if (value.kind !== 'pen' && value.kind !== 'arrow' && value.kind !== 'rect') return false
   return Array.isArray(value.points) && (value.kind === 'pen' ? value.points.length > 0 : value.points.length === 2) &&
     value.points.every(point => hasCoordinates(point) && Object.keys(point).length === 2)

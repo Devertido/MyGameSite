@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { t } from '../i18n'
+import { StudyIcon, type StudyIconName } from './StudyIcon'
 import './WallToolbar.css'
 
 const tools = [
@@ -23,6 +24,7 @@ type WallToolbarProps = {
   redo: () => void
   canUndo: boolean
   canRedo: boolean
+  modules: { id: string; name: string; icon: StudyIconName; run?: () => void }[]
 }
 
 const icons = {
@@ -88,7 +90,7 @@ export function ContextTools({ title, actions }: { title: string; actions: Conte
   </div>
 }
 
-export function WallToolbar({ tool, onTool, onSplit, undo, redo, canUndo, canRedo }: WallToolbarProps) {
+export function WallToolbar({ tool, onTool, onSplit, undo, redo, canUndo, canRedo, modules }: WallToolbarProps) {
   const [expanded, setExpanded] = useState(false)
   const toggleLabel = t(expanded ? 'Свернуть инструменты' : 'Раскрыть инструменты')
   const splitLabel = t('Разделить вправо')
@@ -112,6 +114,15 @@ export function WallToolbar({ tool, onTool, onSplit, undo, redo, canUndo, canRed
           {expanded && t(label)}
         </button>
       ))}
+      {modules.length > 0 && <>
+        <hr />
+        {modules.map(module => <button key={module.id} type="button" aria-label={module.name}
+          title={module.run ? module.name : `${module.name} · ${t('Модуль пока недоступен')}`}
+          disabled={!module.run} onClick={module.run}>
+          <StudyIcon name={module.icon} />
+          {expanded && module.name}
+        </button>)}
+      </>}
       <hr />
       <button onClick={undo} disabled={!canUndo} title={t('Отменить действие')} aria-label={t('Отменить действие')}>
         <Icon name="undo" />

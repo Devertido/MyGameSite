@@ -1,11 +1,13 @@
 import { memo, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type DragEvent } from 'react'
 import { useWallObjects } from '../data/useWallObjects'
-import { readMarkdownPages, saveMarkdownPages, storeMarkdownPage } from '../data/markdownPages'
+import { appendMarkdownLink, linkMarkdownPages, moveMarkdownPage, readMarkdownPages, saveMarkdownPages, storeMarkdownPage, type MarkdownPage } from '../data/markdownPages'
 import type { ObsidianNote } from '../domain/obsidian'
-import { readWallFolders, saveWallFolders, type WallFolder } from '../data/wallFolders'
+import { moveWallFolder, readWallFolders, removeWallFolder, saveWallFolders, type WallFolder } from '../data/wallFolders'
 import { activateWallProject, activeWallProject, activeWallProjectKey, defaultProject, deleteWallProject, listWallProjects, type WallProject } from '../data/wallProjects'
 import { legacyVaultId, readWallVaults, saveWallVaults, wallsInVault, type WallVaultCatalog } from '../data/wallVaults'
 import { interfaceThemes, isInterfaceTheme, type InterfaceTheme } from '../domain/interfaceThemes'
+import { referenceHref, type AtlasSection } from '../domain/atlasRoute'
+import { wallModules, type WallModuleId } from '../domain/wallModules'
 import { gridStep, initialView, maxZoom, minZoom, zoomView, type Point, type WallView } from '../domain/wall'
 import { t } from '../i18n'
 import { NoteEditor, WallLayer, type Note } from './WallLayer'
@@ -20,12 +22,18 @@ import { MarkdownGraph } from './MarkdownGraph'
 import { LoreOverview } from './LoreOverview'
 import { useWallLayout } from './useWallLayout'
 import { ContextTools, WallToolbar, type WallTool } from './WallToolbar'
+import { WallCharacterPicker } from './WallCharacterPicker'
 import { useWallGestures, type PaneProps } from './useWallGestures'
 import './Wall.css'
 import './LibraryTheme.css'
 
 const wallDragType = 'application/x-atlas-wall'
 const pageDragType = 'application/x-atlas-markdown'
+const folderDragType = 'application/x-atlas-folder'
+const referenceModules: Partial<Record<WallModuleId, AtlasSection>> = {
+  timeline: 'timeline', spells: 'spells', bestiary: 'bestiary', factions: 'organizations',
+  events: 'events', classes: 'classes', culture: 'cultures', items: 'items', 'map-editor': 'locations',
+}
 const paneStoragePrefix = 'arena-atlas:workspace:v1:'
 
 function restorePanes(vaultId: string) {
@@ -33,8 +41,8 @@ function restorePanes(vaultId: string) {
   catch { return null }
 }
 
-function allowWallDrop(event: DragEvent<HTMLElement>) {
-  if (!event.dataTransfer.types.some(type => type === wallDragType || type === pageDragType)) return
+function allowWallDrop(event: DragEvent<HTMLElement>, folders = false) {
+  if (!event.dataTransfer.types.some(type => type === wallDragType || type === pageDragType || folders && type === folderDragType)) return
   event.preventDefault()
   event.dataTransfer.dropEffect = 'move'
 }
@@ -129,7 +137,8 @@ function Coordinates({ point, center, onJump }: { point: Point; center: Point; o
   </>
 }
 
-function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool: (tool: WallTool) => void; onSplit: () => void }) {
+function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool: (tool: WallTool) => void; onSplit: () => void
+  modules: Parameters<typeof WallToolbar>[0]['modules'] }) {
   const { grid, axes, center, left, view, active, tool, wall, setView } = props
   const { coordinates, handlers, layer, select } = useWallGestures(props)
   const item = wall.objects.find(object => object.id === layer.selected)
@@ -138,6 +147,9 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
       ...(item.kind === 'note' ? [{ icon: 'pen' as const, label: 'Изменить текст заметки', run: () => props.edit(item) }] : []),
       ...(item.kind === 'arrow' ? [{ icon: 'reverse' as const, label: 'Развернуть стрелку',
         run: () => wall.put({ ...item, points: [...item.points].reverse() }) }] : []),
+      ...(item.kind === 'character' ? [{ icon: 'open' as const, label: 'Открыть персонажа в справочнике', run: () => {
+        window.open(referenceHref('characters', { world: item.character.worldId, character: item.character.id }), '_blank', 'noopener,noreferrer')
+      } }] : []),
       { icon: 'copy', label: 'Создать копию объекта', run: () => {
         const id = crypto.randomUUID()
         if (!wall.put({ ...item, id, x: item.x + 24 / view.zoom, y: item.y - 24 / view.zoom })) select(id)
@@ -146,7 +158,7 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
       { icon: 'clear', label: 'Снять выделение', run: () => select(null) },
       { icon: 'undo', label: 'Отменить действие', disabled: !wall.canUndo, run: wall.undo },
       { icon: 'redo', label: 'Повторить действие', disabled: !wall.canRedo, run: wall.redo },
-    ]} /> : <WallToolbar tool={tool} onTool={props.onTool} onSplit={props.onSplit}
+    ]} /> : <WallToolbar tool={tool} onTool={props.onTool} onSplit={props.onSplit} modules={props.modules}
       undo={wall.undo} redo={wall.redo} canUndo={wall.canUndo} canRedo={wall.canRedo} />)}
     <div className="wall-surface" {...handlers} tabIndex={0} role="region"
       aria-label={t('Стена')} data-tool={tool}
@@ -176,20 +188,35 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
   </>
 }
 
-function WallWorkspace({ settings, project, active, readOnly, onActivate, onSplit }: {
-  settings: WallSettingsProps; project: WallProject; active: boolean; readOnly: boolean
+function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit }: {
+  settings: WallSettingsProps; project: WallProject; worldId?: string; active: boolean; readOnly: boolean
   onActivate: () => void; onSplit: () => void
 }) {
   const { workspace, layout, setLayout, width, height } = useWallLayout(project.id, !readOnly)
   const [tool, setTool] = useState<WallTool>('pan')
   const [note, edit] = useState<Note | null>(null)
+  const [pickCharacter, setPickCharacter] = useState(false)
   const wall = useWallObjects(project)
+  const modules = wallModules.filter(([id]) => settings.preferences.checkedModules.includes(id)).map(([id, name, icon]) => {
+    const section = referenceModules[id]
+    let run: (() => void) | undefined
+    if (id === 'character') run = () => setPickCharacter(true)
+    else if (id === 'wall') run = () => setTool('pan')
+    else if (section) run = () => { window.open(referenceHref(section, { world: worldId }), '_blank', 'noopener,noreferrer') }
+    return { id, name: settings.preferences.moduleNames[id] ?? t(name), icon, run }
+  })
   return <div ref={workspace} className="workspace-wall" data-narrow={width < 380}>
     <WallViewport active={active} activate={onActivate} readOnly={readOnly}
       left={0} center={{ x: width / 2, y: height / 2 }} view={layout.left}
       setView={update => setLayout(state => ({ ...state, left: update(state.left) }))}
       grid={settings.preferences.wallGrid} axes={settings.preferences.wallAxes}
-      wall={wall} tool={readOnly ? 'pan' : tool} edit={edit} onTool={setTool} onSplit={onSplit} />
+      wall={wall} tool={readOnly ? 'pan' : tool} edit={edit} onTool={setTool} onSplit={onSplit} modules={modules} />
+    {pickCharacter && <WallCharacterPicker worldId={worldId} onClose={() => setPickCharacter(false)} onAdd={character => {
+      const { x, y, zoom } = layout.left
+      const error = wall.put({ kind: 'character', id: crypto.randomUUID(), x: x - 95 / zoom, y: y + 37 / zoom, character })
+      if (!error) setTool('select')
+      return error
+    }} />}
     {note && <NoteEditor note={note} error={wall.error} onCancel={() => edit(null)} onSave={value => {
       if (wall.put(value)) return
       edit(null)
@@ -303,21 +330,76 @@ export function Wall(settings: WallSettingsProps) {
         })))
       } else setFolders(saveWallFolders(update))
       return true
-    } catch {
-      setError('Не удалось сохранить папки.')
+    } catch (issue) {
+      setError(issue instanceof Error && issue.message === 'Нельзя переместить папку в неё саму или в её подпапку.'
+        ? issue.message : 'Не удалось сохранить папки.')
       return false
     }
   }
 
   function dropInFolder(event: DragEvent<HTMLElement>, folderId: string | null) {
     const id = event.dataTransfer.getData(wallDragType)
-    if (!projects.some(item => item.id === id)) return
+    const path = event.dataTransfer.getData(pageDragType)
+    const movedFolder = event.dataTransfer.getData(folderDragType)
+    if (!id && !path && !movedFolder) return false
     event.preventDefault()
     event.stopPropagation()
-    changeFolders(current => current.map(folder => ({
+    if (folderId && !folders.some(folder => folder.id === folderId)) return false
+    if (movedFolder && folders.some(folder => folder.id === movedFolder)) {
+      return changeFolders(current => moveWallFolder(current, movedFolder, folderId))
+    }
+    if (path && projectPages.some(page => page.path === path)) {
+      try {
+        setPages(moveMarkdownPage(path, folderId))
+        setError('')
+        return true
+      } catch {
+        setError('Не удалось сохранить страницу.')
+        return false
+      }
+    }
+    if (!projects.some(item => item.id === id)) return false
+    return changeFolders(current => current.map(folder => ({
       ...folder,
       projectIds: [...folder.projectIds.filter(projectId => projectId !== id), ...(folder.id === folderId ? [id] : [])],
     })))
+  }
+
+  function pageRow(item: MarkdownPage) {
+    return <li key={item.path} className="wall-element-row">
+      <button type="button" title={item.title} aria-current={focusedItem?.kind === 'page' && focusedItem.id === item.path || undefined}
+        draggable onDragStart={event => {
+          event.dataTransfer.setData(pageDragType, item.path)
+          event.dataTransfer.effectAllowed = 'move'
+        }}
+        onClick={event => openPage(item, activePane, event.ctrlKey || event.metaKey)}>{item.title}.md</button>
+      {deleteButton('Удалить страницу', `${item.title}.md`, () => {
+        const updated = readMarkdownPages().filter(existing => existing.path !== item.path)
+        saveMarkdownPages(updated)
+        setPages(updated)
+        setPaneLayout(layout => mapPaneItems(layout, current => current.kind === 'page' && current.id === item.path ? null : current))
+        clearDraft(item.path)
+      })}
+    </li>
+  }
+
+  function folderRow(folder: WallFolder) {
+    return <li key={folder.id} className="wall-element-row wall-folder-row">
+      <details onDragOver={event => allowWallDrop(event, true)} onDrop={event => {
+        if (dropInFolder(event, folder.id)) event.currentTarget.open = true
+      }}>
+        <summary title={folder.name} draggable onDragStart={event => {
+          event.dataTransfer.setData(folderDragType, folder.id)
+          event.dataTransfer.effectAllowed = 'move'
+        }}>{folder.name}</summary>
+        <ul>
+          {folders.filter(item => item.parentId === folder.id).map(folderRow)}
+          {projects.filter(item => folder.projectIds.includes(item.id)).map(projectRow)}
+          {projectPages.filter(item => item.folderId === folder.id).map(pageRow)}
+        </ul>
+      </details>
+      {deleteButton('Удалить папку', folder.name, () => changeFolders(current => removeWallFolder(current, folder.id)))}
+    </li>
   }
 
   function projectRow(item: WallProject) {
@@ -352,6 +434,7 @@ export function Wall(settings: WallSettingsProps) {
   }
 
   const grouped = new Set(folders.flatMap(folder => folder.projectIds))
+  const folderIds = new Set(folders.map(folder => folder.id))
   function writePage(next: ObsidianNote, previousPath: string | null) {
     const updated = storeMarkdownPage(next, previousPath)
     setPages(updated)
@@ -402,13 +485,16 @@ export function Wall(settings: WallSettingsProps) {
           </svg>
         </button>
       </h1>
-      <button className="wall-lore-trigger" type="button" aria-pressed={focusedItem?.kind === 'lore'}
-        onClick={() => vaultId ? showItem(activePane, { kind: 'lore', id: vaultId }, true) : setMenu('projects')}>{t('Лор')}</button>
+      <nav className="wall-lore-nav" aria-label={t('Лор')}>
+        <button className="wall-lore-trigger" type="button" aria-pressed={focusedItem?.kind === 'lore'}
+          onClick={() => vaultId ? showItem(activePane, { kind: 'lore', id: vaultId }, true) : setMenu('projects')}>{t('Лор')}</button>
+        <a className="wall-lore-trigger" href={referenceHref('', { world: loreWorldId })} target="_blank" rel="noreferrer">{t('Справочник')}</a>
+      </nav>
       <WallSettings {...settings} onProjects={() => setMenu('projects')} onWalls={vaultId ? () => setMenu('walls') : undefined}
         onProjectSettings={vaultId ? () => setMenu('project-settings') : undefined} />
     </header>
     {vaultId && <aside className="wall-elements" aria-labelledby="wall-elements-title">
-      <div className="wall-elements-heading" onDragOver={allowWallDrop} onDrop={event => dropInFolder(event, null)}>
+      <div className="wall-elements-heading" onDragOver={event => allowWallDrop(event, true)} onDrop={event => dropInFolder(event, null)}>
         <h2 id="wall-elements-title">{t('Элементы')}</h2>
         <div className="wall-elements-actions">
           <button type="button" aria-label={t('Граф связей')} title={t('Граф связей')}
@@ -469,32 +555,9 @@ export function Wall(settings: WallSettingsProps) {
         <button type="submit">{t('Создать папку')}</button>
       </form>
       <ul>
-        {folders.map(folder => <li key={folder.id} className="wall-element-row wall-folder-row">
-          <details onDragOver={allowWallDrop} onDrop={event => {
-            dropInFolder(event, folder.id)
-            event.currentTarget.open = true
-          }}>
-            <summary title={folder.name}>{folder.name}</summary>
-            <ul>{projects.filter(item => folder.projectIds.includes(item.id)).map(projectRow)}</ul>
-          </details>
-          {deleteButton('Удалить папку', folder.name, () => changeFolders(current => current.filter(item => item.id !== folder.id)))}
-        </li>)}
+        {folders.filter(folder => !folder.parentId).map(folderRow)}
         {projects.filter(item => !grouped.has(item.id)).map(projectRow)}
-        {projectPages.map(item => <li key={item.path} className="wall-element-row">
-          <button type="button" title={item.title} aria-current={focusedItem?.kind === 'page' && focusedItem.id === item.path || undefined}
-            draggable onDragStart={event => {
-              event.dataTransfer.setData(pageDragType, item.path)
-              event.dataTransfer.effectAllowed = 'move'
-            }}
-            onClick={event => openPage(item, activePane, event.ctrlKey || event.metaKey)}>{item.title}.md</button>
-          {deleteButton('Удалить страницу', `${item.title}.md`, () => {
-            const updated = readMarkdownPages().filter(existing => existing.path !== item.path)
-            saveMarkdownPages(updated)
-            setPages(updated)
-            setPaneLayout(layout => mapPaneItems(layout, current => current.kind === 'page' && current.id === item.path ? null : current))
-            clearDraft(item.path)
-          })}
-        </li>)}
+        {projectPages.filter(item => !item.folderId || !folderIds.has(item.folderId)).map(pageRow)}
       </ul>
       {error && <p role="alert">{t(error)}</p>}
     </aside>}
@@ -551,6 +614,13 @@ export function Wall(settings: WallSettingsProps) {
         if (current?.kind === 'graph') return <MarkdownGraph key={pane.activeTab} pages={projectPages}
           storageKey={`arena-atlas:graph:v1:${vaultId}:${pane.activeTab}`}
           toolbarHost={activePane === pane.id ? toolbarHost : null}
+          onLink={(source, target) => {
+            const result = linkMarkdownPages(source, target, `${vaultId}/`)
+            setPages(result.pages)
+            if (result.link) setDrafts(previous => previous[source]
+              ? { ...previous, [source]: { ...previous[source], body: appendMarkdownLink(previous[source].body, result.link) } }
+              : previous)
+          }}
           onActivate={() => setActivePane(pane.id)} onOpen={id => {
           const page = projectPages.find(item => item.path === id)
           if (page) openPage(page, pane.id, true)
@@ -564,7 +634,7 @@ export function Wall(settings: WallSettingsProps) {
             ...previous, [markdown.path]: { ...(previous[markdown.path] ?? markdown), [field]: value },
           }))}
           onSave={() => savePage(markdown)} />
-        if (wall) return <WallWorkspace key={wall.id} project={wall} settings={settings} readOnly={pane.id !== 'main'}
+        if (wall) return <WallWorkspace key={wall.id} project={wall} worldId={loreWorldId} settings={settings} readOnly={pane.id !== 'main'}
           active={activePane === pane.id} onActivate={() => setActivePane(pane.id)} onSplit={() => splitPane(pane.id, 'right')} />
         return null
       }} /> : <div className="wall-welcome">

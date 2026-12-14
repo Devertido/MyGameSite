@@ -269,6 +269,37 @@
   -webkit-box-orient: vertical;
 }
 .wall-note[data-selected=true] { box-shadow: inset 0 0 0 3px #829ef9; }
+.wall-character-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  overflow: hidden;
+  border: 2px solid #8b9fdf;
+  border-radius: 12px;
+  background: #242d45;
+  color: #f5f6ff;
+}
+.wall-character-card[data-selected=true] { border-color: #ffdb90; }
+.wall-character-card span {
+  flex: 0 0 34px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #414f78;
+  font-weight: 700;
+}
+.wall-character-card strong { overflow-wrap: anywhere; }
+.wall-character-picker select {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  font: inherit;
+}
+.atlas-wall .wall-character-picker footer { margin-top: 12px; }
 .wall-ruler line { stroke: #ffdb90; stroke-width: 2; stroke-dasharray: 5 3; }
 .wall-ruler text { font: 600 14px system-ui; fill: #ffdb90; stroke: #15171e; stroke-width: 5; paint-order: stroke; }
 .wall-editor::backdrop { background: #070911aa; }
@@ -347,7 +378,7 @@
 .markdown-graph:active, .atlas-wall .markdown-graph-node:active { cursor: grabbing; }
 .atlas-wall .markdown-graph:focus-visible { outline-offset: -2px; }
 .markdown-graph > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.markdown-graph line { stroke: var(--subtle); opacity: .5; }
+.markdown-graph line { stroke: var(--subtle); opacity: .83; }
 .markdown-graph line[data-highlight=true] { stroke: var(--accent); opacity: 1; }
 .atlas-wall .markdown-graph .markdown-graph-node {
   cursor: grab;
@@ -384,6 +415,29 @@
 .markdown-graph[data-labels=true] .markdown-graph-label,
 .markdown-graph-node:is(:hover, :focus-visible, [aria-pressed=true]) .markdown-graph-label { display: block; }
 .markdown-graph-empty { margin: 0; padding: 18px; color: var(--subtle); }
+.markdown-graph-links {
+  position: absolute;
+  z-index: 3;
+  inset: auto 8px 8px 8px;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  pointer-events: none;
+}
+.markdown-graph-links > * {
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--glass-overlay, #202633);
+  color: #f3f5fb;
+  pointer-events: auto;
+}
+.atlas-wall[data-color-scheme=light] .markdown-graph-links > * { background: var(--glass-overlay, #eef3fa); color: #202b3f; }
+.markdown-graph-links form { display: grid; gap: 8px; }
+.markdown-graph-links form :is(label, div) { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+.markdown-graph-links select { min-width: 0; max-width: min(13rem, 100%); }
+.atlas-wall .markdown-graph-links button { min-height: 28px; padding-inline: 6px; }
 .context-actions {
   display: flex;
   flex-direction: column;
