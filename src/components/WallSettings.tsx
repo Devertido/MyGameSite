@@ -22,7 +22,7 @@ export function WallSettings({ preferences, setPreference, error, onProjects, on
 
   return <>
     <div className="wall-panel wall-tools">
-      {import.meta.env.DEV && <small className="wall-build-version">{version}</small>}
+      <small className="wall-build-version">{version}</small>
       <button aria-label={t('Точечная сетка')} title={t('Точечная сетка')} aria-pressed={preferences.wallGrid}
         onClick={() => setPreference('wallGrid', !preferences.wallGrid)}>
         <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
