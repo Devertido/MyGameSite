@@ -19,7 +19,7 @@ export type WallTool = typeof tools[number][0]
 type WallToolbarProps = {
   tool: WallTool
   onTool: (next: WallTool) => void
-  onSplit: () => void
+  onSplit?: () => void
   undo: () => void
   redo: () => void
   canUndo: boolean
@@ -103,11 +103,11 @@ export function WallToolbar({ tool, onTool, onSplit, undo, redo, canUndo, canRed
       {expanded && t('Инструменты стены')}
     </button>
     <div id="wall-tool-list" onClick={() => { if (expanded && window.innerWidth <= 640) setExpanded(false) }}>
-      <button onClick={() => { setExpanded(false); onSplit() }} aria-label={splitLabel} title={splitLabel}>
+      {onSplit && <><button onClick={() => { setExpanded(false); onSplit() }} aria-label={splitLabel} title={splitLabel}>
         <Icon name="split" />
         {expanded && splitLabel}
       </button>
-      <hr />
+      <hr /></>}
       {tools.map(([name, label]) => (
         <button key={name} aria-pressed={tool === name} aria-label={t(label)} title={t(label)} onClick={() => onTool(name)}>
           <Icon name={name} />

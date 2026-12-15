@@ -32,7 +32,7 @@ export default function Atlas() {
     document.title = surface === 'empty' ? t('Атлас') : `${title} — ${t('Архив')}`
   }, [surface, language, largeText])
 
-  if (surface === 'empty') return <AtlasHome />
+  if (surface === 'empty') return <AtlasHome settings={settings} />
   return <PageBoundary key={surface}>
     <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}>
       {surface === 'workspace' ? <ArchivedWorkspace {...settings} /> : <ArchivedAtlas {...settings} />}

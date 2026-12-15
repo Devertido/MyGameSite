@@ -1,5 +1,6 @@
 .atlas-home {
   --home-gap: clamp(10px, 2.4vw, 24px);
+  --home-content-top: calc(var(--home-gap) + 86px);
   --rail-width: 28px;
   --home-ink: #223a30;
   --home-edge: #315c442b;
@@ -58,6 +59,7 @@
   .atlas-home::before { animation: none; }
 }
 .atlas-home-bar {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -159,7 +161,7 @@
 .atlas-home-settings:hover, #atlas-home-versions a:hover { background: var(--home-hover); }
 .atlas-home-rail {
   position: absolute;
-  inset: calc(var(--home-gap) + 74px) auto max(var(--home-gap), 16%) var(--home-gap);
+  inset: var(--home-content-top) auto max(var(--home-gap), 16%) var(--home-gap);
   width: var(--rail-width);
   display: grid;
   grid-template-rows: repeat(2, minmax(0, 1fr));
@@ -204,7 +206,7 @@
 }
 .atlas-home-tree-arrow { transform-box: fill-box; transform-origin: center; }
 .atlas-home-tree-toggle[aria-expanded=true] .atlas-home-tree-arrow { transform: rotate(180deg); }
-#atlas-home-object-tree, #atlas-home-new-folder {
+#atlas-home-object-tree, .atlas-home-create-form {
   box-sizing: border-box;
   width: min(17rem, calc(100vw - var(--rail-width) - 20px - 2 * var(--home-gap)));
   padding: 12px;
@@ -277,9 +279,9 @@
     to { opacity: 1; transform: translateX(0); }
   }
 }
-#atlas-home-new-folder { inset: calc(var(--home-gap) + 74px) auto auto calc(var(--home-gap) + var(--rail-width) + 9px); margin: 0; }
-#atlas-home-new-folder:popover-open, #atlas-home-new-folder label { display: grid; gap: 8px; }
-#atlas-home-new-folder :is(input, button) {
+.atlas-home-create-form { inset: var(--home-content-top) auto auto calc(var(--home-gap) + var(--rail-width) + 9px); margin: 0; }
+.atlas-home-create-form:popover-open, .atlas-home-create-form label { display: grid; gap: 8px; }
+.atlas-home-create-form :is(input, button) {
   font: inherit;
   color: inherit;
   min-width: 0;
@@ -288,5 +290,5 @@
   border-radius: 7px;
   background: var(--home-field);
 }
-#atlas-home-new-folder button { background: var(--home-hover); }
-#atlas-home-new-folder [role=alert] { margin: 0; color: #9f3328; }
+.atlas-home-create-form button { background: var(--home-hover); }
+.atlas-home-create-form [role=alert] { margin: 0; color: #9f3328; }

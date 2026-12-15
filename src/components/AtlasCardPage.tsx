@@ -1,7 +1,14 @@
 import { Fragment, useId, useState } from 'react'
 import { cardMentions, cardTypeName, type AtlasCard } from '../domain/atlasCards'
+import { referenceHref, type AtlasSection } from '../domain/atlasRoute'
 import { t } from '../i18n'
 import './AtlasCardPage.css'
+
+const cabinetSections = {
+  character: 'characters', ability: 'abilities', item: 'items', spell: 'spells',
+  location: 'locations', creature: 'bestiary', culture: 'cultures', class: 'classes',
+  surname: 'surnames', event: 'events', organization: 'organizations',
+} satisfies Record<AtlasCard['type'], AtlasSection>
 
 function CardMention({ label, card, onOpen }: { label: string; card: AtlasCard; onOpen: (id: string) => void }) {
   const id = useId()
@@ -64,6 +71,7 @@ export function AtlasCardPage({ card, cards, creating, onSave, onOpen, onClose }
       </section>}
       <div className="atlas-card-actions">
         <button type="button" onClick={() => setEditing(true)}>{t('Изменить')}</button>
+        <a href={referenceHref(cabinetSections[card.type])} target="_blank" rel="noopener">{t('Открыть раздел в Кабинете')}</a>
         {candidates.length > 0 && <form onSubmit={event => {
           event.preventDefault()
           const id = String(new FormData(event.currentTarget).get('card') ?? '')

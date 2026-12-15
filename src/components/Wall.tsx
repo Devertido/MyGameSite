@@ -137,7 +137,7 @@ function Coordinates({ point, center, onJump }: { point: Point; center: Point; o
   </>
 }
 
-function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool: (tool: WallTool) => void; onSplit: () => void
+function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool: (tool: WallTool) => void; onSplit?: () => void
   modules: Parameters<typeof WallToolbar>[0]['modules'] }) {
   const { grid, axes, center, left, view, active, tool, wall, setView } = props
   const { coordinates, handlers, layer, select } = useWallGestures(props)
@@ -188,9 +188,9 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
   </>
 }
 
-function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit }: {
+export function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit }: {
   settings: WallSettingsProps; project: WallProject; worldId?: string; active: boolean; readOnly: boolean
-  onActivate: () => void; onSplit: () => void
+  onActivate: () => void; onSplit?: () => void
 }) {
   const { workspace, layout, setLayout, width, height } = useWallLayout(project.id, !readOnly)
   const [tool, setTool] = useState<WallTool>('pan')

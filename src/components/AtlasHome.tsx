@@ -1,10 +1,13 @@
-import { useState, type DragEvent } from 'react'
+import { lazy, Suspense, useState, type DragEvent } from 'react'
 import { version } from '../../package.json'
 import { archiveWorkspaceHash } from '../domain/atlasRoute'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
 import { atlasCardTypes, readAtlasCards, saveAtlasCard, type AtlasCard } from '../domain/atlasCards'
 import { AtlasCardPage } from './AtlasCardPage'
+import type { WallSettingsProps } from './WallSettings'
+import { createWallProject, deleteWallProject, listWallProjects } from '../data/wallProjects'
+import { readWallVaults, saveWallVaults } from '../data/wallVaults'
 import { HomeFolderSettings } from './HomeFolderSettings'
 import { defaultFolderColor, deleteHomeFolder, readHomeFolders, saveHomeFolder, updateHomeFolders, type HomeFolder } from '../domain/homeFolders'
 import './AtlasHome.css'
@@ -14,6 +17,8 @@ const archives = [
   { version: '0.1.143', name: 'Кабинет', href: '#cabinet', icon: 'library' },
 ] as const
 const folderDragType = 'application/x-atlas-home-folder'
+const homeWallVault = 'atlas-home'
+const HomeWall = lazy(() => import('./Wall').then(module => ({ default: module.WallWorkspace })))
 const appearanceKey = 'arena-atlas:home:appearance:v1'
 const backgrounds = [['light', 'Светлый градиент'], ['dark', 'Тёмный градиент'], ['plain', 'Однотонный фон']] as const
 const panelStyles = [['glass', 'Полупрозрачные панели'], ['light', 'Светлые панели'], ['dark', 'Тёмные панели']] as const
@@ -34,7 +39,7 @@ function allowFolderDrop(event: DragEvent<HTMLElement>) {
   if (event.dataTransfer.types.includes(folderDragType)) event.preventDefault()
 }
 
-export function AtlasHome() {
+export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   const [treeOpen, setTreeOpen] = useState(false)
   const [appearance, setAppearance] = useState(readAppearance)
   const [themesOpen, setThemesOpen] = useState(false)
@@ -49,12 +54,28 @@ export function AtlasHome() {
     try { return readAtlasCards() } catch { return [] }
   })
   const [activeCard, setActiveCard] = useState<string | null>(null)
+  const [walls, setWalls] = useState(() => {
+    try {
+      const ids = readWallVaults().vaults.find(vault => vault.id === homeWallVault)?.wallIds
+      return ids ? listWallProjects().filter(wall => ids.includes(wall.id)) : []
+    } catch { return [] }
+  })
+  const [activeWall, setActiveWall] = useState<string | null>(null)
+  const [wallError, setWallError] = useState('')
   const [newCard, setNewCard] = useState<AtlasCard | null>(null)
   const card = newCard ?? cards.find(item => item.id === activeCard)
+  const wall = walls.find(item => item.id === activeWall)
 
   function openCard(id: string) {
+    setActiveWall(null)
     setNewCard(null)
     setActiveCard(id)
+  }
+
+  function openWall(id: string) {
+    setNewCard(null)
+    setActiveCard(null)
+    setActiveWall(id)
   }
 
   function moveFolder(event: DragEvent<HTMLElement>, parentId?: string) {
@@ -125,7 +146,11 @@ export function AtlasHome() {
         </button>
         <section id="atlas-home-object-tree" aria-labelledby="atlas-home-tree-heading" hidden={!treeOpen}>
           <h2 id="atlas-home-tree-heading" onDragOver={allowFolderDrop} onDrop={event => moveFolder(event)}>{t('Дерево объектов')}</h2>
-          {folders.length || cards.length ? <ul className="atlas-home-tree-list">{folders.filter(folder => !folder.parentId).map(folderBranch)}
+          {folders.length || cards.length || walls.length ? <ul className="atlas-home-tree-list">{folders.filter(folder => !folder.parentId).map(folderBranch)}
+            {walls.map(item => <li key={item.id}>
+              <button type="button" className="atlas-home-card-row" aria-current={item.id === activeWall || undefined}
+                onClick={() => openWall(item.id)}><StudyIcon name="desk" /><span>{item.name}</span></button>
+            </li>)}
             {cards.map(item => <li key={item.id}>
             <button type="button" className="atlas-home-card-row" aria-current={item.id === activeCard || undefined} onClick={() => openCard(item.id)}>
               <StudyIcon name="book" /><span>{item.title}</span>
@@ -143,6 +168,8 @@ export function AtlasHome() {
         <button type="button" popoverTarget="atlas-home-card-types" aria-label={t('Карточка')} title={t('Создать карточку')}>
           <StudyIcon name="book" viewBox="1 1 22 22" />
         </button>
+        <button type="button" popoverTarget="atlas-home-new-wall" aria-label={t('Создать стену')} title={t('Создать стену')}
+          onClick={() => setWallError('')}><StudyIcon name="desk" /></button>
       </div>
     </aside>
     {folderSettings && <HomeFolderSettings folder={folderSettings} folders={folders}
@@ -158,6 +185,7 @@ export function AtlasHome() {
       <ul>{atlasCardTypes.map(([type, label]) => <li key={type}>
         <button type="button" onClick={event => {
           event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
+          setActiveWall(null)
           setNewCard({ id: crypto.randomUUID(), type, title: '', summary: '', body: '', embeds: [], aliases: [] })
         }}>{t(label)}</button>
       </li>)}</ul>
@@ -169,7 +197,44 @@ export function AtlasHome() {
         setTreeOpen(true)
         openCard(next.id)
       }} />}
-    <form id="atlas-home-new-folder" popover="auto" onSubmit={event => {
+    {wall && <section className="atlas-card-page atlas-wall atlas-home-wall" data-color-scheme={appearance.panels === 'dark' ? 'dark' : 'light'}>
+      <header><h2>{wall.name}</h2><button type="button" onClick={() => setActiveWall(null)}>{t('Закрыть')}</button></header>
+      <div className="atlas-home-wall-canvas">
+        <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}>
+          <HomeWall key={wall.id} settings={settings} project={wall} active readOnly={false} onActivate={() => {}} />
+        </Suspense>
+      </div>
+    </section>}
+    <form id="atlas-home-new-wall" className="atlas-home-create-form" popover="auto" onSubmit={event => {
+      event.preventDefault()
+      const form = event.currentTarget
+      const name = String(new FormData(form).get('name') ?? '').trim()
+      try {
+        const created = createWallProject(name)
+        try {
+          saveWallVaults(catalog => {
+            const vault = catalog.vaults.find(item => item.id === homeWallVault)
+            const updated = vault ? { ...vault, wallIds: [...vault.wallIds, created.id] }
+              : { id: homeWallVault, name: 'Атлас', wallIds: [created.id], folders: [] }
+            return { ...catalog, vaults: [...catalog.vaults.filter(item => item.id !== homeWallVault), updated] }
+          })
+        } catch (issue) {
+          deleteWallProject(created)
+          throw issue
+        }
+        setWalls(current => [...current, created])
+        setTreeOpen(true)
+        openWall(created.id)
+        form.reset()
+        form.hidePopover()
+      } catch { setWallError(name ? 'Не удалось сохранить стену.' : 'Введите название стены.') }
+    }}>
+      <label>{t('Название стены')}<input name="name" required maxLength={120} autoFocus /></label>
+      <button type="submit">{t('Создать стену')}</button>
+      <button type="button" popoverTarget="atlas-home-new-wall" popoverTargetAction="hide">{t('Отмена')}</button>
+      {wallError && <p role="alert">{t(wallError)}</p>}
+    </form>
+    <form id="atlas-home-new-folder" className="atlas-home-create-form" popover="auto" onSubmit={event => {
       event.preventDefault()
       const form = event.currentTarget
       const name = String(new FormData(form).get('name') ?? '').trim()
