@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react'
 import { PageBoundary } from './components/PageBoundary'
+import { AtlasHome } from './components/AtlasHome'
 import { useInterfacePreferences } from './data/uiPreferences'
 import { archiveWorkspaceHash, isArchiveRoute } from './domain/atlasRoute'
 import { setInterfaceLanguage, t } from './i18n'
@@ -31,7 +32,7 @@ export default function Atlas() {
     document.title = surface === 'empty' ? title : `${title} — ${t('Архив')}`
   }, [surface, language, largeText])
 
-  if (surface === 'empty') return <main className="atlas-empty-page" />
+  if (surface === 'empty') return <AtlasHome />
   return <PageBoundary key={surface}>
     <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}>
       {surface === 'workspace' ? <ArchivedWorkspace {...settings} /> : <ArchivedAtlas {...settings} />}

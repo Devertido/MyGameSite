@@ -534,6 +534,8 @@ const english: Readonly<Record<string, string>> = {
   "Сохранённые стены": "Saved walls",
   "Стены проекта": "Project walls",
   "Архивная стена": "Archived workspace",
+  "Прошлые версии": "Previous versions",
+  "Текущая версия": "Current version",
   "Сохранить стену в JSON": "Save wall as JSON",
   "Удалить стену": "Delete wall",
   "Удалить стену?": "Delete wall?",
