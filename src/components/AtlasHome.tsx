@@ -3,6 +3,8 @@ import { version } from '../../package.json'
 import { archiveWorkspaceHash } from '../domain/atlasRoute'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
+import { atlasCardTypes, readAtlasCards, saveAtlasCard, type AtlasCard } from '../domain/atlasCards'
+import { AtlasCardPage } from './AtlasCardPage'
 import './AtlasHome.css'
 
 const archives = [
@@ -26,6 +28,17 @@ export function AtlasHome() {
     try { return readFolders() } catch { return [] }
   })
   const [folderError, setFolderError] = useState('')
+  const [cards, setCards] = useState(() => {
+    try { return readAtlasCards() } catch { return [] }
+  })
+  const [activeCard, setActiveCard] = useState<string | null>(null)
+  const [newCard, setNewCard] = useState<AtlasCard | null>(null)
+  const card = newCard ?? cards.find(item => item.id === activeCard)
+
+  function openCard(id: string) {
+    setNewCard(null)
+    setActiveCard(id)
+  }
 
   return <main className="atlas-home">
     <header className="atlas-home-bar">
@@ -49,9 +62,13 @@ export function AtlasHome() {
         </button>
         <section id="atlas-home-object-tree" aria-labelledby="atlas-home-tree-heading" hidden={!treeOpen}>
           <h2 id="atlas-home-tree-heading">{t('Дерево объектов')}</h2>
-          {folders.length ? <ul className="atlas-home-tree-list">{folders.map(folder =>
+          {folders.length || cards.length ? <ul className="atlas-home-tree-list">{folders.map(folder =>
             <li key={folder.id}><StudyIcon name="folder" /><span>{folder.name}</span></li>
-          )}</ul>
+          )}{cards.map(item => <li key={item.id}>
+            <button type="button" className="atlas-home-card-row" aria-current={item.id === activeCard || undefined} onClick={() => openCard(item.id)}>
+              <StudyIcon name="book" /><span>{item.title}</span>
+            </button>
+          </li>)}</ul>
             : <p>{t('В дереве пока нет объектов.')}</p>}
         </section>
       </div>
@@ -60,8 +77,27 @@ export function AtlasHome() {
           onClick={() => setFolderError('')}>
           <StudyIcon name="folderPlus" />
         </button>
+        <button type="button" popoverTarget="atlas-home-card-types" aria-label={t('Карточка')} title={t('Создать карточку')}>
+          <StudyIcon name="book" />
+        </button>
       </div>
     </aside>
+    <section id="atlas-home-card-types" popover="auto" aria-labelledby="atlas-home-card-types-heading">
+      <h2 id="atlas-home-card-types-heading">{t('Создать карточку')}</h2>
+      <ul>{atlasCardTypes.map(([type, label]) => <li key={type}>
+        <button type="button" onClick={event => {
+          event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
+          setNewCard({ id: crypto.randomUUID(), type, title: '', summary: '', body: '', embeds: [], aliases: [] })
+        }}>{t(label)}</button>
+      </li>)}</ul>
+    </section>
+    {card && <AtlasCardPage key={card.id} card={card} cards={cards} creating={!!newCard} onOpen={openCard}
+      onClose={() => { setNewCard(null); setActiveCard(null) }}
+      onSave={next => {
+        setCards(saveAtlasCard(next))
+        setTreeOpen(true)
+        openCard(next.id)
+      }} />}
     <form id="atlas-home-new-folder" popover="auto" onSubmit={event => {
       event.preventDefault()
       const form = event.currentTarget
