@@ -8,8 +8,8 @@ import { legacyVaultId, readWallVaults, saveWallVaults, wallsInVault, type WallV
 import { interfaceThemes, isInterfaceTheme, type InterfaceTheme } from '../domain/interfaceThemes'
 import { referenceHref, type AtlasSection } from '../domain/atlasRoute'
 import { wallModules, type WallModuleId } from '../domain/wallModules'
-import { gridStep, initialView, maxZoom, minZoom, zoomView, type Point, type WallView } from '../domain/wall'
-import { compactWallCardWidth, wallCardWidth } from '../domain/wallObjects'
+import { gridStep, initialView, maxZoom, minZoom, paneOffset, worldPoint, zoomView, type Point, type WallView } from '../domain/wall'
+import { compactWallCardWidth, wallCardWidth, type WallLinkTarget } from '../domain/wallObjects'
 import { t } from '../i18n'
 import { NoteEditor, WallLayer, type Note, type WallCharacterLookup } from './WallLayer'
 import { WallProjects } from './WallProjects'
@@ -138,18 +138,24 @@ function Coordinates({ point, center, onJump }: { point: Point; center: Point; o
   </>
 }
 
+type WallObjectDrop = { type: string; resolve: (key: string) => WallLinkTarget | undefined; open: (key: string) => void }
+
 function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool: (tool: WallTool) => void; onSplit?: () => void
   onOpenCharacter?: (worldId: string, id: string) => boolean
   findCharacter?: WallCharacterLookup
+  objectDrop?: WallObjectDrop
   modules: Parameters<typeof WallToolbar>[0]['modules'] }) {
   const { grid, axes, center, left, view, active, tool, wall, setView } = props
   const { coordinates, handlers, layer, select } = useWallGestures(props)
   const item = wall.objects.find(object => object.id === layer.selected)
+  const objectDrop = props.readOnly ? undefined : props.objectDrop
   return <>
     {active && !props.readOnly && (item ? <ContextTools title="Инструменты объекта" actions={[
       ...(item.kind === 'note' ? [{ icon: 'pen' as const, label: 'Изменить текст заметки', run: () => props.edit(item) }] : []),
       ...(item.kind === 'arrow' ? [{ icon: 'reverse' as const, label: 'Развернуть стрелку',
         run: () => wall.put({ ...item, points: [...item.points].reverse() }) }] : []),
+      ...(item.kind === 'link' && objectDrop ? [{ icon: 'open' as const, label: 'Открыть элемент',
+        run: () => objectDrop.open(item.link.key) }] : []),
       ...(item.kind === 'character' ? [
         { icon: 'open' as const, label: 'Открыть полную карточку', run: () => {
           const { worldId, id } = item.character
@@ -174,7 +180,23 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
       undo={wall.undo} redo={wall.redo} canUndo={wall.canUndo} canRedo={wall.canRedo} />)}
     <div className="wall-surface" {...handlers} tabIndex={0} role="region"
       aria-label={t('Стена')} data-tool={tool}
-      style={{ left, width: center.x * 2 }}>
+      style={{ left, width: center.x * 2 }}
+      onDragOver={objectDrop && (event => {
+        if (!event.dataTransfer.types.includes(objectDrop.type)) return
+        event.preventDefault()
+        event.stopPropagation()
+        event.dataTransfer.dropEffect = 'copy'
+      })}
+      onDrop={objectDrop && (event => {
+        if (!event.dataTransfer.types.includes(objectDrop.type)) return
+        event.preventDefault()
+        event.stopPropagation()
+        const target = objectDrop.resolve(event.dataTransfer.getData(objectDrop.type))
+        if (!target) return
+        const rect = event.currentTarget.getBoundingClientRect()
+        const point = worldPoint(view, paneOffset({ x: event.clientX, y: event.clientY - rect.top }, rect.left, center))
+        if (!wall.put({ ...point, ...target, id: crypto.randomUUID() })) props.activate()
+      })}>
       <WallGrid view={view} center={center} grid={grid} axes={axes} />
       <WallLayer view={view} center={center} objects={wall.objects} findCharacter={props.findCharacter} {...layer} />
     </div>
@@ -200,11 +222,12 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
   </>
 }
 
-export function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit, showGrid, onOpenCharacter, findCharacter }: {
+export function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit, showGrid, onOpenCharacter, findCharacter, objectDrop }: {
   settings: WallSettingsProps; project: WallProject; worldId?: string; active: boolean; readOnly: boolean
   onActivate: () => void; onSplit?: () => void; showGrid?: boolean
   onOpenCharacter?: (worldId: string, id: string) => boolean
   findCharacter?: WallCharacterLookup
+  objectDrop?: WallObjectDrop
 }) {
   const { workspace, layout, setLayout, width, height } = useWallLayout(project.id, !readOnly)
   const [tool, setTool] = useState<WallTool>('pan')
@@ -225,7 +248,7 @@ export function WallWorkspace({ settings, project, worldId, active, readOnly, on
       setView={update => setLayout(state => ({ ...state, left: update(state.left) }))}
       grid={showGrid ?? settings.preferences.wallGrid} axes={settings.preferences.wallAxes}
       wall={wall} tool={readOnly ? 'pan' : tool} edit={edit} onTool={setTool} onSplit={onSplit} modules={modules}
-      onOpenCharacter={onOpenCharacter} findCharacter={findCharacter} />
+      onOpenCharacter={onOpenCharacter} findCharacter={findCharacter} objectDrop={objectDrop} />
     {pickCharacter && <WallCharacterPicker worldId={worldId} onClose={() => setPickCharacter(false)} onAdd={character => {
       const { x, y, zoom } = layout.left
       const error = wall.put({ kind: 'character', id: crypto.randomUUID(), x: x - 95 / zoom, y: y + 37 / zoom, character })

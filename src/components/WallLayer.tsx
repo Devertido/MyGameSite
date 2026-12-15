@@ -17,6 +17,12 @@ const Shape = memo(function Shape({ item, selected, findCharacter }: {
       <div className="wall-note" data-selected={selected} title={item.text}>{item.text}</div>
     </foreignObject>
   }
+  if (item.kind === 'link') return <foreignObject data-wall-id={item.id} transform={placement} width={wallCardWidth} height={96}>
+    <div className="wall-character-card wall-link-card" data-selected={selected} title={[item.link.name, item.link.summary].filter(Boolean).join('\n')}>
+      <strong>{item.link.name}</strong>
+      {item.link.summary && <p>{item.link.summary}</p>}
+    </div>
+  </foreignObject>
   if (item.kind === 'character') {
     const width = item.width ?? wallCardWidth
     const character = findCharacter?.(item.character.worldId, item.character.id)
@@ -27,16 +33,17 @@ const Shape = memo(function Shape({ item, selected, findCharacter }: {
       [t('Класс'), character.characterClass || '—'],
       [t('Раса'), character.race || '—'],
     ] : []
-    const height = Math.max(character ? 67 : 32, width * (character ? 92 : 74) / wallCardWidth)
+    const height = character ? Math.max(112, width * 1.4) : Math.max(32, width * 74 / wallCardWidth)
     const title = [name, ...facts.map(([label, value]) => label + ': ' + value)].join('\n')
     return <foreignObject data-wall-id={item.id} transform={placement} width={width} height={height}>
       <div className="wall-character-card" data-selected={selected} data-compact={width < 120} data-facts={facts.length > 0} title={title}>
+        {character && <strong>{name}</strong>}
         <div className="wall-character-avatar" aria-hidden="true">
           <span aria-hidden="true">{name[0]?.toLocaleUpperCase()}</span>
           {character?.portrait && <img key={character.portrait} src={character.portrait} alt="" draggable={false}
             onError={event => { event.currentTarget.hidden = true }} />}
         </div>
-        <strong>{name}</strong>
+        {!character && <strong>{name}</strong>}
         {facts.length > 0 && <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
         {selected && <i className="wall-card-resize" data-wall-card-resize aria-hidden="true" />}
       </div>

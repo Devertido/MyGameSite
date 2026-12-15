@@ -12,8 +12,11 @@ export function clampWallCardWidth(width: number) {
 export type WallObject = Point & { id: string } & (
   | { kind: 'note'; text: string }
   | { kind: 'character'; width?: number; character: { id: string; worldId: string; name: string } }
+  | { kind: 'link'; link: { key: string; name: string; summary: string } }
   | { kind: 'pen' | 'arrow' | 'rect'; points: Point[] }
 )
+export type WallLinkTarget = Pick<Extract<WallObject, { kind: 'character' }>, 'kind' | 'character'>
+  | Pick<Extract<WallObject, { kind: 'link' }>, 'kind' | 'link'>
 
 function hasCoordinates(value: unknown): value is Record<string, unknown> & Point {
   return typeof value === 'object' && value !== null && 'x' in value && 'y' in value &&
@@ -27,6 +30,13 @@ export function isWallObject(value: unknown): value is WallObject {
   if (Object.keys(value).length !== (hasWidth ? 6 : 5) ||
       hasWidth && (typeof value.width !== 'number' || !Number.isFinite(value.width) || clampWallCardWidth(value.width) !== value.width)) return false
   if (value.kind === 'note') return typeof value.text === 'string'
+  if (value.kind === 'link') {
+    const link = value.link
+    return typeof link === 'object' && link !== null && Object.keys(link).length === 3
+      && 'key' in link && typeof link.key === 'string' && !!link.key.trim()
+      && 'name' in link && typeof link.name === 'string' && !!link.name.trim()
+      && 'summary' in link && typeof link.summary === 'string'
+  }
   if (value.kind === 'character') {
     const character = value.character
     return typeof character === 'object' && character !== null && Object.keys(character).length === 3

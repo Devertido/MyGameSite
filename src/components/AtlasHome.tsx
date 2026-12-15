@@ -69,7 +69,7 @@ function allowTreeDrop(event: DragEvent<HTMLElement>) {
 
 function startTreeDrag(event: DragEvent<HTMLElement>, type: string, id: string) {
   event.dataTransfer.setData(type, id)
-  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.effectAllowed = type === objectDragType ? 'copyMove' : 'move'
 }
 
 export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
@@ -306,6 +306,23 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         <div className="atlas-home-wall-canvas">
           <HomeWall settings={settings} project={wall} worldId={referenceId} active={activePane === pane.id} readOnly={false} showGrid
             findCharacter={(worldId, id) => worldId === referenceId ? reference?.characters?.find(item => item.id === id) : undefined}
+            objectDrop={{
+              type: objectDragType,
+              resolve: key => {
+                const object = objects.find(item => item.key === key)
+                if (!object) return
+                const character = characterCards.find(item => item.id === key)
+                if (character) return { kind: 'character', character: {
+                  id: character.id.slice('character:'.length), worldId: referenceId, name: character.title,
+                } }
+                const card = [...cards, ...records].find(item => item.id === key || 'card:' + item.id === key)
+                return { kind: 'link', link: { key, name: object.name, summary: (card?.summary ?? '').slice(0, 240) } }
+              },
+              open: key => {
+                const object = objects.find(item => item.key === key)
+                if (object) openDocument(object.document, pane.id, true)
+              },
+            }}
             onActivate={() => setActivePane(pane.id)} onSplit={() => split(pane.id, 'right')}
             onOpenCharacter={(worldId, id) => {
               if (worldId !== referenceId || !reference?.characters?.some(item => item.id === id)) return false
