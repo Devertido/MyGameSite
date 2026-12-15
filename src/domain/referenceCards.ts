@@ -1,5 +1,5 @@
-import type { AtlasCard, AtlasCardType } from './atlasCards'
-import type { AtlasSection } from './atlasRoute'
+import { atlasCardTypes, type AtlasCard, type AtlasCardType } from './atlasCards.ts'
+import { parseAtlasRoute, type AtlasSection } from './atlasRoute.ts'
 import { glossaryDescription } from './lore.ts'
 import type { Timeline, TimelineCharacter } from './timeline'
 
@@ -13,6 +13,20 @@ export type ReferenceCardType = Exclude<AtlasCardType, 'character'>
 export type MiniCardPreview = { title: string; image?: string; classIcon?: string; facts?: ReadonlyArray<readonly [string, string | number | null | undefined]>; summary?: string }
 export type ReferenceCard = AtlasCard & MiniCardPreview & { type: ReferenceCardType; entryId: string }
 
+export function cardKey(type: AtlasCardType, id: string) {
+  return type === 'character' ? 'character:' + id : `reference:${type}:${id}`
+}
+
+// Resolve old cabinet links to the same keys the home tree uses, without changing the browser route.
+export function homeCardTarget(hash: string, worldId: string) {
+  const route = parseAtlasRoute(hash)
+  if (route.worldId && route.worldId !== worldId) return
+  const type = atlasCardTypes.find(([type]) => cardSections[type] === route.section)?.[0]
+  if (!type) return
+  const id = route.characterId ?? route.eventId ?? route.organizationId ?? route.entryId
+  return { type, key: id ? cardKey(type, id) : undefined }
+}
+
 export function previousNames(timeline: Timeline | null, section: string, id: string) {
   return timeline?.cardAliases?.find(row => row.section === section && row.id === id)?.names ?? []
 }
@@ -20,7 +34,7 @@ export function previousNames(timeline: Timeline | null, section: string, id: st
 // Older glossary records use their name as the link key. Prefer a current ID if a name is reused.
 export function findLinkedCard<T extends AtlasCard>(cards: T[], id: string) {
   return cards.find(card => card.id === id) ?? cards.find(card =>
-    card.id.startsWith('reference:') && card.aliases.some(name => 'reference:' + card.type + ':' + name === id))
+    card.id.startsWith('reference:') && card.aliases.some(name => cardKey(card.type, name) === id))
 }
 
 export function characterMiniCard(character: TimelineCharacter): MiniCardPreview {
@@ -39,7 +53,7 @@ export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
   const lore = timeline?.lore
   function card(type: ReferenceCardType, entryId: string, title: string, summary = '',
     image?: string, facts?: MiniCardPreview['facts']): ReferenceCard {
-    return { id: `reference:${type}:${entryId}`, type, entryId, title, summary, image, facts, body: '', embeds: [],
+    return { id: cardKey(type, entryId), type, entryId, title, summary, image, facts, body: '', embeds: [],
       aliases: previousNames(timeline, cardSections[type], entryId) }
   }
   return [

@@ -1,10 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react'
 import { version } from '../../package.json'
-import { archiveCabinetVersion, archiveWorkspaceHash, archiveWorkspaceVersion, parseAtlasRoute } from '../domain/atlasRoute'
+import { archiveCabinetVersion, archiveWorkspaceHash, archiveWorkspaceVersion } from '../domain/atlasRoute'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
 import { atlasCardTypes, cardTypeName, readAtlasCards, saveAtlasCard, type AtlasCard, type AtlasCardType } from '../domain/atlasCards'
 import { AtlasCardPage } from './AtlasCardPage'
+import { AtlasHomeCharacter as HomeCharacter } from './AtlasHomeCharacter'
+import { AtlasHomeReference as HomeReference } from './AtlasHomeReference'
+import { PageBoundary } from './PageBoundary'
 import { AtlasHomeCatalog } from './AtlasHomeCatalog'
 import { AtlasSkillTree } from './AtlasSkillTree'
 import { AtlasStoryGraph } from './AtlasStoryGraph'
@@ -19,7 +22,7 @@ import { loadTimelines, saveTimeline, timelineSnapshot } from '../data/timelineS
 import { notifyWorldLibrary, worldLibraryEvent } from '../data/worldLibrary'
 import { withTimelineCharacters } from '../domain/timelineCharacters'
 import type { Timeline, TimelineCharacter } from '../domain/timeline'
-import { cardSections, characterMiniCard, findLinkedCard, previousNames, referenceCards, type MiniCardPreview, type ReferenceCardType } from '../domain/referenceCards'
+import { cardKey, characterMiniCard, findLinkedCard, homeCardTarget, previousNames, referenceCards, type MiniCardPreview, type ReferenceCardType } from '../domain/referenceCards'
 import { renameCharacter, renameReferenceCard } from '../domain/renameCard'
 import { HomeFolderSettings } from './HomeFolderSettings'
 import { appearanceKey, backgrounds, panelStyles, readAppearance, themePresets, type Appearance } from '../domain/homeAppearance'
@@ -47,8 +50,6 @@ const documentOptions = [
   { id: 'story', button: 'Создать ветки сюжета', name: 'Название сюжета', icon: 'tree' },
 ] as const
 const HomeWall = lazy(() => import('./Wall').then(module => ({ default: module.WallWorkspace })))
-const HomeCharacter = lazy(() => import('./AtlasHomeCharacter').then(module => ({ default: module.AtlasHomeCharacter })))
-const HomeReference = lazy(() => import('./AtlasHomeReference').then(module => ({ default: module.AtlasHomeReference })))
 const HomeTimeline = lazy(() => import('./AtlasHomeTimeline').then(module => ({ default: module.AtlasHomeTimeline })))
 type ReferenceView = { type: ReferenceCardType; id?: string }
 const catalogDocument: PaneItem = { kind: 'page', id: 'atlas-catalog' }
@@ -123,7 +124,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   const records = referenceCards(reference)
   const characterCards: (AtlasCard & MiniCardPreview)[] = (reference?.characters ?? []).map(item => ({
     ...characterMiniCard(item),
-    id: 'character:' + item.id, type: 'character',
+    id: cardKey('character', item.id), type: 'character',
     summary: item.description, body: item.biography ?? '', aliases: previousNames(reference, 'characters', item.id), embeds: [],
   }))
 
@@ -137,18 +138,20 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     updatePane(paneId, pane => openPaneItem(pane, item, tabId, addTab && Boolean(currentPaneItem(pane))))
   }
 
-  function openCard(id: string, paneId = activePane, addTab = false) {
-    const record = records.find(item => item.id === id)
-    if (record) openReference({ type: record.type, id: record.entryId }, paneId, addTab)
-    else openDocument({ kind: 'page', id }, paneId, addTab)
+  function openObject(key: string, paneId = activePane) {
+    const target = findLinkedCard(records, key)?.id ?? key
+    const object = objects.find(item => item.key === target)
+    if (!object) {
+      setTreeOpen(true)
+      setTreeError('Объект не найден. Проверьте ссылку.')
+      return
+    }
+    setTreeError('')
+    openDocument(object.document, paneId, true)
   }
 
-  function openCharacter(id: string, paneId = activePane, addTab = false) {
-    openDocument({ kind: 'page', id: 'character:' + id }, paneId, addTab)
-  }
-
-  function openReference(view: ReferenceView, paneId = activePane, addTab = false) {
-    openDocument({ kind: 'lore', id: JSON.stringify(view) }, paneId, addTab)
+  function openCard(id: string, paneId: string) {
+    openObject(cards.some(card => card.id === id) ? 'card:' + id : id, paneId)
   }
 
   function split(id: string, direction: PaneDirection, tab?: string, source?: string) {
@@ -159,15 +162,14 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   }
 
   function navigateReference(hash: string, paneId: string) {
-    const route = parseAtlasRoute(hash)
-    if (route.section === 'characters' && route.characterId) {
-      openCharacter(route.characterId, paneId)
-      return true
+    const target = homeCardTarget(hash, referenceId)
+    if (!target) return false
+    if (target.key) openObject(target.key, paneId)
+    else {
+      setCatalogQuery('')
+      setCatalogType(target.type)
+      openDocument(catalogDocument, paneId, true)
     }
-    const type = atlasCardTypes.map(([type]) => type).find(type => type !== 'character' && cardSections[type] === route.section)
-    if (!type || type === 'character') return false
-    const view = { type, id: route.entryId ?? route.eventId ?? route.organizationId }
-    openReference(view, paneId)
     return true
   }
 
@@ -193,10 +195,10 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     if (referenceView.id && !nextRecords.some(item => item.entryId === referenceView.id)) {
       const previous = records.find(item => item.type === referenceView.type && item.entryId === referenceView.id)
       if (previous) updateCardLinks(previous.id, entry && {
-        key: entry.id, document: { kind: 'lore', id: JSON.stringify({ type: entry.type, id: entry.entryId }) },
+        key: entry.id, document: { kind: 'lore', id: entry.id },
       })
     } else if (create && entry) {
-      openReference({ type: entry.type, id: entry.entryId }, paneId, true)
+      openDocument({ kind: 'lore', id: entry.id }, paneId, true)
       setTreeOpen(true)
     }
   }
@@ -212,7 +214,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     if (characterId === 'new') {
       setCreating(null)
       const created = characters.at(-1)
-      if (created) openCharacter(created.id, paneId, true)
+      if (created) openDocument({ kind: 'page', id: cardKey('character', created.id) }, paneId, true)
       setTreeOpen(true)
     } else if (!characters.some(item => item.id === characterId)) updateCardLinks('character:' + characterId)
   }
@@ -232,7 +234,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       name: item.title, icon: item.type === 'character' ? 'person' as const : 'book' as const,
       document: { kind: 'page', id: item.id } as PaneItem })),
     ...records.map(item => ({ key: item.id, name: item.title, icon: 'book' as const,
-      document: { kind: 'lore', id: JSON.stringify({ type: item.type, id: item.entryId }) } as PaneItem })),
+      document: { kind: 'lore', id: item.id } as PaneItem })),
   ]
   const groupedObjects = new Set(folders.flatMap(folder => folder.objects ?? []))
 
@@ -310,10 +312,13 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         aria-keyshortcuts="F2" onKeyDown={event => {
           if (event.key === 'F2') { event.preventDefault(); startRename(item) }
         }}
-        onDoubleClick={() => openDocument(item.document, activePane, true)}
+        onDoubleClick={event => {
+          event.preventDefault()
+          openObject(item.key)
+        }}
         onClick={event => {
           if (event.detail === 0 || ('pointerType' in event.nativeEvent && event.nativeEvent.pointerType === 'touch')) {
-            openDocument(item.document, activePane, true)
+            openObject(item.key)
           }
         }}>
         <StudyIcon name={item.icon} /><span>{item.name}</span>
@@ -357,10 +362,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     if (item.id === newTimeline.id) return t('Создать таймлайн')
     const object = objects.find(object => object.document.kind === item.kind && object.document.id === item.id)
     if (object) return object.name
-    if (item.kind === 'lore') {
-      const view = JSON.parse(item.id) as ReferenceView
-      return t(atlasCardTypes.find(([type]) => type === view.type)?.[1] ?? 'Карточка')
-    }
+    if (item.kind === 'lore') return t('Карточка')
     return ''
   }
 
@@ -427,17 +429,12 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
                 const card = [...cards, ...records].find(item => item.id === key || 'card:' + item.id === key)
                 return { kind: 'link', link: { key, name: object.name, summary: (card?.summary ?? '').slice(0, 240) } }
               },
-              open: key => {
-                const target = findLinkedCard(records, key)?.id ?? key
-                const object = objects.find(item => item.key === target)
-                if (object) openDocument(object.document, pane.id, true)
-              },
+              open: key => openObject(key, pane.id),
             }}
             onActivate={() => setActivePane(pane.id)} onSplit={() => split(pane.id, 'right')}
             onOpenCharacter={(worldId, id) => {
-              if (worldId !== referenceId || !reference?.characters?.some(item => item.id === id)) return false
-              const tab = crypto.randomUUID()
-              updatePane(pane.id, current => openPaneItem(current, { kind: 'page', id: 'character:' + id }, tab, true))
+              if (worldId !== referenceId) return false
+              openObject(cardKey('character', id), pane.id)
               return true
             }} />
         </div>
@@ -451,22 +448,27 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     } else if (item.id === catalogDocument.id) {
       content = <AtlasHomeCatalog cards={[...cards, ...characterCards, ...records]} type={catalogType} query={catalogQuery}
         view={appearance.catalogView ?? 'grid'} onView={catalogView => changeAppearance({ ...appearance, catalogView })}
-        onType={setCatalogType} onQuery={setCatalogQuery} onOpen={id => openCard(id, pane.id, true)} />
+        onType={setCatalogType} onQuery={setCatalogQuery} onOpen={id => openCard(id, pane.id)} />
     } else if (item.kind === 'lore') {
-      const view = JSON.parse(item.id) as ReferenceView
-      content = <HomeReference type={view.type} id={view.id} timeline={reference}
+      const record = records.find(card => card.id === item.id)
+      if (!record) return <p role="alert">{t('Карточка не найдена.')}</p>
+      const view = { type: record.type, id: record.entryId }
+      content = <HomeReference {...view} timeline={reference}
         onSave={next => updateReference(next, view, pane.id)} onNavigate={hash => navigateReference(hash, pane.id)} />
     } else if (item.id.startsWith('character:') && reference) {
       const id = item.id.slice('character:'.length)
       content = <HomeCharacter timeline={reference} id={id} onSave={characters => saveCharacters(characters, id, pane.id)}
-        onOpen={id => openCharacter(id, pane.id)} onClose={close} />
+        onOpen={id => openObject(cardKey('character', id), pane.id)} onClose={close}
+        onNavigate={hash => navigateReference(hash, pane.id)} />
     } else {
       const card = cards.find(card => card.id === item.id)
       if (!card) return null
       content = <AtlasCardPage card={card} cards={[...cards, ...characterCards, ...records]}
         onOpen={id => openCard(id, pane.id)} onSave={next => setCards(saveAtlasCard(next))} />
     }
-    return <Suspense key={pane.activeTab + '/' + item.id} fallback={<p role="status">{t('Открываю страницу…')}</p>}>{content}</Suspense>
+    return <PageBoundary key={pane.activeTab + '/' + item.id}>
+      <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}>{content}</Suspense>
+    </PageBoundary>
   }
 
   function createDocument(form: HTMLFormElement, type: typeof documentOptions[number]['id']) {
@@ -585,7 +587,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         <div className="atlas-home-draft">
           {creating === 'character'
             ? <HomeCharacter timeline={reference} id="new" onSave={characters => saveCharacters(characters, 'new', activePane)}
-              onOpen={id => openCharacter(id)} onClose={() => setCreating(null)} />
+              onOpen={id => openObject(cardKey('character', id))} onClose={() => setCreating(null)} onNavigate={() => true} />
             : <HomeReference type={creating} timeline={reference} onCancelCreate={() => setCreating(null)}
               onSave={next => updateReference(next, { type: creating }, activePane, true)} onNavigate={() => true} />}
         </div>
