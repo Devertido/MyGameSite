@@ -1,6 +1,7 @@
 import { atlasCardTypes, type AtlasCard, type AtlasCardType } from './atlasCards.ts'
 import { parseAtlasRoute, type AtlasSection } from './atlasRoute.ts'
 import { glossaryDescription } from './lore.ts'
+import { bannerUrl } from './bannerArt.ts'
 import type { Timeline, TimelineCharacter } from './timeline'
 
 export const cardSections = {
@@ -67,7 +68,8 @@ export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
     ...(timeline?.events ?? []).map(item => card('event', item.id, item.title, item.description, item.gallery?.[0]?.image,
       [['Год', item.end ? `${item.year}–${item.end.year}` : item.year]])),
     ...(timeline?.organizations ?? []).map(item => card('organization', item.id, item.name, item.description,
-      item.emblem || item.gallery?.[0]?.image, [['Тип', item.type], ['Год основания', item.startYear], ['Участники', item.memberIds.length]])),
+      item.emblem || (item.banner ? bannerUrl(item.banner) : item.gallery?.[0]?.image),
+      [['Тип', item.type], ['Год основания', item.startYear], ['Участники', item.memberIds.length]])),
     ...(lore?.bestiary ?? []).map(item => card('creature', item.id, item.name, item.description, item.image,
       [['Вид', item.type], ['Уровень', item.combat?.level], ['Опасность', item.combat?.challenge]])),
     ...(lore?.cultures ?? []).map(item => card('culture', item.id, item.name, item.fields.find(Boolean), undefined,

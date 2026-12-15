@@ -107,7 +107,8 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   const [taskLists, setTaskLists] = useState(() => { try { return readTaskLists() } catch { return [] } })
   const [layout, setLayout] = useState<PaneLayout>(() => makePane('main'))
   const [activePane, setActivePane] = useState('main')
-  const [creating, setCreating] = useState<AtlasCardType | null>(null)
+  const [creating, setCreating] = useState<AtlasCardType | 'banner' | null>(null)
+  const creationType = creating === 'banner' ? 'organization' : creating
   const [catalogType, setCatalogType] = useState<AtlasCardType | ''>('')
   const [catalogQuery, setCatalogQuery] = useState('')
   const [timelines, setTimelines] = useState(readHomeTimelines)
@@ -204,7 +205,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       })
     } else if (create && entry) {
       openDocument({ kind: 'lore', id: entry.id }, paneId, true)
-      setTreeOpen(true)
+      setTreeOpen(!window.matchMedia('(width < 760px)').matches)
     }
   }
 
@@ -560,6 +561,8 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         </button>
         {documentOptions.map(option => <button key={option.id} type="button" popoverTarget={`atlas-home-new-${option.id}`}
           aria-label={t(option.button)} onClick={() => setDocumentError('')}><StudyIcon name={option.icon} /></button>)}
+        <button type="button" aria-label={t('Генератор знамени')} disabled={!reference}
+          onClick={() => setCreating('banner')}><StudyIcon name="flag" /></button>
         <button type="button" aria-label={t('Создать таймлайн')}
           onClick={() => openDocument(newTimeline, activePane, true)}><StudyIcon name="hourglass" /></button>
         <button type="button" aria-label={t('Открыть справочник')}
@@ -618,13 +621,19 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       {!reference && <p role="alert">{t('Не удалось прочитать справочник.')}</p>}
     </section>
     <section className="atlas-home-workspace" aria-label={t('Рабочая область')}>
-      {creating && reference && <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}>
+      {creationType && reference && <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}>
         <div className="atlas-home-draft">
-          {creating === 'character'
+          {creationType === 'character'
             ? <HomeCharacter timeline={reference} id="new" onSave={characters => saveCharacters(characters, 'new', activePane)}
               onOpen={id => openObject(cardKey('character', id))} onClose={() => setCreating(null)} onNavigate={() => true} />
-            : <HomeReference type={creating} timeline={reference} onCancelCreate={() => setCreating(null)}
-              onSave={next => updateReference(next, { type: creating }, activePane, true)} onNavigate={() => true} />}
+            : <HomeReference type={creationType} startWithBanner={creating === 'banner'}
+              timeline={reference} onCancelCreate={() => setCreating(null)}
+              onSave={next => updateReference(next, { type: creationType }, activePane, true)}
+              onNavigate={hash => {
+                if (creating !== 'banner') return true
+                if (window.matchMedia('(width < 760px)').matches) setTreeOpen(false)
+                return navigateReference(hash, activePane)
+              }} />}
         </div>
       </Suspense>}
       <WorkspacePanes layout={layout} active={activePane} label={documentLabel} render={renderPane} hideEmptyTabs

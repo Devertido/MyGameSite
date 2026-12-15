@@ -25,7 +25,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
   page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'
   loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string
   chronicle?: boolean; worldId?: string; onWorldChange?: (id: string) => void
-  embeddedReference?: { timeline: Timeline | null; onCancelCreate?: () => void; navigate: (hash: string) => void; onSave: (timeline: Timeline) => void }
+  embeddedReference?: { timeline: Timeline | null; onCancelCreate?: () => void; navigate: (hash: string) => void; onSave: (timeline: Timeline) => void; startWithBanner?: boolean }
   embeddedTimeline?: { create: boolean; onClose: () => void }
 }) {
   const [deleteError, setDeleteError] = useState('')
@@ -360,6 +360,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
 
       if (page === 'organizations') {
         return <OrganizationsPage key={JSON.stringify([selected.id, organizationId])} organizationId={organizationId} timeline={selected.timeline}
+          startWithBanner={embeddedReference?.startWithBanner}
           onCancelCreate={embeddedReference?.onCancelCreate} navigate={embeddedReference?.navigate}
           save={(organizations) => {
             const remaining = new Set(organizations.map(({ id }) => id))

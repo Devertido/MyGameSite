@@ -1,0 +1,181 @@
+dialog.banner-studio {
+  --edge: #d9d6c7;
+  --pine: #144639;
+  --muted: #66726a;
+  width: min(920px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid #b5ae93;
+  background: #fcfbf6;
+  color: #172f29;
+  color-scheme: light;
+  font: 14px/1.3 "Segoe UI", system-ui, sans-serif;
+  box-shadow: 0 24px 84px #071c1c66;
+  overflow: hidden;
+  cursor: auto;
+}
+.banner-studio[open] { display: flex; flex-direction: column; }
+.banner-studio::backdrop { background: #0816109e; backdrop-filter: blur(3px); }
+.banner-studio, .banner-studio * { box-sizing: border-box; }
+.banner-studio :is(header,footer) {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  padding: 13px 20px;
+  border-bottom: 1px solid var(--edge);
+}
+.banner-studio h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--pine);
+  font: bold 25px/1.15 Georgia, serif;
+}
+.banner-studio h2 svg { width: 24px; height: 24px; stroke: #a07c3e; }
+.banner-studio button, .banner-studio select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: transparent;
+  color: var(--pine);
+  border: 1px solid var(--edge);
+  padding: 8px 12px;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.banner-studio select { padding: 6px 9px; min-width: 0; max-width: 100%; font-weight: 400; background: white; }
+.banner-studio input { cursor: pointer; accent-color: var(--pine); margin: 0; }
+.banner-studio :disabled { cursor: default; opacity: .45; }
+.banner-studio button:enabled:hover { border-color: #68877d; background: #f0f3ec; }
+.banner-studio button[aria-pressed=true] {
+  border-color: var(--pine);
+  background: #e5eee6;
+  box-shadow: inset 0 0 0 1px var(--pine);
+}
+.banner-studio :focus-visible { outline: 2px solid #bd892d; outline-offset: 2px; }
+.banner-studio .banner-close { margin-left: auto; padding: 0; width: 32px; height: 32px; font: 24px/1 system-ui; border-color: transparent; }
+.banner-body { display: grid; grid-template-columns: 43% 57%; min-height: 0; }
+.banner-stage {
+  display: grid;
+  grid-template-rows: minmax(0,1fr) auto;
+  align-items: center;
+  justify-items: center;
+  gap: 14px;
+  min-height: 0;
+  padding: 28px 18px 24px;
+  background:
+    radial-gradient(ellipse at 45% 20%, #43706370, transparent 69%),
+    repeating-linear-gradient(128deg, transparent 0 4px, #fffae004 4px 5px),
+    linear-gradient(145deg, #173b34, #0a1d20);
+  box-shadow: inset 0 0 65px #06181480;
+  position: relative;
+}
+.banner-stage::before {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  pointer-events: none;
+  border: 1px solid #ffdf952e;
+}
+.banner-hanging { display: grid; place-items: center; height: 100%; width: 100%; min-height: 0; padding-top: 6px; grid-template-rows: 0 minmax(0,1fr); }
+.banner-preview { width: 80%; height: 100%; object-fit: contain; object-position: top; filter: drop-shadow(3px 12px 11px #08191799); }
+.banner-rod {
+  z-index: 1;
+  position: relative;
+  width: 89%;
+  height: 8px;
+  background: linear-gradient(#a97832, #ffe5a0 29%, #bf8840 56%, #78502a);
+  border-radius: 4px;
+  box-shadow: 0 3px 3px #0005;
+}
+.banner-rod::before, .banner-rod::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg,#744217,#ffdf8e,#875523);
+  top: -4px;
+}
+.banner-rod::before { left: -3px; }
+.banner-rod::after { right: -3px; }
+.banner-hanging[data-shape=flag] .banner-rod { display: none; }
+.banner-hanging[data-shape=flag] .banner-preview { grid-row: 2; width: 94%; object-position: center; }
+.banner-generate { display: flex; gap: 8px; }
+.banner-generate button { background: #03181555; color: #fff0c0; border-color: #f4d18a80; }
+.banner-generate button:first-child { font: 22px/1 system-ui; width: 40px; }
+.banner-generate button:enabled:hover { background: #36554a; border-color: #f7d887; }
+.banner-generate svg { width: 19px; height: 19px; transform: rotate(14deg); }
+.banner-settings {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b2b5a4 transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px;
+}
+.banner-settings > * { flex: none; }
+.banner-owner label, .banner-finish label, .banner-size { display: flex; gap: 12px; align-items: center; }
+.banner-owner label { font-weight: 600; }
+.banner-owner select { flex: 1; }
+.banner-owner button { margin-top: 6px; font-size: 12px; }
+.banner-label { display: flex; align-items: baseline; gap: 10px; margin-bottom: 7px; font-weight: 600; }
+.banner-label span { font-weight: 400; font-size: 13px; color: var(--muted); }
+.banner-choices > div:last-child, .banner-palettes { display: grid; gap: 6px; grid-template-columns: repeat(5, minmax(0,1fr)); }
+.banner-choices[data-group=pattern] > div:last-child, .banner-palettes { grid-template-columns: repeat(8, minmax(0,1fr)); }
+.banner-choices[data-group=symbol] > div:last-child { grid-template-columns: repeat(6, minmax(0,1fr)); }
+.banner-choices button { padding: 5px; height: 44px; font: 23px Georgia,serif; }
+.banner-choices img { width: 100%; height: 100%; object-fit: contain; }
+.banner-choices[data-group=pattern] button { height: 35px; }
+.banner-size { margin-top: -4px; color: var(--muted); font-size: 13px; }
+.banner-size input { min-width: 0; flex: 1; }
+.banner-size output { font-variant-numeric: tabular-nums; }
+.banner-palettes button { padding: 4px; gap: 0; }
+.banner-palettes i { height: 20px; flex: 1; }
+.banner-palettes i:first-child { border-radius: 3px 0 0 3px; }
+.banner-palettes i:last-child { border-radius: 0 3px 3px 0; }
+.banner-swatches, .banner-finish { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+.banner-swatches { margin-top: 10px; }
+.banner-swatches label { display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; }
+.banner-swatches input { width: 27px; height: 27px; background: transparent; border: 1px solid var(--edge); padding: 2px; border-radius: 6px; }
+.banner-swatches input::-webkit-color-swatch-wrapper { padding: 0; }
+.banner-swatches input::-webkit-color-swatch { border-radius: 3px; border: 0; }
+.banner-finish { border-top: 1px solid var(--edge); padding-top: 14px; }
+.banner-finish input { width: 16px; height: 16px; }
+.banner-studio [role=alert] { margin: 0; padding: 7px 16px; color: #802b18; background: #ffebda; }
+.banner-studio footer { border-bottom: 0; border-top: 1px solid var(--edge); }
+.banner-studio footer .banner-apply { margin-left: auto; padding-inline: 22px; background: var(--pine); color: white; border-color: var(--pine); }
+.banner-studio footer .banner-apply:hover { background: #236252; }
+@media (max-width: 740px) {
+  dialog.banner-studio { width: calc(100vw - 12px); max-height: calc(100dvh - 12px); }
+  .banner-studio :is(header,footer) { padding: 7px 10px; }
+  .banner-studio h2 { font-size: 19px; gap: 6px; }
+  .banner-body { grid-template-columns: 100%; grid-template-rows: clamp(110px,32dvh,245px) minmax(0,1fr); }
+  .banner-stage { padding: 12px; grid-template-rows: 100%; grid-template-columns: minmax(0,1fr) 42%; gap: 5px; }
+  .banner-stage::before { inset: 5px; }
+  .banner-rod { height: 5px; }
+  .banner-rod::before, .banner-rod::after { height: 11px; width: 11px; top: -3px; }
+  .banner-generate { flex-direction: column-reverse; align-items: center; font-size: 12px; }
+  .banner-generate button { padding: 6px; }
+  .banner-generate svg { display: none; }
+  .banner-settings { padding: 12px; gap: 12px; }
+  .banner-choices button, .banner-palettes button { padding: 3px; }
+  .banner-studio footer button, .banner-studio footer .banner-apply { padding: 8px; font-size: 13px; }
+}
+@media (max-height: 440px) {
+  .banner-body { grid-template-columns: 38% minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+  .banner-stage { grid-template-columns: 100%; grid-template-rows: minmax(0,1fr) auto; padding: 12px; gap: 8px; }
+  .banner-generate { flex-direction: row; font-size: 12px; }
+  .banner-generate button { padding: 5px; }
+}

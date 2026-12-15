@@ -12,7 +12,8 @@ import '../AtlasMaps.css'
 import '../Study.css'
 import './AtlasHomeCharacter.css'
 
-export function AtlasHomeReference({ type, id, timeline, onCancelCreate, onSave, onNavigate }: {
+export function AtlasHomeReference({ type, id, timeline, onCancelCreate, onSave, onNavigate, startWithBanner }: {
+  startWithBanner?: boolean
   type: ReferenceCardType; id?: string; timeline: Timeline | null; onCancelCreate?: () => void
   onSave: (timeline: Timeline) => void; onNavigate: (hash: string) => boolean
 }) {
@@ -21,6 +22,6 @@ export function AtlasHomeReference({ type, id, timeline, onCancelCreate, onSave,
   return <HomeCardFrame section={section} onNavigate={onNavigate}>
     <App key={section} page={page} worldId={referenceId} loreSection={section} entryId={page === 'lore' ? id : undefined}
       eventId={page === 'events' ? id : undefined} organizationId={page === 'organizations' ? id : undefined}
-      embeddedReference={{ timeline, onCancelCreate, navigate: onNavigate, onSave }} />
+      embeddedReference={{ timeline, onCancelCreate, navigate: onNavigate, onSave, startWithBanner }} />
   </HomeCardFrame>
 }

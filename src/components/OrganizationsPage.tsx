@@ -7,13 +7,19 @@ import { CreationDialog } from './CreationDialog'
 import { EditIcon } from './EditIcon'
 import { TrashIcon } from './TrashIcon'
 import { ImageField } from './ImageField'
-import { useState, type FormEvent } from 'react'
+import { lazy, Suspense, useState, type FormEvent } from 'react'
+import type { Banner } from '../domain/banner'
+import { bannerUrl } from '../domain/bannerArt'
+import { StudyIcon } from './StudyIcon'
 import { displayOrganizationType, organizationTypes as types, defaultOrganizationColor, validateOrganization, type Organization, type Timeline } from '../domain/timeline'
 import '../Organizations.css'
 
 
-export function OrganizationsPage({ timeline, save, organizationId, onCancelCreate, navigate }: {
+const BannerStudio = lazy(() => import('./BannerStudio'))
+
+export function OrganizationsPage({ timeline, save, organizationId, onCancelCreate, navigate, startWithBanner }: {
   timeline: Timeline
+  startWithBanner?: boolean
   organizationId?: string
   onCancelCreate?: () => void
   navigate?: (hash: string) => void
@@ -22,10 +28,31 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
   const organizations = timeline.organizations ?? []
   const matchesStatus = useStatusMatch()
   const selected = organizationId === undefined ? organizations.find(matchesStatus) : organizations.find(({ id }) => id === organizationId)
-  const [draft, setDraft] = useState<Organization | 'new' | null>(onCancelCreate ? 'new' : null)
+  const [draft, setDraft] = useState<Organization | 'new' | null>(onCancelCreate && !startWithBanner ? 'new' : null)
+  const [studio, setStudio] = useState<'launcher' | 'draft' | 'card' | null>(startWithBanner ? 'launcher' : null)
+  const [banner, setBanner] = useState<Banner>()
+  const [newType, setNewType] = useState('')
   const [deleting, setDeleting] = useState<Organization | null>(null)
   const [error, setError] = useState('')
   const original = draft === 'new' ? null : draft
+
+  function startDraft(item: Organization | 'new', design?: Banner, type = '') {
+    setBanner(item === 'new' ? design : item.banner)
+    setNewType(type)
+    setDraft(item)
+  }
+
+  function applyBanner(design: Banner, target?: Organization, type?: string) {
+    if (studio === 'draft') setBanner(design)
+    else if (studio === 'launcher' && !target) startDraft('new', design, type)
+    else {
+      const owner = target ?? selected
+      if (!owner) throw new Error(t('Организация не найдена.'))
+      save(organizations.map(item => item.id === owner.id ? { ...item, banner: design } : item))
+      if (studio === 'launcher') navigate?.('#organizations?organization=' + encodeURIComponent(owner.id))
+    }
+    setStudio(null)
+  }
 
   function cancelDraft() {
     setDraft(null)
@@ -46,6 +73,7 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
       startYear: Number(fields.get('startYear')),
       ...(end ? { endYear: Number(end) } : {}),
       ...(fields.get('emblem') ? { emblem: String(fields.get('emblem')) } : {}),
+      ...(banner ? { banner } : {}),
       description: String(fields.get('description') ?? '').trim(),
       locationIds: fields.getAll('locations').map(String),
       onTimeline: fields.has('onTimeline'),
@@ -72,16 +100,34 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
     <main className="section-page organizations-page">
       <h1>{t("Фракции и организации")}</h1>
       <p>{timeline.name}</p>
+      {studio && <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}>
+        <BannerStudio organizations={studio === 'launcher' ? organizations : undefined}
+          inForm={studio === 'draft'} initial={studio === 'draft' ? banner : studio === 'card' ? selected?.banner : undefined}
+          name={studio === 'card' ? selected?.name : original?.name}
+          onApply={applyBanner} onClose={() => {
+            setStudio(null)
+            if (studio === 'launcher') onCancelCreate?.()
+          }} />
+      </Suspense>}
       {draft !== null && (
         <CreationDialog onCancel={cancelDraft}>
           <form onSubmit={submit} onInput={() => setError('')}>
             <h2 id="creation-dialog-title">{original ? t('Редактировать организацию') : t('Новая организация')}</h2>
-            <ImageField name="emblem" label={t("Эмблема")} initial={original?.emblem} />
             <p><label>{t("Название ")}<input name="name" defaultValue={original?.name} required /></label></p>
             <p>
-              <label>{t("Тип организации ")}<input name="type" list="organization-types" defaultValue={original ? displayOrganizationType(original.type) : undefined} required /></label>
+              <label>{t("Тип организации ")}<input name="type" list="organization-types" defaultValue={displayOrganizationType(original?.type ?? newType)} required /></label>
               <datalist id="organization-types">{types.map((type) => <option key={type} value={t(type)} />)}</datalist>
             </p>
+            <fieldset className="organization-banner-field">
+              <legend>{t('Знамя')}</legend>
+              <div className="organization-banner-tools">
+                {banner && <img src={bannerUrl(banner)} alt={t('Предпросмотр знамени')} />}
+                <button type="button" onClick={() => setStudio('draft')}><StudyIcon name="flag" />
+                  {t(banner ? 'Изменить знамя' : 'Создать знамя')}</button>
+                {banner && <button type="button" onClick={() => setBanner(undefined)}>{t('Убрать знамя')}</button>}
+              </div>
+            </fieldset>
+            <ImageField name="emblem" label={t("Эмблема")} initial={original?.emblem} />
             <p><label>{t("Описание")}<br /><textarea name="description" rows={4} defaultValue={original?.description} /></label></p>
             <p><label>{t("Системный год основания ")}<input name="startYear" type="number" step="1" defaultValue={original?.startYear} required /></label></p>
             <p><label>{t("Системный год окончания ")}<input name="endYear" type="number" step="1" defaultValue={original?.endYear} /></label></p>
@@ -116,9 +162,15 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
         <section className="organization-details-pane" aria-label={t("Выбранная организация")}>
           {selected && (
             <article className="directory-card organization-card">
+              {selected.banner && <img className="organization-banner" src={bannerUrl(selected.banner)}
+                alt={t('Знамя') + ' · ' + selected.name} />}
               {selected.emblem && <img className="atlas-entry-image organization-emblem" src={selected.emblem} alt={t('Эмблема · ') + selected.name} />}
               <h2><span className="atlas-color" style={{ backgroundColor: selected.color ?? defaultOrganizationColor }} aria-hidden="true" />{selected.name}</h2>
               <p className="organization-dates">{displayOrganizationType(selected.type)} · {selected.startYear} — {selected.endYear ?? t('год окончания не указан')}</p>
+              <div className="organization-banner-tools">
+                <button type="button" onClick={() => setStudio('card')}><StudyIcon name="flag" />
+                  {t(selected.banner ? 'Изменить знамя' : 'Создать знамя')}</button>
+              </div>
               {selected.description && <p><WikiText text={selected.description} /></p>}
               <EntryStatusLabel entry={selected} />
               <EntryGallery key={selected.id} entry={selected} />
@@ -148,7 +200,7 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
                   ))}</ul>
                 </section>
               )}
-              <button type="button" disabled={draft !== null} onClick={() => setDraft(selected)} aria-label={t("Редактировать")} title={t("Редактировать")}><EditIcon /></button>{' '}
+              <button type="button" disabled={draft !== null} onClick={() => startDraft(selected)} aria-label={t("Редактировать")} title={t("Редактировать")}><EditIcon /></button>{' '}
               <button type="button" disabled={draft !== null} aria-label={t("Удалить организацию")} title={t("Удалить организацию")}
                 onClick={() => { setError(''); setDeleting(selected) }}><TrashIcon /></button>
             </article>
@@ -166,7 +218,7 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
         </section>
         <section className="directory-table" aria-labelledby="organization-directory-title">
           <div className="directory-actions">
-          {!deleting && <button type="button" onClick={() => setDraft('new')}>{t("Создать организацию")}</button>}
+          {!deleting && <button type="button" onClick={() => startDraft('new')}>{t("Создать организацию")}</button>}
           </div>
           <h2 id="organization-directory-title">{t("Все организации")}</h2>
           <div className="directory-table-scroll">

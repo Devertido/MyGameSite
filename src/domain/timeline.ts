@@ -1,4 +1,5 @@
 import type { LocationMapPlan } from './locationMapPlan.ts'
+import { isBanner, type Banner } from './banner.ts'
 import { t } from '../i18n.ts'
 import type { AbilityScores } from './abilities.ts'
 import type { WorldLore } from './lore.ts'
@@ -171,6 +172,7 @@ export type Organization = EntryMetadata & {
   locationIds?: string[]
   onTimeline?: boolean
   emblem?: string
+  banner?: Banner
   id: string
   name: string
   type: string
@@ -184,6 +186,7 @@ export function isAtlasColor(value: unknown): value is string {
 }
 
 export function validateOrganization(organization: Organization, timeline: Timeline): string | null {
+  if (organization.banner !== undefined && !isBanner(organization.banner)) return t('Проверьте параметры знамени.')
   if (organization.color !== undefined && !isAtlasColor(organization.color)) return t('Выберите допустимый цвет организации.')
   if (!organization.name.trim() || !organization.type.trim()) return t('Укажите название и тип организации.')
   if (!Number.isSafeInteger(organization.startYear) || organization.startYear < timeline.startYear ||
