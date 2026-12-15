@@ -1,7 +1,17 @@
-.atlas-home-character > header { justify-content: flex-end; }
 .atlas-home-character .atlas-characters-page { margin: 0; padding: 0; max-width: none; }
-.atlas-home-character .atlas-reference-open .directory-layout { grid-template-columns: minmax(0, 1fr); }
+.atlas-home-character .atlas-reference-open .directory-layout { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
 .atlas-home-character .atlas-reference-open .directory-layout > .event-list { min-height: 0; }
 .atlas-home .atlas-home-reference { max-width: none; }
-.atlas-home-reference > header { justify-content: flex-end; }
 .atlas-home-reference .section-page { margin: 0; padding: 0; max-width: none; }
+.atlas-home-reference .atlas-reference-open .directory-layout { grid-template-columns: minmax(0, 1fr); }
+.atlas-home-reference .lore-sections,
+.atlas-home-reference[data-catalog=false] .directory-table,
+.atlas-home-reference[data-catalog=true] .directory-layout > :not(.directory-table) { display: none; }
+.atlas-home-reference[data-catalog=true] .section-page > :is(h1, p):not([role]) { display: none; }
+.atlas-home-catalog-category {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 8px;
+}

@@ -16,11 +16,11 @@ function CardMention({ label, card, onOpen }: { label: string; card: AtlasCard; 
   </span>
 }
 
-export function AtlasCardPage({ card, cards, creating, onSave, onOpen, onClose }: {
-  card: AtlasCard; cards: AtlasCard[]; creating: boolean
-  onSave: (card: AtlasCard) => void; onOpen: (id: string) => void; onClose: () => void
+export function AtlasCardPage({ card, cards, onSave, onOpen }: {
+  card: AtlasCard; cards: AtlasCard[]
+  onSave: (card: AtlasCard) => void; onOpen: (id: string) => void
 }) {
-  const [editing, setEditing] = useState(creating)
+  const [editing, setEditing] = useState(false)
   const [error, setError] = useState('')
   function save(next: AtlasCard) {
     try { onSave(next); setEditing(false); setError('') }
@@ -34,10 +34,6 @@ export function AtlasCardPage({ card, cards, creating, onSave, onOpen, onClose }
   const candidates = cards.filter(item => item.id !== card.id && !card.embeds.includes(item.id))
 
   return <article className="atlas-card-page" aria-label={card.title || t('Создать карточку')}>
-    <header>
-      <div><small>{t(cardTypeName(card.type))}</small><h2>{card.title || t('Новая карточка')}</h2></div>
-      <button type="button" onClick={onClose}>{t('Закрыть')}</button>
-    </header>
     {editing ? <form className="atlas-card-form" onSubmit={event => {
       event.preventDefault()
       const data = new FormData(event.currentTarget)
@@ -49,7 +45,7 @@ export function AtlasCardPage({ card, cards, creating, onSave, onOpen, onClose }
       <label>{t('Текст страницы')}<textarea name="body" rows={7} defaultValue={card.body} /></label>
       <div className="atlas-card-actions">
         <button type="submit" className="atlas-card-primary">{t('Сохранить')}</button>
-        <button type="button" onClick={() => creating ? onClose() : setEditing(false)}>{t('Отмена')}</button>
+        <button type="button" onClick={() => setEditing(false)}>{t('Отмена')}</button>
       </div>
     </form> : <>
       {card.summary && <p className="atlas-card-summary">{linkedText(card.summary)}</p>}

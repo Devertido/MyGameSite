@@ -1,4 +1,3 @@
-import { t } from '../i18n'
 import type { Timeline, TimelineCharacter } from '../domain/timeline'
 import { CharacterEditor } from './CharacterEditor'
 import { CharactersPage } from './CharactersPage'
@@ -17,7 +16,6 @@ export function AtlasHomeCharacter({ timeline, id, onSave, onOpen, onClose }: {
     return <CharacterEditor timeline={timeline} original={null} save={onSave} cancel={onClose} />
   }
   return <section className="atlas-card-page atlas-home-character">
-    <header><button type="button" onClick={onClose}>{t('Закрыть')}</button></header>
     <div className="atlas-reference-open">
       <CharactersPage key={id} timeline={timeline} characterId={id} save={onSave} onOpenCharacter={onOpen} />
     </div>

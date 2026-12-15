@@ -1,12 +1,16 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import type { Point, WallView } from '../domain/wall'
 import { wallCardWidth, type WallObject } from '../domain/wallObjects'
+import type { TimelineCharacter } from '../domain/timeline'
 import { t } from '../i18n'
 
 export type Note = Extract<WallObject, { kind: 'note' }>
 export type Ruler = { start: Point; end: Point }
+export type WallCharacterLookup = (worldId: string, id: string) => TimelineCharacter | undefined
 
-const Shape = memo(function Shape({ item, selected }: { item: WallObject; selected: boolean }) {
+const Shape = memo(function Shape({ item, selected, findCharacter }: {
+  item: WallObject; selected: boolean; findCharacter?: WallCharacterLookup
+}) {
   const placement = 'translate(' + item.x + ' ' + -item.y + ')'
   if (item.kind === 'note') {
     return <foreignObject data-wall-id={item.id} transform={placement} width="210" height="142">
@@ -15,10 +19,22 @@ const Shape = memo(function Shape({ item, selected }: { item: WallObject; select
   }
   if (item.kind === 'character') {
     const width = item.width ?? wallCardWidth
-    return <foreignObject data-wall-id={item.id} transform={placement} width={width} height={Math.max(32, width * 74 / wallCardWidth)}>
-      <div className="wall-character-card" data-selected={selected} data-compact={width < 120} title={item.character.name}>
-        <span aria-hidden="true">{item.character.name[0]?.toLocaleUpperCase()}</span>
-        <strong>{item.character.name}</strong>
+    const character = findCharacter?.(item.character.worldId, item.character.id)
+    const name = character ? [character.name, character.surname].filter(Boolean).join(' ') : item.character.name
+    const facts = character ? [
+      [t('Пол'), character.sex ? t(character.sex) : '—'],
+      [t('Раса'), character.race || '—'],
+      [t('Класс'), character.characterClass || '—'],
+    ] : []
+    const height = Math.max(character ? 67 : 32, width * (character ? 92 : 74) / wallCardWidth)
+    const title = [name, ...facts.map(([label, value]) => label + ': ' + value)].join('\n')
+    return <foreignObject data-wall-id={item.id} transform={placement} width={width} height={height}>
+      <div className="wall-character-card" data-selected={selected} data-compact={width < 120} data-facts={facts.length > 0} title={title}>
+        <div className="wall-character-heading">
+          <span aria-hidden="true">{name[0]?.toLocaleUpperCase()}</span>
+          <strong>{name}</strong>
+        </div>
+        {facts.length > 0 && <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
         {selected && <i className="wall-card-resize" data-wall-card-resize aria-hidden="true" />}
       </div>
     </foreignObject>
@@ -44,16 +60,17 @@ type LayerProps = {
   draft: WallObject | null
   selected: string | null
   ruler: Ruler | null
+  findCharacter?: WallCharacterLookup
 }
 
-export const WallLayer = memo(function WallLayer({ view, center, objects, draft, selected, ruler }: LayerProps) {
+export const WallLayer = memo(function WallLayer({ view, center, objects, draft, selected, ruler, findCharacter }: LayerProps) {
   const x = center.x - view.x * view.zoom
   const y = center.y + view.y * view.zoom
   return <svg className="wall-layer" width="100%" height="100%">
     <g transform={'translate(' + x + ' ' + y + ') scale(' + view.zoom + ')'}>
       {objects.map(item => item.id === draft?.id ? null :
-        <Shape key={item.id} item={item} selected={selected === item.id} />)}
-      {draft && <Shape item={draft} selected />}
+        <Shape key={item.id} item={item} selected={selected === item.id} findCharacter={findCharacter} />)}
+      {draft && <Shape item={draft} selected findCharacter={findCharacter} />}
     </g>
     {ruler && <g className="wall-ruler">
       <line x1={x + ruler.start.x * view.zoom} y1={y - ruler.start.y * view.zoom}

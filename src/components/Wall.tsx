@@ -11,7 +11,7 @@ import { wallModules, type WallModuleId } from '../domain/wallModules'
 import { gridStep, initialView, maxZoom, minZoom, zoomView, type Point, type WallView } from '../domain/wall'
 import { compactWallCardWidth, wallCardWidth } from '../domain/wallObjects'
 import { t } from '../i18n'
-import { NoteEditor, WallLayer, type Note } from './WallLayer'
+import { NoteEditor, WallLayer, type Note, type WallCharacterLookup } from './WallLayer'
 import { WallProjects } from './WallProjects'
 import { WallVaults } from './WallVaults'
 import { WallSettings, type WallSettingsProps } from './WallSettings'
@@ -140,6 +140,7 @@ function Coordinates({ point, center, onJump }: { point: Point; center: Point; o
 
 function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool: (tool: WallTool) => void; onSplit?: () => void
   onOpenCharacter?: (worldId: string, id: string) => boolean
+  findCharacter?: WallCharacterLookup
   modules: Parameters<typeof WallToolbar>[0]['modules'] }) {
   const { grid, axes, center, left, view, active, tool, wall, setView } = props
   const { coordinates, handlers, layer, select } = useWallGestures(props)
@@ -175,7 +176,7 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
       aria-label={t('Стена')} data-tool={tool}
       style={{ left, width: center.x * 2 }}>
       <WallGrid view={view} center={center} grid={grid} axes={axes} />
-      <WallLayer view={view} center={center} objects={wall.objects} {...layer} />
+      <WallLayer view={view} center={center} objects={wall.objects} findCharacter={props.findCharacter} {...layer} />
     </div>
     {active && <>
       <Coordinates center={view} point={coordinates} onJump={target => setView(v => ({ ...target, zoom: v.zoom }))} />
@@ -199,10 +200,11 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
   </>
 }
 
-export function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit, showGrid, onOpenCharacter }: {
+export function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit, showGrid, onOpenCharacter, findCharacter }: {
   settings: WallSettingsProps; project: WallProject; worldId?: string; active: boolean; readOnly: boolean
   onActivate: () => void; onSplit?: () => void; showGrid?: boolean
   onOpenCharacter?: (worldId: string, id: string) => boolean
+  findCharacter?: WallCharacterLookup
 }) {
   const { workspace, layout, setLayout, width, height } = useWallLayout(project.id, !readOnly)
   const [tool, setTool] = useState<WallTool>('pan')
@@ -223,7 +225,7 @@ export function WallWorkspace({ settings, project, worldId, active, readOnly, on
       setView={update => setLayout(state => ({ ...state, left: update(state.left) }))}
       grid={showGrid ?? settings.preferences.wallGrid} axes={settings.preferences.wallAxes}
       wall={wall} tool={readOnly ? 'pan' : tool} edit={edit} onTool={setTool} onSplit={onSplit} modules={modules}
-      onOpenCharacter={onOpenCharacter} />
+      onOpenCharacter={onOpenCharacter} findCharacter={findCharacter} />
     {pickCharacter && <WallCharacterPicker worldId={worldId} onClose={() => setPickCharacter(false)} onAdd={character => {
       const { x, y, zoom } = layout.left
       const error = wall.put({ kind: 'character', id: crypto.randomUUID(), x: x - 95 / zoom, y: y + 37 / zoom, character })

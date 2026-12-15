@@ -1,14 +1,16 @@
-import { lazy, Suspense, useState, type DragEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type DragEvent } from 'react'
 import { version } from '../../package.json'
 import { archiveWorkspaceHash, parseAtlasRoute } from '../domain/atlasRoute'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
-import { atlasCardTypes, readAtlasCards, saveAtlasCard, type AtlasCard } from '../domain/atlasCards'
+import { atlasCardTypes, readAtlasCards, saveAtlasCard, type AtlasCard, type AtlasCardType } from '../domain/atlasCards'
 import { AtlasCardPage } from './AtlasCardPage'
 import type { WallSettingsProps } from './WallSettings'
 import { createWallProject, deleteWallProject, listWallProjects } from '../data/wallProjects'
 import { readWallVaults, saveWallVaults } from '../data/wallVaults'
 import { readReference, referenceId, writeReference } from '../data/referenceStorage'
+import { loadTimelines } from '../data/timelineStorage'
+import { worldLibraryEvent } from '../data/worldLibrary'
 import { withTimelineCharacters } from '../domain/timelineCharacters'
 import type { Timeline, TimelineCharacter } from '../domain/timeline'
 import { cardSections, referenceCards, type ReferenceCardType } from '../domain/referenceCards'
@@ -30,7 +32,11 @@ const homeWallVault = 'atlas-home'
 const HomeWall = lazy(() => import('./Wall').then(module => ({ default: module.WallWorkspace })))
 const HomeCharacter = lazy(() => import('./AtlasHomeCharacter').then(module => ({ default: module.AtlasHomeCharacter })))
 const HomeReference = lazy(() => import('./AtlasHomeReference').then(module => ({ default: module.AtlasHomeReference })))
+const HomeTimeline = lazy(() => import('./AtlasHomeTimeline').then(module => ({ default: module.AtlasHomeTimeline })))
 type ReferenceView = { type: ReferenceCardType; id?: string; createKey?: string }
+const catalogDocument: PaneItem = { kind: 'page', id: 'atlas-catalog' }
+const timelinePrefix = 'timeline:'
+const newTimeline: PaneItem = { kind: 'page', id: timelinePrefix + 'new' }
 const appearanceKey = 'arena-atlas:home:appearance:v1'
 const backgrounds = [['light', 'Светлый градиент'], ['dark', 'Тёмный градиент'], ['plain', 'Однотонный фон']] as const
 const panelStyles = [['glass', 'Полупрозрачные панели'], ['light', 'Светлые панели'], ['dark', 'Тёмные панели']] as const
@@ -47,6 +53,10 @@ function readAppearance(): Appearance {
       wallTheme: saved?.wallTheme === 'dark' || saved?.wallTheme === 'light' ? saved.wallTheme : panels === 'dark' ? 'dark' : 'light',
     }
   } catch { return defaultAppearance }
+}
+
+function readHomeTimelines() {
+  try { return loadTimelines().entries } catch { return [] }
 }
 
 function allowTreeDrop(event: DragEvent<HTMLElement>) {
@@ -86,6 +96,13 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   })
   const [layout, setLayout] = useState<PaneLayout>(() => makePane('main'))
   const [activePane, setActivePane] = useState('main')
+  const [catalogType, setCatalogType] = useState<AtlasCardType>('spell')
+  const [timelines, setTimelines] = useState(readHomeTimelines)
+  useEffect(() => {
+    function refresh() { setTimelines(readHomeTimelines()) }
+    window.addEventListener(worldLibraryEvent, refresh)
+    return () => window.removeEventListener(worldLibraryEvent, refresh)
+  }, [])
   const activeItem = currentPaneItem(findPane(layout, activePane))
   const [wallError, setWallError] = useState('')
   const records = referenceCards(reference)
@@ -126,15 +143,16 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     setActivePane(next)
   }
 
-  function navigateReference(hash: string, paneId: string) {
+  function navigateReference(hash: string, paneId: string, addTab = false) {
     const route = parseAtlasRoute(hash)
     if (route.section === 'characters' && route.characterId) {
-      openCharacter(route.characterId, paneId)
+      openDocument({ kind: 'page', id: 'character:' + route.characterId }, paneId, addTab)
       return true
     }
     const type = atlasCardTypes.map(([type]) => type).find(type => type !== 'character' && cardSections[type] === route.section)
     if (!type || type === 'character') return false
-    openReference({ type, id: route.entryId ?? route.eventId ?? route.organizationId }, paneId)
+    const view = { type, id: route.entryId ?? route.eventId ?? route.organizationId }
+    openDocument({ kind: 'lore', id: JSON.stringify(view) }, paneId, addTab)
     return true
   }
 
@@ -178,6 +196,8 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   const objects = [
     ...walls.map(item => ({ key: 'wall:' + item.id, name: item.name, icon: 'desk' as const,
       document: { kind: 'wall', id: item.id } as PaneItem })),
+    ...timelines.map(({ id, timeline }) => ({ key: timelinePrefix + id, name: timeline.name, icon: 'hourglass' as const,
+      document: { kind: 'page', id: timelinePrefix + id } as PaneItem })),
     ...[...cards, ...characterCards].map(item => ({ key: item.id.startsWith('character:') ? item.id : 'card:' + item.id,
       name: item.title, icon: item.type === 'character' ? 'person' as const : 'book' as const,
       document: { kind: 'page', id: item.id } as PaneItem })),
@@ -217,7 +237,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
           }
         }}>
         <StudyIcon name={item.icon} /><span>{item.name}</span>
-        {item.document.kind !== 'wall' && <span className="atlas-home-card-mark"><StudyIcon name="card" /></span>}
+        {item.document.kind !== 'wall' && item.icon !== 'hourglass' && <span className="atlas-home-card-mark"><StudyIcon name="card" /></span>}
       </button>
     </li>
   }
@@ -252,6 +272,8 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
 
   function documentLabel(item: PaneItem | null) {
     if (!item) return ''
+    if (item.id === catalogDocument.id) return t('Справочник')
+    if (item.id === newTimeline.id) return t('Создать таймлайн')
     const object = objects.find(object => object.document.kind === item.kind && object.document.id === item.id)
     if (object) return object.name
     if (item.kind === 'lore') {
@@ -281,6 +303,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         {appearanceError && <p role="alert">{t('Не удалось сохранить настройку браузера. Она будет действовать до закрытия страницы.')}</p>}
         <div className="atlas-home-wall-canvas">
           <HomeWall settings={settings} project={wall} worldId={referenceId} active={activePane === pane.id} readOnly={false} showGrid
+            findCharacter={(worldId, id) => worldId === referenceId ? reference?.characters?.find(item => item.id === id) : undefined}
             onActivate={() => setActivePane(pane.id)} onSplit={() => split(pane.id, 'right')}
             onOpenCharacter={(worldId, id) => {
               if (worldId !== referenceId || !reference?.characters?.some(item => item.id === id)) return false
@@ -290,10 +313,19 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
             }} />
         </div>
       </section>
+    } else if (item.id.startsWith(timelinePrefix)) {
+      content = <HomeTimeline id={item.id === newTimeline.id ? undefined : item.id.slice(timelinePrefix.length)}
+        onOpen={id => {
+          openDocument({ kind: 'page', id: timelinePrefix + id }, pane.id)
+          setTreeOpen(true)
+        }} onClose={close} />
+    } else if (item.id === catalogDocument.id) {
+      content = <HomeReference type={catalogType} onCatalogType={setCatalogType} onSave={setReference}
+        onNavigate={hash => navigateReference(hash, pane.id, true)} />
     } else if (item.kind === 'lore') {
       const view = JSON.parse(item.id) as ReferenceView
       content = <HomeReference type={view.type} id={view.id} create={Boolean(view.createKey)}
-        onSave={next => updateReference(next, view, pane.id)} onNavigate={hash => navigateReference(hash, pane.id)} onClose={close} />
+        onSave={next => updateReference(next, view, pane.id)} onNavigate={hash => navigateReference(hash, pane.id)} />
     } else if (item.id.startsWith('character:') && reference) {
       const id = item.id.slice('character:'.length)
       content = <HomeCharacter timeline={reference} id={id} onSave={characters => saveCharacters(characters, id, pane)}
@@ -301,8 +333,8 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     } else {
       const card = cards.find(card => card.id === item.id)
       if (!card) return null
-      content = <AtlasCardPage card={card} cards={[...cards, ...characterCards, ...records]} creating={false}
-        onOpen={id => openCard(id, pane.id)} onClose={close} onSave={next => setCards(saveAtlasCard(next))} />
+      content = <AtlasCardPage card={card} cards={[...cards, ...characterCards, ...records]}
+        onOpen={id => openCard(id, pane.id)} onSave={next => setCards(saveAtlasCard(next))} />
     }
     return <Suspense key={pane.activeTab + '/' + item.id} fallback={<p role="status">{t('Открываю страницу…')}</p>}>{content}</Suspense>
   }
@@ -328,16 +360,6 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
             <path className="atlas-home-tree-arrow" d="m13 9 3 3-3 3" />
           </svg>
         </button>
-        <section id="atlas-home-object-tree" aria-labelledby="atlas-home-tree-heading" hidden={!treeOpen}
-          onDragOver={allowTreeDrop} onDrop={event => moveTreeItem(event)}>
-          <h2 id="atlas-home-tree-heading">{t('Дерево объектов')}</h2>
-          {folders.length || objects.length ? <ul className="atlas-home-tree-list">
-            {folders.filter(folder => !folder.parentId).map(folderBranch)}
-            {objects.filter(item => !groupedObjects.has(item.key)).map(objectRow)}
-          </ul>
-            : <p>{t('В дереве пока нет объектов.')}</p>}
-          {treeError && <p role="alert">{t(treeError)}</p>}
-        </section>
       </div>
       <div className="atlas-home-rail-panel" role="group" aria-label={t('Инструменты')}>
         <button type="button" popoverTarget="atlas-home-new-folder" aria-label={t('Создать папку')} title={t('Создать папку')}
@@ -349,7 +371,21 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         </button>
         <button type="button" popoverTarget="atlas-home-new-wall" aria-label={t('Создать стену')} title={t('Создать стену')}
           onClick={() => setWallError('')}><StudyIcon name="desk" /></button>
+        <button type="button" aria-label={t('Создать таймлайн')} title={t('Создать таймлайн')}
+          onClick={() => openDocument(newTimeline, activePane, true)}><StudyIcon name="hourglass" /></button>
+        <button type="button" aria-label={t('Открыть справочник')} title={t('Открыть справочник')}
+          onClick={() => openDocument(catalogDocument, activePane, true)}><StudyIcon name="library" /></button>
       </div>
+      <section id="atlas-home-object-tree" aria-labelledby="atlas-home-tree-heading" hidden={!treeOpen}
+        onDragOver={allowTreeDrop} onDrop={event => moveTreeItem(event)}>
+        <h2 id="atlas-home-tree-heading">{t('Дерево объектов')}</h2>
+        {folders.length || objects.length ? <ul className="atlas-home-tree-list">
+          {folders.filter(folder => !folder.parentId).map(folderBranch)}
+          {objects.filter(item => !groupedObjects.has(item.key)).map(objectRow)}
+        </ul>
+          : <p>{t('В дереве пока нет объектов.')}</p>}
+        {treeError && <p role="alert">{t(treeError)}</p>}
+      </section>
     </aside>
     {folderSettings && <HomeFolderSettings folder={folderSettings} folders={folders}
       onClose={() => setFolderSettings(null)}
@@ -372,7 +408,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       </li>)}</ul>
       {!reference && <p role="alert">{t('Не удалось прочитать справочник.')}</p>}
     </section>
-    <section className="atlas-wall atlas-home-workspace" aria-label={t('Рабочая область')}>
+    <section className="atlas-home-workspace" aria-label={t('Рабочая область')}>
       <WorkspacePanes layout={layout} active={activePane} label={documentLabel} render={renderPane}
         onActivate={setActivePane} onSplit={split}
         onClose={id => {

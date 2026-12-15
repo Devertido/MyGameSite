@@ -21,11 +21,12 @@ import { validateCalendarSettings } from './domain/calendarSettings'
 import { calendarDay, validateTimelineBounds, type Timeline, type TimelineCalendar, type TimelineEvent, type TimelineCharacter } from './domain/timeline'
 import { deleteTimeline, loadTimelines, rememberSelection, restoreSelection, saveTimeline, timelineSnapshot } from './data/timelineStorage'
 
-function App({ page, eventYear, eventId, characterId, organizationId, entryId, loreSection, familyOpen, chronicle = false, worldId, onWorldChange, embeddedReference }: {
+function App({ page, eventYear, eventId, characterId, organizationId, entryId, loreSection, familyOpen, chronicle = false, worldId, onWorldChange, embeddedReference, embeddedTimeline }: {
   page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'
   loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string
   chronicle?: boolean; worldId?: string; onWorldChange?: (id: string) => void
-  embeddedReference?: { create?: boolean; navigate: (hash: string) => void; onSave: (timeline: Timeline) => void }
+  embeddedReference?: { create?: boolean; catalog?: boolean; navigate: (hash: string) => void; onSave: (timeline: Timeline) => void }
+  embeddedTimeline?: { create: boolean; onClose: () => void }
 }) {
   const [deleteError, setDeleteError] = useState('')
   const eventPickerRef = useRef<HTMLDialogElement>(null)
@@ -50,6 +51,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
   })
   const [selection, setSelection] = useState(() => {
     const saved = restoreSelection(library.entries)
+    if (embeddedTimeline?.create) return { id: '', calendarIndex: 0 }
     return worldId !== undefined ? { id: worldId, calendarIndex: saved.id === worldId ? saved.calendarIndex : 0 } : saved
   })
   const { id: selectedId, calendarIndex } = selection
@@ -67,6 +69,11 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
   useEffect(() => {
     if (message) calendarMessageRef.current?.scrollIntoView({ block: 'nearest' })
   }, [message])
+  const createTimeline = embeddedTimeline?.create
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (createTimeline && dialog && !dialog.open) dialog.showModal()
+  }, [createTimeline])
 
   function selectTimeline(id: string, calendarIndex = 0) {
     const selection = { id, calendarIndex }
@@ -309,6 +316,8 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
         const kind = loreSection === 'items' || loreSection === 'locations' ? loreSection : undefined
         return <LorePage key={JSON.stringify([selected.id, loreSection, entryId ?? null])} initialSection={loreSection} initialEntry={entryId} saveCharacters={saveCharacters}
           initialCreate={embeddedReference?.create} navigate={embeddedReference?.navigate}
+          onSelectEntry={embeddedReference?.catalog && loreSection ? id =>
+            embeddedReference.navigate('#lore?section=' + loreSection + '&entry=' + encodeURIComponent(id)) : undefined}
           archive={kind && <ArchivePage embedded timeline={selected.timeline} kind={kind} entryId={entryId}
             initialCreate={embeddedReference?.create} navigate={embeddedReference?.navigate}
             entries={selected.timeline[kind] ?? []}
@@ -379,6 +388,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
           yearFilter={eventYear}
           eventId={eventId}
           initialCreate={embeddedReference?.create}
+          onSelectEntry={embeddedReference?.catalog ? id => embeddedReference.navigate('#events?event=' + encodeURIComponent(id)) : undefined}
           timeline={selected.timeline}
           calendar={selected.timeline.calendars[calendarIndex] ?? selected.timeline.calendars[0]}
           save={(events: TimelineEvent[]) => {
@@ -409,7 +419,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
               eventPickerRef.current?.showModal()
             }}>{t("Добавить событие")}</button>
     const managementControls = <>
-          {selected && (
+          {selected && !embeddedTimeline && (
             <label className="timeline-select">
               <span>{t("Таймлайн")}</span>
               <select value={selectedId} onChange={(event) => selectTimeline(event.currentTarget.value)}>
@@ -421,11 +431,11 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
               </select>
             </label>
           )}
-          <button ref={createButtonRef} type="button" title={t("Создать новый таймлайн")} onClick={() => openForm()}>{t("Создать таймлайн")}</button>
+          {!embeddedTimeline && <button ref={createButtonRef} type="button" title={t("Создать новый таймлайн")} onClick={() => openForm()}>{t("Создать таймлайн")}</button>}
           {selected && (
             <button type="button" title={t("Изменить настройки текущего таймлайна")} onClick={() => openForm(selected)}>{t("Настройки таймлайна")}</button>
           )}
-          {selected && selected.id !== referenceId && (
+          {selected && selected.id !== referenceId && !embeddedTimeline && (
             <button className="timeline-delete" type="button" aria-label={t("Удалить текущий таймлайн")} title={t("Удалить текущий таймлайн")} onClick={() => {
               setDeleteError('')
               deleteDialogRef.current?.showModal()
@@ -497,7 +507,8 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
           <button type="button" onClick={deleteSelectedTimeline}>{t("Удалить")}</button>
         </dialog>
 
-        <dialog ref={dialogRef} aria-labelledby="timeline-form-title">
+        <dialog ref={dialogRef} className={embeddedTimeline ? 'creation-dialog' : undefined} aria-labelledby="timeline-form-title"
+          onClose={createTimeline ? embeddedTimeline?.onClose : undefined}>
           <h1 id="timeline-form-title">{addingCalendar ? t('Добавить календарь') : editing ? t('Настройки таймлайна') : t('Создать таймлайн')}</h1>
 
           <form key={formVersion} onSubmit={submitTimeline} onInput={() => setMessage('')}>

@@ -9,28 +9,45 @@
 }
 .atlas-home-workspace .workspace-panes { inset: 0; }
 .atlas-home-workspace .workspace-pane { background: var(--home-paper); }
+.atlas-home-workspace .workspace-pane, .atlas-home-workspace .workspace-pane * { box-sizing: border-box; }
 .atlas-home-workspace :is(.workspace-pane-header, .workspace-pane-menu[open] > div) { background: var(--home-panel); }
-.atlas-home-workspace .workspace-pane-header button { color: var(--home-ink); }
+.atlas-home-workspace .workspace-pane-header button {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--home-ink);
+  cursor: pointer;
+  font: inherit;
+}
 .atlas-home-workspace .workspace-pane-header button:hover { color: var(--home-ink); background: var(--home-hover); }
 .atlas-home-workspace .workspace-pane-body { container-type: inline-size; }
 .atlas-home-workspace .workspace-pane-body > .atlas-card-page {
   inset: 0;
   max-width: none;
+  padding-top: 0;
   border: 0;
   border-radius: 0;
 }
 .atlas-home-workspace .creation-dialog:has(> form) {
-  width: min(78rem, calc(100vw - 2rem));
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(78rem, calc(100dvw - 2rem));
   max-width: none;
   max-height: calc(100dvh - 2rem);
   padding: clamp(12px, 2vw, 24px);
   color: #332515;
   color-scheme: light;
+  overflow: auto;
   background: #f1dfbc;
   border: clamp(8px, 1.4vw, 20px) solid transparent;
   border-image: url('/ui/aged-book-page.png') 100 fill stretch;
   border-radius: 0;
 }
+.atlas-home-workspace .creation-dialog > form label:has(> :is(
+  input:not([type='checkbox'], [type='radio'], [type='color'], [type='hidden']), select, textarea
+)) { display: grid; gap: 5px; min-width: 0; }
+.atlas-home-workspace .creation-dialog > form label > br { display: none; }
 .atlas-home-workspace .creation-dialog > form {
   width: 100%;
   max-width: none;
@@ -55,10 +72,7 @@
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   align-items: start;
 }
-.atlas-home-workspace .creation-dialog > form button {
-  color: #fff0cb;
-  background: #31533a;
-}
+.atlas-home-workspace .creation-dialog > form button { min-height: 32px; padding: 4px 10px; }
 .atlas-home-workspace .creation-dialog > form button:enabled:hover {
   color: #fff0cb;
   background: #24432c;

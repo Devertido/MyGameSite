@@ -219,9 +219,9 @@
 #atlas-home-object-tree {
   position: absolute;
   z-index: 1;
-  top: -1px;
+  top: 0;
   left: calc(100% + 9px);
-  bottom: -1px;
+  bottom: 0;
   overflow: auto;
 }
 #atlas-home-object-tree h2 {
