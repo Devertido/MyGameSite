@@ -9,7 +9,7 @@ import { TrashIcon } from './TrashIcon'
 import { ImageField } from './ImageField'
 import { lazy, Suspense, useState, type FormEvent } from 'react'
 import type { Banner } from '../domain/banner'
-import { bannerUrl } from '../domain/bannerArt'
+import { BannerImage } from './BannerImage'
 import { StudyIcon } from './StudyIcon'
 import { displayOrganizationType, organizationTypes as types, defaultOrganizationColor, validateOrganization, type Organization, type Timeline } from '../domain/timeline'
 import '../Organizations.css'
@@ -121,7 +121,7 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
             <fieldset className="organization-banner-field">
               <legend>{t('Знамя')}</legend>
               <div className="organization-banner-tools">
-                {banner && <img src={bannerUrl(banner)} alt={t('Предпросмотр знамени')} />}
+                {banner && <BannerImage banner={banner} alt={t('Предпросмотр знамени')} />}
                 <button type="button" onClick={() => setStudio('draft')}><StudyIcon name="flag" />
                   {t(banner ? 'Изменить знамя' : 'Создать знамя')}</button>
                 {banner && <button type="button" onClick={() => setBanner(undefined)}>{t('Убрать знамя')}</button>}
@@ -162,7 +162,7 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
         <section className="organization-details-pane" aria-label={t("Выбранная организация")}>
           {selected && (
             <article className="directory-card organization-card">
-              {selected.banner && <img className="organization-banner" src={bannerUrl(selected.banner)}
+              {selected.banner && <BannerImage className="organization-banner" banner={selected.banner}
                 alt={t('Знамя') + ' · ' + selected.name} />}
               {selected.emblem && <img className="atlas-entry-image organization-emblem" src={selected.emblem} alt={t('Эмблема · ') + selected.name} />}
               <h2><span className="atlas-color" style={{ backgroundColor: selected.color ?? defaultOrganizationColor }} aria-hidden="true" />{selected.name}</h2>

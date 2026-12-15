@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { MiniCardPreview } from '../domain/referenceCards'
 import { t } from '../i18n'
 import { ClassIcon } from './ClassIcon'
+import { BannerImage } from './BannerImage'
 import './Wall.css'
 
 export function MiniCard({ preview, compact, selected, controls, variant = 'mini' }: {
@@ -18,6 +19,7 @@ export function MiniCard({ preview, compact, selected, controls, variant = 'mini
     {variant !== 'link' && <div className="wall-character-avatar" aria-hidden="true">
       {classIcon ? <ClassIcon id={classIcon} /> : <span>{title[0]?.toLocaleUpperCase()}</span>}
       {image && <img key={image} src={image} alt="" draggable={false} onError={event => { event.currentTarget.hidden = true }} />}
+      {preview.banner && <BannerImage banner={preview.banner} alt="" />}
     </div>}
     {!mini && <strong>{title}</strong>}
     {facts.length > 0 && <dl>{facts.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>

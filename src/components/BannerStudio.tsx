@@ -1,7 +1,14 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { bannerPalettes, bannerPatterns, bannerShapes, bannerSymbols, bannerTrims, defaultBanner, randomBanner, type Banner } from '../domain/banner'
-import { bannerSize, bannerSvg, bannerUrl, symbolUrl } from '../domain/bannerArt'
+import {
+  bannerColors, bannerPalettes, bannerPatterns, bannerShapes, bannerSymbols, bannerTrims,
+  collectionFor, defaultBanner, embroideryCollections, randomBanner, symbolCollections, symbolFinish, symbolOrigins, symbolsByCollection,
+  type Banner, type Collection,
+} from '../domain/banner'
+import { divisions } from '../domain/bannerFields'
+import { bannerSize, bannerSvg, bannerUrl } from '../domain/bannerArt'
+import { symbolPng, symbolUrl } from '../domain/bannerBitmap'
+import { BannerImage } from './BannerImage'
 import { displayOrganizationType, type Organization } from '../domain/timeline'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
@@ -26,8 +33,9 @@ function download(file: Blob, name: string) {
 }
 
 async function exportBanner(banner: Banner, filename: string, format: 'svg' | 'png') {
+  const png = await symbolPng(banner)
   if (format === 'svg') {
-    download(new Blob([bannerSvg(banner)], { type: 'image/svg+xml' }), filename + '.svg')
+    download(new Blob([bannerSvg(banner, png)], { type: 'image/svg+xml' }), filename + '.svg')
     return
   }
   const { width, height } = bannerSize(banner.shape)
@@ -35,7 +43,7 @@ async function exportBanner(banner: Banner, filename: string, format: 'svg' | 'p
   canvas.width = width * 6
   canvas.height = height * 6
   const image = new Image()
-  image.src = bannerUrl(banner)
+  image.src = bannerUrl(banner, png)
   await image.decode()
   const context = canvas.getContext('2d')
   if (!context) throw new Error()
@@ -45,8 +53,21 @@ async function exportBanner(banner: Banner, filename: string, format: 'svg' | 'p
   download(blob, filename + '.png')
 }
 
-const swatches = { field: 'Поле', accent: 'Узор', ink: 'Символ и кайма' }
-const sample: Banner = { ...defaultBanner, field: '#245044', accent: '#ccad70', trim: 'none', fabric: false, symbol: 'none' }
+const swatches = { field: 'Поле 1', accent: 'Поле 2', third: 'Поле 3', fourth: 'Поле 4', ink: 'Символ', border: 'Кайма' }
+const metals = {
+  '#f6d081': 'Золото', '#dae4ed': 'Серебро', '#df8f56': 'Медь', '#e14a54': 'Рубин',
+  '#5dcfb1': 'Изумруд', '#73a5f9': 'Сапфир', '#272536': 'Обсидиан',
+}
+const threads = {
+  '#fff0d2': 'Лён', '#efba51': 'Охра', '#d54448': 'Кармин', '#99ba75': 'Шалфей',
+  '#62bcca': 'Бирюза', '#41558e': 'Индиго', '#a56292': 'Вереск',
+}
+const isStitchSet = (key: Collection) => Object.hasOwn(embroideryCollections, key)
+const sample: Banner = {
+  ...defaultBanner, field: '#245044', accent: '#cfab68', third: '#9a5040', fourth: '#83a797',
+  trim: 'none', fabric: false, symbol: 'none',
+}
+const editable = (banner: Banner) => ({ ...banner, ...bannerColors(banner) })
 const icons = {
   shape: (shape: Banner['shape']) => bannerUrl({ ...sample, shape, pattern: 'plain' }),
   pattern: (pattern: Banner['pattern']) => bannerUrl({ ...sample, shape: 'flag', pattern }),
@@ -57,11 +78,20 @@ const keys = <T extends object>(obj: T) => Object.keys(obj) as Array<keyof T>
 export default function BannerStudio({ initial, name, organizations, inForm, onApply, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [owner, setOwner] = useState('faction')
-  const [art, setArt] = useState(initial ?? defaultBanner)
+  const [art, setArt] = useState<Banner>(() => editable(initial ?? defaultBanner))
+  const [symbols, setSymbols] = useState(false)
+  const [collection, setCollection] = useState<Collection>(() => collectionFor(art.symbol))
+  const embroidery = isStitchSet(collection)
+  const stitched = symbolFinish(art.symbol) === 'thread'
+  const shades: Record<string, string> = stitched ? threads : metals
   const [undo, setUndo] = useState<Banner[]>([])
   const [error, setError] = useState('')
   const target = organizations?.find(item => 'id:' + item.id === owner)
-  const saved = target?.banner
+  const saved = target?.banner && editable(target.banner)
+  const { width, height } = bannerSize(art.shape)
+  const colors = bannerColors(art)
+  const visibleColors = keys(swatches).filter((key, index) =>
+    key === 'ink' ? art.symbol !== 'none' : key === 'border' ? art.trim !== 'none' : index <= divisions[art.pattern].length)
   const nextType = owner === 'state' ? 'Государство' : 'Фракция'
   const creating = organizations && !target
 
@@ -71,17 +101,30 @@ export default function BannerStudio({ initial, name, organizations, inForm, onA
     return () => element.close()
   }, [])
 
+  function showBanner(next: Banner) {
+    if (next.symbol !== 'none') setCollection(collectionFor(next.symbol))
+    setArt(next)
+  }
+
+  function browseSymbols(showStitches: boolean) {
+    setSymbols(true)
+    if (embroidery === showStitches) return
+    if (art.symbol !== 'none' && stitched === showStitches) setCollection(collectionFor(art.symbol))
+    else setCollection(showStitches ? 'wildlife' : 'bronze')
+  }
+
   function change(patch: Partial<Banner>) {
     if (keys(patch).every(key => patch[key] === art[key])) return
     setUndo(stack => [...stack.slice(-49), art])
-    setArt({ ...art, ...patch })
+    if (patch.symbol) showBanner({ ...art, ...patch })
+    else setArt({ ...art, ...patch })
   }
 
   function chooseOwner(value: string) {
     setOwner(value)
     setError('')
     const existing = organizations?.find(item => 'id:' + item.id === value)?.banner
-    if (existing && !undo.length) setArt(existing)
+    if (existing && !undo.length) showBanner(editable(existing))
   }
 
   async function saveFile(format: 'svg' | 'png') {
@@ -92,6 +135,16 @@ export default function BannerStudio({ initial, name, organizations, inForm, onA
     } catch { setError(t('Не удалось скачать знамя. Попробуйте другой формат.')) }
   }
 
+  async function saveSymbol() {
+    setError('')
+    try {
+      const link = document.createElement('a')
+      link.href = await symbolPng(art)
+      link.download = t(bannerSymbols[art.symbol]) + '.png'
+      link.click()
+    } catch { setError(t('Не удалось загрузить символ. Выберите другой или обновите страницу.')) }
+  }
+
   function apply() {
     try {
       onApply(art, target, creating ? nextType : undefined)
@@ -100,13 +153,13 @@ export default function BannerStudio({ initial, name, organizations, inForm, onA
     }
   }
 
-  function choices<K extends keyof typeof icons>(key: K, label: string, options: Record<Banner[K], string>, icon: (id: Banner[K]) => string) {
+  function choices<K extends 'pattern' | 'shape'>(key: K, label: string, options: Record<Banner[K], string>, icon: (id: Banner[K]) => string) {
     return <div className="banner-choices" data-group={key} role="group" aria-label={t(label)}>
       <div className="banner-label">{t(label)}<span>{t(options[art[key]])}</span></div>
       <div>{(Object.keys(options) as Banner[K][]).map(id =>
         <button key={id} type="button" title={t(options[id])} aria-label={t(options[id])} aria-pressed={art[key] === id}
           onClick={() => change({ [key]: id })}>
-          {id === 'none' ? <span aria-hidden="true">∅</span> : <img src={icon(id)} alt="" />}
+          <img src={icon(id)} alt="" />
         </button>)}</div>
     </div>
   }
@@ -119,14 +172,14 @@ export default function BannerStudio({ initial, name, organizations, inForm, onA
     </header>
     <div className="banner-body">
       <div className="banner-stage">
-        <div className="banner-hanging" data-shape={art.shape}>
+        <div className="banner-hanging" data-wide={width > height}>
           <div className="banner-rod" aria-hidden="true" />
-          <img className="banner-preview" alt={t('Предпросмотр знамени')} src={bannerUrl(art)} />
+          <BannerImage className="banner-preview" alt={t('Предпросмотр знамени')} banner={art} />
         </div>
         <div className="banner-generate">
           <button type="button" disabled={!undo.length} title={t('Отменить изменение')} aria-label={t('Отменить изменение')}
-            onClick={() => { setArt(undo[undo.length - 1]); setUndo(undo.slice(0, -1)) }}>↶</button>
-          <button type="button" onClick={() => change(randomBanner(art))}>
+            onClick={() => { showBanner(undo[undo.length - 1]); setUndo(undo.slice(0, -1)) }}>↶</button>
+          <button type="button" onClick={() => change(randomBanner(art, symbols ? collection : undefined))}>
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
               <rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" strokeWidth="1.6" />
               {[7,17].flatMap(x => [7,17].map(y => <circle key={x+'-'+y} cx={x} cy={y} r="1.6" />))}
@@ -135,7 +188,7 @@ export default function BannerStudio({ initial, name, organizations, inForm, onA
           </button>
         </div>
       </div>
-      <div className="banner-settings">
+      <div className="banner-settings" data-symbols={symbols}>
         {organizations && <div className="banner-owner">
           <label>{t('Для кого')}<select value={owner} onChange={event => chooseOwner(event.target.value)}>
             <option value="faction">{t('Новая фракция')}</option>
@@ -147,26 +200,74 @@ export default function BannerStudio({ initial, name, organizations, inForm, onA
           {saved && keys(art).some(key => art[key] !== saved[key]) &&
             <button type="button" onClick={() => change(saved)}>{t('Загрузить сохранённое знамя')}</button>}
         </div>}
-        {choices('shape', 'Форма', bannerShapes, icons.shape)}
-        {choices('pattern', 'Деление поля', bannerPatterns, icons.pattern)}
-        {choices('symbol', 'Символ', bannerSymbols, icons.symbol)}
-        <label className="banner-size">{t('Размер символа')}
-          <input type="range" min="30" max="82" value={art.scale} disabled={art.symbol === 'none'}
-            onChange={event => change({ scale: event.target.valueAsNumber })} /><output>{art.scale}%</output>
-        </label>
-        <div className="banner-colors">
+        <div className="banner-switch">
+          <button type="button" aria-pressed={!symbols} onClick={() => setSymbols(false)}>
+            <img src={icons.shape(art.shape)} alt="" />{t('Полотно')}
+          </button>
+          <button type="button" aria-pressed={symbols && !embroidery} onClick={() => browseSymbols(false)}>
+            <img src={icons.symbol(stitched || art.symbol === 'none' ? 'scarab' : art.symbol)} alt="" />{t('Символы')}
+          </button>
+          <button type="button" aria-pressed={symbols && embroidery} onClick={() => browseSymbols(true)}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 19 16 4C19 0 23 4 20 7Z M17 6l1-1 M17 6C9 3 7 13 15 14s5 8-3 7H9 M2 21h3" />
+            </svg>{t('Вышивка')}
+          </button>
+        </div>
+        {symbols ? <>
+          <div className="banner-choices" data-group="symbol" data-collection={collection} data-embroidery={embroidery} role="group" aria-label={t('Символ')}>
+            <div className="banner-collections" role="group" aria-label={t('Наборы символов')}>
+              {keys(symbolCollections).filter(key => isStitchSet(key) === embroidery).map(key => <button type="button" key={key}
+                aria-pressed={collection === key} onClick={() => setCollection(key)}>{t(symbolCollections[key])}</button>)}
+            </div>
+            <div className="banner-label">{t('Символ')}<span>{t(bannerSymbols[art.symbol])}</span>
+              <button type="button" className="banner-no-symbol" aria-pressed={art.symbol === 'none'}
+                onClick={() => change({ symbol: 'none' })}>{t('Без символа')}</button>
+            </div>
+            <div>{symbolsByCollection[collection].map(id => {
+              const label = t(bannerSymbols[id])
+              const region = symbolOrigins[id]
+              return <button key={id} type="button" title={label} aria-label={label} aria-pressed={art.symbol === id}
+                onClick={() => change({ symbol: id })}>
+                <img src={icons.symbol(id)} alt="" />
+                {collection !== 'classic' && <span>{label}{region && <small>{t(region)}</small>}</span>}
+              </button>
+            })}</div>
+          </div>
+          <label className="banner-size">{t('Размер символа')}
+            <input type="range" min="30" max="82" value={art.scale} disabled={art.symbol === 'none'}
+              onChange={event => change({ scale: event.target.valueAsNumber })} /><output>{art.scale}%</output>
+          </label>
+          {art.symbol !== 'none' && <div className="banner-ink">
+            <label>{t(stitched ? 'Цвет нити' : 'Цвет символа')}
+              <input type="color" value={art.ink} onChange={event => change({ ink: event.target.value })} />
+            </label>
+            <div role="group" aria-label={t('Оттенки символа')}>
+              {keys(shades).map(ink => <button type="button" key={ink} style={{ backgroundColor: ink }}
+                aria-label={t(shades[ink])} title={t(shades[ink])} aria-pressed={art.ink === ink}
+                onClick={() => change({ ink })} />)}
+            </div>
+            <button type="button" className="banner-save-symbol" onClick={() => void saveSymbol()}
+              title={t('Скачать символ на прозрачном фоне')}>{t('Символ PNG')} ↓</button>
+          </div>}
+        </> : <>
+          {choices('shape', 'Форма', bannerShapes, icons.shape)}
+          {choices('pattern', 'Деление поля', bannerPatterns, icons.pattern)}
+        </>}
+        <div className="banner-colors" role="group" aria-label={t('Цвета')}>
           <div className="banner-label">{t('Цвета')}</div>
           <div className="banner-palettes" role="group" aria-label={t('Готовые палитры')}>
             {bannerPalettes.map((palette, index) => <button type="button" key={palette.field}
               aria-label={t('Палитра') + ' ' + (index + 1)} onClick={() => change(palette)}
-              aria-pressed={keys(swatches).every(key => palette[key] === art[key])}>
+              aria-pressed={keys(swatches).every(key => palette[key] === colors[key])}>
               {keys(swatches).map(key => <i key={key} style={{ background: palette[key] }} />)}
             </button>)}
           </div>
           <div className="banner-swatches">
-            {keys(swatches).map(key => <label key={key}>
-              <input type="color" value={art[key]} disabled={key === 'accent' && art.pattern === 'plain'}
-                onChange={event => change({ [key]: event.target.value })} />{t(swatches[key])}
+            {visibleColors.map(key => <label key={key}>
+              <input type="color" value={colors[key]} aria-label={t(swatches[key])}
+                onChange={event => change({ [key]: event.target.value })} />
+              <span>{t(swatches[key])}<small>{colors[key].toUpperCase()}</small></span>
             </label>)}
           </div>
         </div>

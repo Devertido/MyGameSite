@@ -2,6 +2,7 @@ import { atlasCardTypes, cardTypeName, isAtlasCardType, type AtlasCard, type Atl
 import type { MiniCardPreview } from '../domain/referenceCards'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
+import { BannerImage } from './BannerImage'
 import './AtlasCatalog.css'
 
 const artwork = {
@@ -11,6 +12,7 @@ const artwork = {
 } as const
 
 function cover(card: AtlasCard & MiniCardPreview) {
+  if (card.banner) return <BannerImage className="catalog-art" banner={card.banner} alt="" />
   if (card.image) return <img className="catalog-art" data-power={card.type === 'ability' || card.type === 'spell'}
     src={card.image} alt="" loading="lazy" />
   let index: number = artwork[card.type][1]

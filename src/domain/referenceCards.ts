@@ -1,7 +1,7 @@
 import { atlasCardTypes, type AtlasCard, type AtlasCardType } from './atlasCards.ts'
 import { parseAtlasRoute, type AtlasSection } from './atlasRoute.ts'
 import { glossaryDescription } from './lore.ts'
-import { bannerUrl } from './bannerArt.ts'
+import type { Banner } from './banner'
 import type { Timeline, TimelineCharacter } from './timeline'
 
 export const cardSections = {
@@ -11,7 +11,7 @@ export const cardSections = {
 } as const satisfies Record<AtlasCardType, AtlasSection>
 
 export type ReferenceCardType = Exclude<AtlasCardType, 'character'>
-export type MiniCardPreview = { title: string; image?: string; classIcon?: string; facts?: ReadonlyArray<readonly [string, string | number | null | undefined]>; summary?: string }
+export type MiniCardPreview = { title: string; image?: string; banner?: Banner; classIcon?: string; facts?: ReadonlyArray<readonly [string, string | number | null | undefined]>; summary?: string }
 export type ReferenceCard = AtlasCard & MiniCardPreview & { type: ReferenceCardType; entryId: string }
 
 export function cardKey(type: AtlasCardType, id: string) {
@@ -67,9 +67,11 @@ export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
       item.image || item.mapImage || item.gallery?.[0]?.image, [['Тип', item.type]])),
     ...(timeline?.events ?? []).map(item => card('event', item.id, item.title, item.description, item.gallery?.[0]?.image,
       [['Год', item.end ? `${item.year}–${item.end.year}` : item.year]])),
-    ...(timeline?.organizations ?? []).map(item => card('organization', item.id, item.name, item.description,
-      item.emblem || (item.banner ? bannerUrl(item.banner) : item.gallery?.[0]?.image),
-      [['Тип', item.type], ['Год основания', item.startYear], ['Участники', item.memberIds.length]])),
+    ...(timeline?.organizations ?? []).map(item => ({
+      ...card('organization', item.id, item.name, item.description, item.emblem || (item.banner ? undefined : item.gallery?.[0]?.image),
+        [['Тип', item.type], ['Год основания', item.startYear], ['Участники', item.memberIds.length]]),
+      banner: item.emblem ? undefined : item.banner,
+    })),
     ...(lore?.bestiary ?? []).map(item => card('creature', item.id, item.name, item.description, item.image,
       [['Вид', item.type], ['Уровень', item.combat?.level], ['Опасность', item.combat?.challenge]])),
     ...(lore?.cultures ?? []).map(item => card('culture', item.id, item.name, item.fields.find(Boolean), undefined,
