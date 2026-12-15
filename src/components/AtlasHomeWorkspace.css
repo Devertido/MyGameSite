@@ -1,0 +1,31 @@
+.atlas-home .atlas-home-workspace {
+  --edge: var(--home-edge);
+  --accent: var(--home-link);
+  position: absolute;
+  inset: var(--home-content-top) var(--home-gap) var(--home-gap) calc(var(--home-gap) + var(--rail-width) + 10px);
+  background: transparent;
+  color: var(--home-ink);
+  color-scheme: inherit;
+}
+.atlas-home-workspace .workspace-panes { inset: 0; }
+.atlas-home-workspace .workspace-pane { background: var(--home-paper); }
+.atlas-home-workspace :is(.workspace-pane-header, .workspace-pane-menu[open] > div) { background: var(--home-panel); }
+.atlas-home-workspace .workspace-pane-header button { color: var(--home-ink); }
+.atlas-home-workspace .workspace-pane-header button:hover { color: var(--home-ink); background: var(--home-hover); }
+.atlas-home-workspace .workspace-pane-body { container-type: inline-size; }
+.atlas-home-workspace .workspace-pane-body > .atlas-card-page {
+  inset: 0;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+}
+@media (min-width: 760px) {
+  .atlas-home:has(#atlas-home-object-tree:not([hidden])) .atlas-home-workspace {
+    left: calc(var(--home-gap) + var(--rail-width) + 10px + 18rem);
+  }
+  .atlas-home:has(#atlas-home-object-tree:not([hidden])) .workspace-pane-body > .atlas-card-page { left: 0; }
+}
+@container (max-width: 680px) {
+  .atlas-home-reference .atlas-reference-open .directory-layout { grid-template-columns: minmax(0, 1fr); }
+  .atlas-home-character .atlas-reference-open .character-overview { grid-template-columns: minmax(0, 1fr); }
+}

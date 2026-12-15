@@ -21,7 +21,12 @@ import { validateCalendarSettings } from './domain/calendarSettings'
 import { calendarDay, validateTimelineBounds, type Timeline, type TimelineCalendar, type TimelineEvent, type TimelineCharacter } from './domain/timeline'
 import { deleteTimeline, loadTimelines, rememberSelection, restoreSelection, saveTimeline, timelineSnapshot } from './data/timelineStorage'
 
-function App({ page, eventYear, eventId, characterId, organizationId, entryId, loreSection, familyOpen, chronicle = false, worldId, onWorldChange }: { page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'; loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string; chronicle?: boolean; worldId?: string; onWorldChange?: (id: string) => void }) {
+function App({ page, eventYear, eventId, characterId, organizationId, entryId, loreSection, familyOpen, chronicle = false, worldId, onWorldChange, embeddedReference }: {
+  page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'
+  loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string
+  chronicle?: boolean; worldId?: string; onWorldChange?: (id: string) => void
+  embeddedReference?: { create?: boolean; navigate: (hash: string) => void; onSave: (timeline: Timeline) => void }
+}) {
   const [deleteError, setDeleteError] = useState('')
   const eventPickerRef = useRef<HTMLDialogElement>(null)
   const [eventPickerError, setEventPickerError] = useState('')
@@ -243,6 +248,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
       entries: current.entries.map((item) => item.id === id ? { id, timeline } : item),
     }))
     notifyWorldLibrary()
+    embeddedReference?.onSave(timeline)
   }
 
   function placeEvent(id: string) {
@@ -302,7 +308,9 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
       if (page === 'lore') {
         const kind = loreSection === 'items' || loreSection === 'locations' ? loreSection : undefined
         return <LorePage key={JSON.stringify([selected.id, loreSection, entryId ?? null])} initialSection={loreSection} initialEntry={entryId} saveCharacters={saveCharacters}
+          initialCreate={embeddedReference?.create} navigate={embeddedReference?.navigate}
           archive={kind && <ArchivePage embedded timeline={selected.timeline} kind={kind} entryId={entryId}
+            initialCreate={embeddedReference?.create} navigate={embeddedReference?.navigate}
             entries={selected.timeline[kind] ?? []}
             save={(entries) => {
               const ids = new Set(entries.map(({ id }) => id))
@@ -343,6 +351,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
 
       if (page === 'organizations') {
         return <OrganizationsPage key={JSON.stringify([selected.id, organizationId])} organizationId={organizationId} timeline={selected.timeline}
+          initialCreate={embeddedReference?.create} navigate={embeddedReference?.navigate}
           save={(organizations) => {
             const remaining = new Set(organizations.map(({ id }) => id))
             saveSelectedContent((timeline) => ({
@@ -369,6 +378,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
           key={JSON.stringify([selected.id, eventYear, eventId])}
           yearFilter={eventYear}
           eventId={eventId}
+          initialCreate={embeddedReference?.create}
           timeline={selected.timeline}
           calendar={selected.timeline.calendars[calendarIndex] ?? selected.timeline.calendars[0]}
           save={(events: TimelineEvent[]) => {

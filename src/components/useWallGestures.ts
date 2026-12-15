@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from 'react'
 import type { useWallObjects } from '../data/useWallObjects'
 import { initialView, moveView, paneOffset, worldPoint, zoomView, type Point, type WallView } from '../domain/wall'
-import type { WallObject } from '../domain/wallObjects'
+import { clampWallCardWidth, wallCardWidth, type WallObject } from '../domain/wallObjects'
 import type { Note, Ruler } from './WallLayer'
 import type { WallTool } from './WallToolbar'
 
@@ -22,6 +22,7 @@ type Action = {
   tool: WallTool
   start: Point
   item?: WallObject
+  resizeCard?: boolean
   draft?: WallObject
 }
 
@@ -141,7 +142,8 @@ export function useWallGestures({ active, readOnly, activate, view, setView, lef
     select(item?.id ?? null)
     if (tool === 'select' && !item) return
     const start = worldPoint(view, point)
-    const next: Action = { tool, start, item }
+    const next: Action = { tool, start, item, resizeCard: tool === 'select' && item?.kind === 'character'
+      && Boolean((event.target as Element).closest('[data-wall-card-resize]')) }
     if (tool === 'pen' || tool === 'arrow' || tool === 'rect') {
       next.draft = { ...start, kind: tool, id: crypto.randomUUID(), points: [{ x: 0, y: 0 }] }
     }
@@ -154,6 +156,8 @@ export function useWallGestures({ active, readOnly, activate, view, setView, lef
     const dy = point.y - start.y
     if (tool === 'measure') {
       setRuler({ start, end: point })
+    } else if (current.resizeCard && item?.kind === 'character') {
+      current.draft = { ...item, width: clampWallCardWidth((item.width ?? wallCardWidth) + dx) }
     } else if (tool === 'select' && item) {
       current.draft = { ...item, x: item.x + dx, y: item.y + dy }
     } else if (draft && 'points' in draft) {

@@ -12,15 +12,17 @@ import { displayOrganizationType, organizationTypes as types, defaultOrganizatio
 import '../Organizations.css'
 
 
-export function OrganizationsPage({ timeline, save, organizationId }: {
+export function OrganizationsPage({ timeline, save, organizationId, initialCreate, navigate }: {
   timeline: Timeline
   organizationId?: string
+  initialCreate?: boolean
+  navigate?: (hash: string) => void
   save: (organizations: Organization[]) => void
 }) {
   const organizations = timeline.organizations ?? []
   const matchesStatus = useStatusMatch()
   const selected = organizationId === undefined ? organizations.find(matchesStatus) : organizations.find(({ id }) => id === organizationId)
-  const [draft, setDraft] = useState<Organization | 'new' | null>(null)
+  const [draft, setDraft] = useState<Organization | 'new' | null>(initialCreate ? 'new' : null)
   const [deleting, setDeleting] = useState<Organization | null>(null)
   const [error, setError] = useState('')
   const original = draft === 'new' ? null : draft
@@ -193,7 +195,8 @@ export function OrganizationsPage({ timeline, save, organizationId }: {
             try {
               save(organizations.filter(({ id }) => id !== deleting.id))
               setDeleting(null)
-              window.location.hash = 'organizations'
+              if (navigate) navigate('#organizations')
+              else window.location.hash = 'organizations'
             } catch (error) {
               setError(error instanceof Error ? error.message : t('Не удалось удалить запись.'))
             }

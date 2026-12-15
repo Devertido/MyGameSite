@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import type { Point, WallView } from '../domain/wall'
-import type { WallObject } from '../domain/wallObjects'
+import { wallCardWidth, type WallObject } from '../domain/wallObjects'
 import { t } from '../i18n'
 
 export type Note = Extract<WallObject, { kind: 'note' }>
@@ -13,12 +13,16 @@ const Shape = memo(function Shape({ item, selected }: { item: WallObject; select
       <div className="wall-note" data-selected={selected} title={item.text}>{item.text}</div>
     </foreignObject>
   }
-  if (item.kind === 'character') return <foreignObject data-wall-id={item.id} transform={placement} width="190" height="74">
-    <div className="wall-character-card" data-selected={selected} title={item.character.name}>
-      <span aria-hidden="true">{item.character.name[0]?.toLocaleUpperCase()}</span>
-      <strong>{item.character.name}</strong>
-    </div>
-  </foreignObject>
+  if (item.kind === 'character') {
+    const width = item.width ?? wallCardWidth
+    return <foreignObject data-wall-id={item.id} transform={placement} width={width} height={Math.max(32, width * 74 / wallCardWidth)}>
+      <div className="wall-character-card" data-selected={selected} data-compact={width < 120} title={item.character.name}>
+        <span aria-hidden="true">{item.character.name[0]?.toLocaleUpperCase()}</span>
+        <strong>{item.character.name}</strong>
+        {selected && <i className="wall-card-resize" data-wall-card-resize aria-hidden="true" />}
+      </div>
+    </foreignObject>
+  }
 
   const [a, b] = item.points
   const path = item.kind === 'rect'

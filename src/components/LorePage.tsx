@@ -54,14 +54,14 @@ function entryName(entry: string | { name: string } | { title: string }) {
   return typeof entry === 'string' ? entry : 'title' in entry ? entry.title : entry.name
 }
 
-export function LorePage({ timeline, save, initialSection, initialEntry, archive, saveCharacters }: { timeline: Timeline; save: (lore: WorldLore, rename?: LoreRename) => void; initialSection?: string; initialEntry?: string; archive: ReactNode; saveCharacters: (characters: NonNullable<Timeline['characters']>) => void }) {
+export function LorePage({ timeline, save, initialSection, initialEntry, archive, saveCharacters, initialCreate, navigate }: { timeline: Timeline; save: (lore: WorldLore, rename?: LoreRename) => void; initialSection?: string; initialEntry?: string; archive: ReactNode; saveCharacters: (characters: NonNullable<Timeline['characters']>) => void; initialCreate?: boolean; navigate?: (hash: string) => void }) {
   const lore = { ...emptyLore, ...timeline.lore, bestiary: timeline.lore?.bestiary ?? [], classes: timeline.lore?.classes ?? [], spells: timeline.lore?.spells ?? [], abilities: timeline.lore?.abilities ?? [] }
   const section = sections.find(([key]) => key === initialSection)?.[0] ?? 'surnames'
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     section === 'dynasties' ? lore.dynasties.find((name) => sameHouse(initialEntry, name)) ?? null : initialEntry ?? null)
   const [spellQuery, setSpellQuery] = useState('')
   const [spellSortDescending, setSpellSortDescending] = useState(false)
-  const [editing, setEditing] = useState<string | null>(null)
+  const [editing, setEditing] = useState<string | null>(initialCreate && section !== 'items' && section !== 'locations' ? '' : null)
   const [error, setError] = useState('')
   const archiveSection = section === 'items' || section === 'locations'
   const entries = archiveSection ? [] : lore[section]
@@ -262,7 +262,8 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
       <nav className="directory-actions lore-sections" aria-label={t("Разделы справочника")}>
         {sections.map(([key, title]) => (
           <button type="button" className="lore-toggle" key={key} aria-pressed={section === key} onClick={() => {
-            window.location.hash = 'lore?section=' + key
+            if (navigate) navigate('#lore?section=' + key)
+            else window.location.hash = 'lore?section=' + key
           }}>{t(title)}</button>
         ))}
       </nav>

@@ -9,6 +9,7 @@ import { interfaceThemes, isInterfaceTheme, type InterfaceTheme } from '../domai
 import { referenceHref, type AtlasSection } from '../domain/atlasRoute'
 import { wallModules, type WallModuleId } from '../domain/wallModules'
 import { gridStep, initialView, maxZoom, minZoom, zoomView, type Point, type WallView } from '../domain/wall'
+import { compactWallCardWidth, wallCardWidth } from '../domain/wallObjects'
 import { t } from '../i18n'
 import { NoteEditor, WallLayer, type Note } from './WallLayer'
 import { WallProjects } from './WallProjects'
@@ -138,6 +139,7 @@ function Coordinates({ point, center, onJump }: { point: Point; center: Point; o
 }
 
 function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool: (tool: WallTool) => void; onSplit?: () => void
+  onOpenCharacter?: (worldId: string, id: string) => boolean
   modules: Parameters<typeof WallToolbar>[0]['modules'] }) {
   const { grid, axes, center, left, view, active, tool, wall, setView } = props
   const { coordinates, handlers, layer, select } = useWallGestures(props)
@@ -147,9 +149,18 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
       ...(item.kind === 'note' ? [{ icon: 'pen' as const, label: 'Изменить текст заметки', run: () => props.edit(item) }] : []),
       ...(item.kind === 'arrow' ? [{ icon: 'reverse' as const, label: 'Развернуть стрелку',
         run: () => wall.put({ ...item, points: [...item.points].reverse() }) }] : []),
-      ...(item.kind === 'character' ? [{ icon: 'open' as const, label: 'Открыть персонажа в справочнике', run: () => {
-        window.open(referenceHref('characters', { world: item.character.worldId, character: item.character.id }), '_blank', 'noopener,noreferrer')
-      } }] : []),
+      ...(item.kind === 'character' ? [
+        { icon: 'open' as const, label: 'Открыть полную карточку', run: () => {
+          const { worldId, id } = item.character
+          if (!props.onOpenCharacter?.(worldId, id)) {
+            window.open(referenceHref('characters', { world: worldId, character: id }), '_blank', 'noopener,noreferrer')
+          }
+        } },
+        { icon: 'zoomOut' as const, label: 'Компактная карточка', pressed: item.width === compactWallCardWidth,
+          run: () => wall.put({ ...item, width: compactWallCardWidth }) },
+        { icon: 'restore' as const, label: 'Обычный размер карточки', pressed: (item.width ?? wallCardWidth) === wallCardWidth,
+          run: () => wall.put({ ...item, width: wallCardWidth }) },
+      ] : []),
       { icon: 'copy', label: 'Создать копию объекта', run: () => {
         const id = crypto.randomUUID()
         if (!wall.put({ ...item, id, x: item.x + 24 / view.zoom, y: item.y - 24 / view.zoom })) select(id)
@@ -188,9 +199,10 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
   </>
 }
 
-export function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit, showGrid }: {
+export function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit, showGrid, onOpenCharacter }: {
   settings: WallSettingsProps; project: WallProject; worldId?: string; active: boolean; readOnly: boolean
   onActivate: () => void; onSplit?: () => void; showGrid?: boolean
+  onOpenCharacter?: (worldId: string, id: string) => boolean
 }) {
   const { workspace, layout, setLayout, width, height } = useWallLayout(project.id, !readOnly)
   const [tool, setTool] = useState<WallTool>('pan')
@@ -210,7 +222,8 @@ export function WallWorkspace({ settings, project, worldId, active, readOnly, on
       left={0} center={{ x: width / 2, y: height / 2 }} view={layout.left}
       setView={update => setLayout(state => ({ ...state, left: update(state.left) }))}
       grid={showGrid ?? settings.preferences.wallGrid} axes={settings.preferences.wallAxes}
-      wall={wall} tool={readOnly ? 'pan' : tool} edit={edit} onTool={setTool} onSplit={onSplit} modules={modules} />
+      wall={wall} tool={readOnly ? 'pan' : tool} edit={edit} onTool={setTool} onSplit={onSplit} modules={modules}
+      onOpenCharacter={onOpenCharacter} />
     {pickCharacter && <WallCharacterPicker worldId={worldId} onClose={() => setPickCharacter(false)} onAdd={character => {
       const { x, y, zoom } = layout.left
       const error = wall.put({ kind: 'character', id: crypto.randomUUID(), x: x - 95 / zoom, y: y + 37 / zoom, character })

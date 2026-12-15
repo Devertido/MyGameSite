@@ -14,18 +14,19 @@ import { toCalendarYear } from '../domain/calendarYear'
 import type { Timeline, TimelineCalendar, TimelineCharacter, TimelineEvent } from '../domain/timeline'
 import { calendarDay, eventDays, eventTypes, validateEvent, type EventType, type EventDays, type EventEndpoint } from '../domain/timeline'
 
-export function EventsPage({ timeline, calendar, save, yearFilter, eventId }: {
+export function EventsPage({ timeline, calendar, save, yearFilter, eventId, initialCreate }: {
   timeline: Timeline
   calendar: TimelineCalendar
   yearFilter?: number
   eventId?: string
+  initialCreate?: boolean
   save: (events: TimelineEvent[]) => void
 }) {
   const characterDialog = useRef<HTMLDialogElement>(null)
   const [activeCharacter, setActiveCharacter] = useState<TimelineCharacter | null>(null)
   const events = timeline.events ?? []
   const matchesStatus = useStatusMatch()
-  const [draft, setDraft] = useState<TimelineEvent | 'new' | null>(null)
+  const [draft, setDraft] = useState<TimelineEvent | 'new' | null>(initialCreate ? 'new' : null)
   const [deleting, setDeleting] = useState<TimelineEvent | null>(null)
   const [period, setPeriod] = useState(false)
   const [error, setError] = useState('')

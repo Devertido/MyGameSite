@@ -270,6 +270,7 @@
 }
 .wall-note[data-selected=true] { box-shadow: inset 0 0 0 3px #829ef9; }
 .wall-character-card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -292,7 +293,19 @@
   background: #414f78;
   font-weight: 700;
 }
-.wall-character-card strong { overflow-wrap: anywhere; }
+.wall-character-card strong { min-width: 0; overflow-wrap: anywhere; }
+.wall-character-card[data-compact=true] { gap: 4px; padding: 3px; border-radius: 7px; }
+.wall-character-card[data-compact=true] span { flex-basis: 14px; font-size: 9px; }
+.wall-character-card[data-compact=true] strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
+.wall-card-resize {
+  position: absolute;
+  inset: auto 0 0 auto;
+  width: 14px;
+  height: 14px;
+  background: linear-gradient(135deg, transparent 53%, #ffdb90 54% 65%, transparent 66% 75%, #ffdb90 76% 87%, transparent 88%);
+  cursor: ew-resize;
+  touch-action: none;
+}
 .wall-character-picker select {
   width: 100%;
   margin-top: 8px;

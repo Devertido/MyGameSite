@@ -28,13 +28,15 @@ const locationTypes = [
 
 const rarities = ['Обычный', 'Необычный', 'Редкий', 'Эпический', 'Легендарный']
 
-export function ArchivePage({ kind, entries, entryId, timeline, save, embedded = false }: {
+export function ArchivePage({ kind, entries, entryId, timeline, save, embedded = false, initialCreate, navigate }: {
   kind: 'chronicles' | 'items' | 'locations'
   entries: ArchiveEntry[]
   timeline: Timeline
   entryId?: string
   save: (entries: ArchiveEntry[]) => void
   embedded?: boolean
+  initialCreate?: boolean
+  navigate?: (hash: string) => void
 }) {
   const chronicle = kind === 'chronicles'
   const location = kind === 'locations'
@@ -44,7 +46,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
   const title = location ? t('Локации') : chronicle ? t('Летописи') : t('Предметы')
   const matchesStatus = useStatusMatch()
   const [importing, setImporting] = useState(false)
-  const [draft, setDraft] = useState<ArchiveEntry | 'new' | null>(null)
+  const [draft, setDraft] = useState<ArchiveEntry | 'new' | null>(initialCreate ? 'new' : null)
   const [itemType, setItemType] = useState<string>('Прочее')
   const [deleting, setDeleting] = useState<ArchiveEntry | null>(null)
   const [error, setError] = useState('')
@@ -94,7 +96,9 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
       save(original ? entries.map((item) => item.id === original.id ? entry : item) : [...entries, entry])
       setDraft(null)
       setError('')
-      window.location.hash = entryRoute + encodeURIComponent(entry.id)
+      const hash = '#' + entryRoute + encodeURIComponent(entry.id)
+      if (navigate) navigate(hash)
+      else window.location.hash = hash
     } catch (error) {
       setError(error instanceof Error ? error.message : t('Не удалось сохранить запись.'))
     }
@@ -274,7 +278,8 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
             try {
               save(entries.filter(({ id }) => id !== deleting.id))
               setDeleting(null)
-              window.location.hash = kind
+              if (navigate) navigate('#' + route)
+              else window.location.hash = kind
             } catch (error) {
               setError(error instanceof Error ? error.message : t('Не удалось удалить запись.'))
             }

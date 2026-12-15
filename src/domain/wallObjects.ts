@@ -1,10 +1,17 @@
 import type { Point } from './wall.ts'
 
 export const wallObjectsKey = 'arena-atlas:wall:objects:v1'
+export const wallCardWidth = 190
+export const compactWallCardWidth = wallCardWidth / 3
+export const maxWallCardWidth = wallCardWidth * 3
+
+export function clampWallCardWidth(width: number) {
+  return Math.min(maxWallCardWidth, Math.max(compactWallCardWidth, width))
+}
 
 export type WallObject = Point & { id: string } & (
   | { kind: 'note'; text: string }
-  | { kind: 'character'; character: { id: string; worldId: string; name: string } }
+  | { kind: 'character'; width?: number; character: { id: string; worldId: string; name: string } }
   | { kind: 'pen' | 'arrow' | 'rect'; points: Point[] }
 )
 
@@ -14,8 +21,11 @@ function hasCoordinates(value: unknown): value is Record<string, unknown> & Poin
 }
 
 export function isWallObject(value: unknown): value is WallObject {
-  if (!hasCoordinates(value) || Object.keys(value).length !== 5 ||
+  if (!hasCoordinates(value) ||
       typeof value.id !== 'string' || !value.id.trim()) return false
+  const hasWidth = value.kind === 'character' && 'width' in value
+  if (Object.keys(value).length !== (hasWidth ? 6 : 5) ||
+      hasWidth && (typeof value.width !== 'number' || !Number.isFinite(value.width) || clampWallCardWidth(value.width) !== value.width)) return false
   if (value.kind === 'note') return typeof value.text === 'string'
   if (value.kind === 'character') {
     const character = value.character
