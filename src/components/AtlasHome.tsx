@@ -14,6 +14,21 @@ const archives = [
   { version: '0.1.143', name: 'Кабинет', href: '#cabinet', icon: 'library' },
 ] as const
 const folderDragType = 'application/x-atlas-home-folder'
+const appearanceKey = 'arena-atlas:home:appearance:v1'
+const backgrounds = [['light', 'Светлый градиент'], ['dark', 'Тёмный градиент'], ['plain', 'Однотонный фон']] as const
+const panelStyles = [['glass', 'Полупрозрачные панели'], ['light', 'Светлые панели'], ['dark', 'Тёмные панели']] as const
+type Appearance = { background: typeof backgrounds[number][0]; panels: typeof panelStyles[number][0] }
+const defaultAppearance: Appearance = { background: 'light', panels: 'glass' }
+
+function readAppearance(): Appearance {
+  try {
+    const saved = JSON.parse(localStorage.getItem(appearanceKey) ?? '{}')
+    return {
+      background: backgrounds.find(([id]) => id === saved?.background)?.[0] ?? defaultAppearance.background,
+      panels: panelStyles.find(([id]) => id === saved?.panels)?.[0] ?? defaultAppearance.panels,
+    }
+  } catch { return defaultAppearance }
+}
 
 function allowFolderDrop(event: DragEvent<HTMLElement>) {
   if (event.dataTransfer.types.includes(folderDragType)) event.preventDefault()
@@ -21,6 +36,9 @@ function allowFolderDrop(event: DragEvent<HTMLElement>) {
 
 export function AtlasHome() {
   const [treeOpen, setTreeOpen] = useState(false)
+  const [appearance, setAppearance] = useState(readAppearance)
+  const [themesOpen, setThemesOpen] = useState(false)
+  const [appearanceError, setAppearanceError] = useState(false)
   const [folders, setFolders] = useState(() => {
     try { return readHomeFolders() } catch { return [] }
   })
@@ -77,11 +95,18 @@ export function AtlasHome() {
     </li>
   }
 
-  return <main className="atlas-home">
+  function changeAppearance(next: Appearance) {
+    setAppearance(next)
+    setAppearanceError(false)
+    try { localStorage.setItem(appearanceKey, JSON.stringify(next)) }
+    catch { setAppearanceError(true) }
+  }
+
+  return <main className="atlas-home" data-background={appearance.background} data-panel-style={appearance.panels}>
     <header className="atlas-home-bar">
       <h1><span className="atlas-home-star"><StudyIcon name="spark" /></span>{t('Атлас')}</h1>
       <button type="button" className="atlas-home-settings" popoverTarget="atlas-home-versions"
-        aria-label={t('Настройки')} title={t('Настройки')}>
+        aria-label={t('Настройки')} title={t('Настройки')} onClick={() => setThemesOpen(false)}>
         <StudyIcon name="gear" />
       </button>
     </header>
@@ -162,9 +187,29 @@ export function AtlasHome() {
     </form>
     <nav id="atlas-home-versions" popover="auto" aria-labelledby="atlas-home-versions-heading">
       <header>
-        <h2 id="atlas-home-versions-heading">{t('Прошлые версии')}</h2>
+        <h2 id="atlas-home-versions-heading">{t(themesOpen ? 'Темы' : 'Настройки')}</h2>
         <small>{t('Текущая версия')} {version}</small>
       </header>
+      {themesOpen ? <div className="atlas-home-theme-options">
+        <label>{t('Фон')}<select value={appearance.background} onChange={event => {
+          const background = backgrounds.find(([id]) => id === event.target.value)?.[0]
+          if (background) changeAppearance({ ...appearance, background })
+        }}>
+          {backgrounds.map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
+        </select></label>
+        <label>{t('Оформление панелей')}<select value={appearance.panels} onChange={event => {
+          const panels = panelStyles.find(([id]) => id === event.target.value)?.[0]
+          if (panels) changeAppearance({ ...appearance, panels })
+        }}>
+          {panelStyles.map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
+        </select></label>
+        <button type="button" onClick={() => setThemesOpen(false)}>{t('Назад')}</button>
+        {appearanceError && <small role="alert">{t('Не удалось сохранить настройку браузера. Она будет действовать до закрытия страницы.')}</small>}
+      </div> : <>
+      <button className="atlas-home-theme-entry" type="button" onClick={() => setThemesOpen(true)}>
+        <StudyIcon name="spark" />{t('Темы')}
+      </button>
+      <h3>{t('Прошлые версии')}</h3>
       <ul>
         {archives.map(archive => <li key={archive.version}>
           <a href={archive.href}>
@@ -174,6 +219,7 @@ export function AtlasHome() {
           </a>
         </li>)}
       </ul>
+      </>}
     </nav>
   </main>
 }
