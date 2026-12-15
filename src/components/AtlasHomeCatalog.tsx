@@ -7,7 +7,7 @@ import './AtlasCatalog.css'
 const artwork = {
   character: ['person', 0], ability: ['spark', 8], item: ['gem', 5], spell: ['book', 4], location: ['castle', 1],
   creature: ['paw', 6], culture: ['temple', 10], class: ['compass', 9], surname: ['tree', 11],
-  event: ['calendar', 7], organization: ['flag', 3],
+  event: ['calendar', 7], organization: ['flag', 3], background: ['scroll', 4],
 } as const
 
 function cover(card: AtlasCard & MiniCardPreview) {

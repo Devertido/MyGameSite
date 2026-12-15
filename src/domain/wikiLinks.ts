@@ -50,6 +50,10 @@ export function wikiIndex(timeline?: Timeline) {
     }
   }
   const { lore } = timeline
+  for (const entry of lore?.backgrounds ?? []) {
+    add({ name: entry.name, section: 'Предыстории', href: '#lore?section=backgrounds&entry=' + encodeURIComponent(entry.id),
+      description: entry.description || entry.feature, image: entry.image }, previousNames(timeline, 'backgrounds', entry.id))
+  }
   for (const [kind, section] of glossarySections) {
     for (const name of lore?.[kind] ?? []) {
       add({ name, section, href: '#lore?section=' + kind + '&entry=' + encodeURIComponent(name),

@@ -17,6 +17,7 @@ const timeline = {
     ...emptyLore, abilities: ['Вспышка'], spells: ['Фаэрбол'], classes: ['Маг'], surnames: ['Север'],
     bestiary: [{ id: 'bird', name: 'Сокол', type: 'Птица', description: '', abilities: {} }],
     cultures: [{ id: 'folk', name: 'Жители гор', fields: ['', '', '', ''], links: [] }],
+    backgrounds: [{ id: 'sage', name: 'Мудрец', description: 'Хранитель знаний', image: '' }],
   },
 }
 const records = referenceCards(timeline)

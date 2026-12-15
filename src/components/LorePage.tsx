@@ -3,7 +3,8 @@ import { referenceHref } from '../domain/atlasRoute'
 import { referenceGroup } from '../domain/referenceGroups'
 import { WikiText } from './WikiText'
 import { sameHouse } from '../domain/houseTree'
-import { createLoreRename, type LoreRename } from '../domain/loreRename'
+import { backgroundNameTaken, createLoreRename, type LoreRename } from '../domain/loreRename'
+import { BackgroundCard, BackgroundFields } from './BackgroundCard'
 import { AppliedAbilities, AbilityPicker } from './AbilityPicker'
 import { ClassProgressionDetails, ClassProgressionFields } from './ClassProgression'
 import { ClassIconPicker, ClassName } from './ClassIcon'
@@ -24,13 +25,13 @@ import { ImageField } from './ImageField'
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { MagicDetails, RaceFields, SpellFields } from './LoreDetails'
 import { CreationDialog } from './CreationDialog'
-import { appliedAbilityEffects, emptyLore, glossaryDescription, isGlossarySection, beastCombatFields, legacyBeastSpeed, readMovement, readRaceMeasure, surnameOrigins, spellComponents, validSpellDuration, formatSpellDuration, loreTargets, surnameInheritanceRules, updateLoreAbilityLinks, validHouseYears, validLore, type HouseDetails, type LinkKind, type WorldLore } from '../domain/lore'
+import { appliedAbilityEffects, backgroundFields, emptyLore, glossaryDescription, isGlossarySection, beastCombatFields, legacyBeastSpeed, readMovement, readRaceMeasure, surnameOrigins, spellComponents, validSpellDuration, formatSpellDuration, loreTargets, surnameInheritanceRules, updateLoreAbilityLinks, validHouseYears, validLore, type HouseDetails, type LinkKind, type WorldLore } from '../domain/lore'
 import type { Timeline } from '../domain/timeline'
 import '../MagicReference.css'
 
 const sections = [
   ['surnames', 'Фамилии'], ['races', 'Расы'], ['dynasties', 'Род'],
-  ['classes', 'Классы'], ['spells', 'Заклинания'],
+  ['classes', 'Классы'], ['backgrounds', 'Предыстории'], ['spells', 'Заклинания'],
   ['cultures', 'Культуры'], ['faiths', 'Верования'], ['bestiary', 'Бестиарий'], ['items', 'Предметы'], ['locations', 'Локации'], ['abilities', 'Способности'],
 ] as const
 
@@ -55,7 +56,11 @@ function entryName(entry: string | { name: string } | { title: string }) {
 }
 
 export function LorePage({ timeline, save, initialSection, initialEntry, archive, saveCharacters, onCancelCreate, navigate }: { timeline: Timeline; save: (lore: WorldLore, rename?: LoreRename) => void; initialSection?: string; initialEntry?: string; archive: ReactNode; saveCharacters: (characters: NonNullable<Timeline['characters']>) => void; onCancelCreate?: () => void; navigate?: (hash: string) => void }) {
-  const lore = { ...emptyLore, ...timeline.lore, bestiary: timeline.lore?.bestiary ?? [], classes: timeline.lore?.classes ?? [], spells: timeline.lore?.spells ?? [], abilities: timeline.lore?.abilities ?? [] }
+  const lore = {
+    ...emptyLore, ...timeline.lore,
+    backgrounds: timeline.lore?.backgrounds ?? [], bestiary: timeline.lore?.bestiary ?? [],
+    classes: timeline.lore?.classes ?? [], spells: timeline.lore?.spells ?? [], abilities: timeline.lore?.abilities ?? [],
+  }
   const section = sections.find(([key]) => key === initialSection)?.[0] ?? 'surnames'
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     section === 'dynasties' ? lore.dynasties.find((name) => sameHouse(initialEntry, name)) ?? null : initialEntry ?? null)
@@ -85,6 +90,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
     return (timeline.locations ?? []).filter(({ id }) => ids.includes(id))
   }
   const beast = section === 'bestiary' ? lore.bestiary.find(({ id }) => id === editing) : undefined
+  const background = section === 'backgrounds' ? lore.backgrounds.find(({ id }) => id === editing) : undefined
 
   function persist(next: WorldLore, rename?: LoreRename) {
     try {
@@ -113,7 +119,21 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
       return
     }
     const id = editing || crypto.randomUUID()
-    if (traditionKind) {
+    if (section === 'backgrounds') {
+      if (backgroundNameTaken(timeline, id, name)) {
+        setError(t('Такое значение уже есть в справочнике.'))
+        return
+      }
+      const entry = {
+        id, name, description: read('description'), image: read('background-image'),
+        ...Object.fromEntries(backgroundFields.map(([key]) => [key, read(key)])),
+      }
+      const backgrounds = background
+        ? lore.backgrounds.map(item => item.id === id ? entry : item) : [...lore.backgrounds, entry]
+      persist({ ...lore, backgrounds }, background && name !== background.name
+        ? { section, id, from: background.name, to: name } : undefined)
+      setSelectedId(id)
+    } else if (traditionKind) {
       const entry = {
         id, name, fields: fieldsByKind[traditionKind].map((_, index) => read('field-' + index)),
         links: tradition?.links ?? [],
@@ -239,7 +259,8 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
   }
 
   function remove(id: string) {
-    if (!window.confirm(t('Удалить запись из справочника?'))) return
+    const inUse = section === 'backgrounds' && timeline.characters?.some(person => person.backgroundId === id)
+    if (!window.confirm(t(inUse ? 'Удалить предысторию? Она исчезнет из карточек связанных персонажей.' : 'Удалить запись из справочника?'))) return
     persist({
       ...(section === 'abilities' ? updateLoreAbilityLinks(lore, id) : lore),
       ...(section === 'abilities' ? { abilityDetails: lore.abilityDetails?.filter((entry) => entry.name !== id) } : {}),
@@ -287,6 +308,10 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
           </>
           if (typeof entry !== 'string' && 'abilities' in entry) {
             return <BestiaryCard key={id} beast={entry} controls={controls} lore={lore} />
+          }
+          if (section === 'backgrounds' && typeof entry !== 'string' && 'description' in entry) {
+            return <BackgroundCard key={id} background={entry} controls={controls}
+              characters={timeline.characters?.filter(person => person.backgroundId === id) ?? []} />
           }
           const name = entryName(entry)
           const details = section === 'surnames' ? lore.surnameDetails?.find((item) => item.name === name) : undefined
@@ -413,9 +438,12 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
       {section === 'dynasties' && typeof selected === 'string' && <HouseTree key={selected} house={selected} timeline={timeline} save={saveCharacters} />}
       {editing !== null && (
         <CreationDialog onCancel={cancelDraft}>
-          <h2 id="creation-dialog-title">{label && t(label)}</h2>
+          <h2 id="creation-dialog-title">{section === 'backgrounds'
+            ? t(background ? 'Редактировать предысторию' : 'Новая предыстория') : label && t(label)}</h2>
           <form onSubmit={submit}>
-            <p><label>{t("Название ")}<input name="name" required defaultValue={tradition?.name ?? beast?.name ?? editing} /></label></p>
+            <p><label>{t("Название ")}<input name="name" required maxLength={section === 'backgrounds' ? 120 : undefined}
+              defaultValue={tradition?.name ?? beast?.name ?? background?.name ?? editing} /></label></p>
+            {section === 'backgrounds' && <BackgroundFields background={background} />}
             {section === 'classes' && <ClassIconPicker key={'class-icon:' + editing} initial={lore.classBadges?.find(entry => entry.name === editing)?.icon} />}
             {section === 'classes' && <fieldset className="class-primary-abilities"><legend>Основные характеристики класса</legend><p>Можно выбрать несколько характеристик.</p><div>{abilities.map(([key, title]) => <label key={key}><input type="checkbox" name="class-primary-ability" value={key} defaultChecked={lore.classPrimaryAbilities?.find(entry => entry.name === editing)?.abilities.includes(key) ?? false} />{t(title)}</label>)}</div></fieldset>}
             {isGlossarySection(section) && (

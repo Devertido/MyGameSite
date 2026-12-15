@@ -10,6 +10,7 @@ import '../ReferenceMigration.css'
 const sections = [
   ['timeline', 'Хроника мира', 'hourglass', 'Главные события, эпохи и судьбы мира в единой временной шкале.', 'timeline'],
   ['characters', 'Персонажи', 'person', 'Герои мира, их истории, характеристики и связи.', 'characters'],
+  ['backgrounds', 'Предыстории', 'scroll', 'Прошлое героев, их навыки и снаряжение.', 'surnames'],
   ['events', 'События', 'calendar', 'События и периоды истории, их участники, стороны и последствия.', 'timeline'],
   ['organizations', 'Организации', 'flag', 'Государства, фракции, союзы и организации вашего мира.', 'locations'],
   ['chronicles', 'Летописи', 'scroll', 'Статьи, легенды и записи о мире. Импорт заметок Obsidian и Markdown.', 'items'],

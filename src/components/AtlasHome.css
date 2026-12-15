@@ -311,7 +311,7 @@
 }
 .atlas-home-create-form { inset: var(--home-content-top) auto auto calc(var(--home-gap) + var(--rail-width) + 9px); margin: 0; }
 .atlas-home-create-form:popover-open, .atlas-home-create-form label { display: grid; gap: 8px; }
-.atlas-home-create-form :is(input, button) {
+.atlas-home-create-form :is(input, button, select) {
   font: inherit;
   color: inherit;
   min-width: 0;
@@ -321,4 +321,11 @@
   background: var(--home-field);
 }
 .atlas-home-create-form button { background: var(--home-hover); }
+#atlas-home-new-cartographer { max-height: calc(100dvh - var(--home-content-top) - 10px); overflow: auto; gap: 12px; }
+#atlas-home-new-cartographer strong { font: bold 21px Georgia, serif; }
+#atlas-home-new-cartographer button[type=submit] { color: var(--home-paper); background: var(--home-link); }
+.atlas-map-dimensions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 14px; }
+.atlas-map-dimensions label { min-width: 0; }
+.atlas-map-dimensions button { display: grid; gap: 2px; cursor: pointer; }
+.atlas-map-dimensions button:hover { border-color: var(--home-link); }
 .atlas-home-create-form [role=alert] { margin: 0; color: #9f3328; }

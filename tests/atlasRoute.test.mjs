@@ -82,7 +82,7 @@ test('Явный мир и неоднозначные записи не пере
 
 test('Старые ссылки на все разделы lore находят мир и сохраняют защиту от неоднозначности', () => {
   const named = ['surnames', 'races', 'dynasties', 'classes', 'spells', 'abilities']
-  const identified = ['cultures', 'faiths', 'bestiary']
+  const identified = ['cultures', 'faiths', 'bestiary', 'backgrounds']
   const lore = Object.fromEntries([
     ...named.map(section => [section, ['Запись & имя']]),
     ...identified.map(section => [section, [{ id: 'record-id', name: 'Запись' }]]),

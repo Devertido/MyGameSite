@@ -8,6 +8,8 @@ import { appearanceKey } from '../src/domain/homeAppearance.ts'
 import { foldersKey } from '../src/domain/homeFolders.ts'
 import { atlasCardsKey } from '../src/domain/atlasCards.ts'
 import { taskListsKey } from '../src/data/taskLists.ts'
+import { cartographerKey } from '../src/data/cartographer.ts'
+import { appendEdit, createWorldMap } from '../src/domain/cartographer.ts'
 import { graphDepths, prerequisiteOptions, skillTreesKey } from '../src/data/skillTrees.ts'
 import { wallObjectsKey } from '../src/domain/wallObjects.ts'
 import { activateWallProject, activeWallProject, activeWallProjectKey, createWallProject, wallProjectKey } from '../src/data/wallProjects.ts'
@@ -92,6 +94,10 @@ test('home documents, folders and theme survive full export and restore alongsid
   initial.set(foldersKey, JSON.stringify([{ id: 'f', name: 'Планы', objects: ['skills:story', 'tasks:list'] }]))
   initial.set(atlasCardsKey, JSON.stringify([{ id: 'card', type: 'item', title: 'Кольцо', summary: '', body: '', aliases: [], embeds: [] }]))
   initial.set(taskListsKey, JSON.stringify([{ id: 'list', name: 'План', tasks: [{ id: 'task', text: 'Готово', done: true }] }]))
+  const forest = appendEdit(createWorldMap('Острова', 8192, 8192, true),
+    { kind: 'forest', size: 670, points: [1200, 3500, 1600, 4300] })
+  const town = appendEdit(forest, { kind: 'city', size: 512, points: [2400, 3900] })
+  initial.set(cartographerKey, JSON.stringify([appendEdit(town, { kind: 'bridge', size: 420, angle: 32, points: [2600, 4200] })]))
   initial.set(skillTreesKey, JSON.stringify([
     { id: 'tree', name: 'Навыки', nodes: [skill('root'), skill('next', 'root')] },
     { id: 'story', name: 'Сюжет', kind: 'story', nodes: [scene('start'), scene('left', 'start'), scene('right', 'start'), scene('end', 'left', 'right')] },
@@ -100,6 +106,7 @@ test('home documents, folders and theme survive full export and restore alongsid
   const preview = previewFullAtlasBackup(json)
   // The catalog combines the character, event and class from the reference with the older item.
   assert.deepEqual([preview.folders, preview.homeCards, preview.taskLists, preview.skills, preview.stories], [1, 4, 1, 1, 1])
+  assert.equal(preview.worldMaps, 1)
   const storage = memoryStorage()
   await restoreFullAtlasBackup(json, { storage, music: memoryMusic() })
   assert.deepEqual(storage.data, initial)
@@ -112,6 +119,7 @@ test('invalid links, cycles and duplicate tasks stop restore before any writes',
     [skillTreesKey, [{ id: 't', name: 'Story', kind: 'story', nodes: [scene('a', 'missing')] }]],
     [skillTreesKey, [{ id: 't', name: 'Story', kind: 'story', nodes: [scene('a', 'b'), scene('b', 'a')] }]],
     [taskListsKey, [{ id: 'l', name: 'List', tasks: Array(2).fill({ id: 'task', text: 'A', done: false }) }]],
+    [cartographerKey, [createWorldMap('Карта', 0, 900)]],
   ]) {
     const invalid = edit(json, backup => backup.storage.push({ key, value: JSON.stringify(value) }))
     const storage = memoryStorage(values()), music = memoryMusic()

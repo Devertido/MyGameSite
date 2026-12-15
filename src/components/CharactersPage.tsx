@@ -97,6 +97,7 @@ export function CharactersPage({ timeline, save, characterId, familyOpen, onOpen
           {(selected ? [selected] : []).map((character) => {
             const fullName = [character.name, character.surname].filter(Boolean).join(' ')
             const raceDetails = raceDetailsFor(timeline.lore, character.race)
+            const background = timeline.lore?.backgrounds?.find(entry => entry.id === character.backgroundId)
             const effects = appliedAbilityEffects(timeline.lore, character.abilityNames, character.abilities, raceDetails)
             const lifespan = character.birth && character.death ? formatLifespan(character.birth, character.death) : null
             const items = (timeline.items ?? []).filter(({ ownerId }) => ownerId === character.id)
@@ -126,6 +127,9 @@ export function CharactersPage({ timeline, save, characterId, familyOpen, onOpen
                       {character.level !== undefined && <div><dt>{t('Уровень')}</dt><dd>{character.level}</dd></div>}
                       {character.characterClass && <div><dt>{t("Класс")}</dt><dd title={glossaryDescription(timeline.lore, 'classes', character.characterClass)}><ClassName name={character.characterClass} lore={timeline.lore} /></dd></div>}
                       {character.race && <div><dt>{t("Раса")}</dt><dd title={glossaryDescription(timeline.lore, 'races', character.race)}>{character.race}</dd></div>}
+                      {background && <div><dt>{t('Предыстория')}</dt><dd>
+                        <EntryLink href={'#lore?section=backgrounds&entry=' + encodeURIComponent(background.id)}>{background.name}</EntryLink>
+                      </dd></div>}
                       {character.dynasty && <div><dt>{t('Род')}</dt><dd title={glossaryDescription(timeline.lore, 'dynasties', character.dynasty)}>
                         {timeline.lore?.dynasties.some((name) => sameHouse(character.dynasty, name))
                           ? <a href={'#lore?section=dynasties&entry=' + encodeURIComponent(character.dynasty)}>{character.dynasty}</a>

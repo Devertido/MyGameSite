@@ -14,6 +14,8 @@ import { AtlasStoryGraph } from './AtlasStoryGraph'
 import { AtlasTaskList } from './AtlasTaskList'
 import { readSkillTrees, saveSkillTree } from '../data/skillTrees'
 import { readTaskLists, saveTaskList, taskProgress } from '../data/taskLists'
+import { readWorldMaps, saveWorldMap } from '../data/cartographer'
+import { createWorldMap, mapPresets, mapSize } from '../domain/cartographer'
 import type { WallSettingsProps } from './WallSettings'
 import { createWallProject, deleteWallProject, listWallProjects, renameWallProject } from '../data/wallProjects'
 import { readWallVaults, saveWallVaults } from '../data/wallVaults'
@@ -44,12 +46,14 @@ const homeWallVault = 'atlas-home'
 const homeMapVault = 'atlas-home-maps'
 const documentOptions = [
   { id: 'wall', button: 'Создать стену', name: 'Название стены', icon: 'desk' },
-  { id: 'map', button: 'Создать карту', name: 'Название карты', icon: 'map' },
+  { id: 'cartographer', button: 'Картограф', name: 'Название карты', icon: 'compass' },
+  { id: 'map', button: 'Создать эскиз карты', name: 'Название карты', icon: 'map' },
   { id: 'skills', button: 'Создать дерево навыков', name: 'Название дерева навыков', icon: 'skills' },
   { id: 'tasks', button: 'Создать список задач', name: 'Название списка задач', icon: 'archive' },
   { id: 'story', button: 'Создать ветки сюжета', name: 'Название сюжета', icon: 'tree' },
 ] as const
 const HomeWall = lazy(() => import('./Wall').then(module => ({ default: module.WallWorkspace })))
+const Cartographer = lazy(() => import('./Cartographer'))
 const HomeTimeline = lazy(() => import('./AtlasHomeTimeline').then(module => ({ default: module.AtlasHomeTimeline })))
 type ReferenceView = { type: ReferenceCardType; id?: string }
 const catalogDocument: PaneItem = { kind: 'page', id: 'atlas-catalog' }
@@ -98,6 +102,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   })
   const [walls, setWalls] = useState(() => readCanvases(homeWallVault))
   const [maps, setMaps] = useState(() => readCanvases(homeMapVault))
+  const [worldMaps, setWorldMaps] = useState(() => { try { return readWorldMaps() } catch { return [] } })
   const [skillTrees, setSkillTrees] = useState(() => { try { return readSkillTrees() } catch { return [] } })
   const [taskLists, setTaskLists] = useState(() => { try { return readTaskLists() } catch { return [] } })
   const [layout, setLayout] = useState<PaneLayout>(() => makePane('main'))
@@ -224,6 +229,8 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       document: { kind: 'wall', id: item.id } as PaneItem })),
     ...maps.map(item => ({ key: 'map:' + item.id, name: item.name, icon: 'map' as const,
       document: { kind: 'page', id: 'map:' + item.id } as PaneItem })),
+    ...worldMaps.map(item => ({ key: 'cartographer:' + item.id, name: item.name, icon: 'compass' as const,
+      document: { kind: 'page', id: 'cartographer:' + item.id } as PaneItem })),
     ...skillTrees.map(item => ({ key: 'skills:' + item.id, name: item.name, icon: item.kind === 'story' ? 'tree' as const : 'skills' as const,
       document: { kind: 'page', id: 'skills:' + item.id } as PaneItem })),
     ...taskLists.map(item => ({ key: 'tasks:' + item.id, name: item.name, icon: 'archive' as const,
@@ -271,6 +278,10 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       const updated = renameWallProject(id, name)
       const setProjects = key.startsWith('map:') ? setMaps : setWalls
       setProjects(current => current.map(item => item.id === id ? updated : item))
+    } else if (key.startsWith('cartographer:')) {
+      const map = worldMaps.find(item => item.id === id)
+      if (!map) throw new Error(changed)
+      setWorldMaps(saveWorldMap({ ...map, name }, map))
     } else if (key.startsWith('skills:')) {
       const tree = skillTrees.find(item => item.id === id)
       if (!tree) throw new Error(changed)
@@ -372,7 +383,13 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     const close = () => updatePane(pane.id, current => currentPaneItem(current)?.id === item.id
       ? removePaneTab(current, pane.activeTab) : current)
     let content
-    if (item.id.startsWith('map:')) {
+    if (item.id.startsWith('cartographer:')) {
+      const map = worldMaps.find(entry => 'cartographer:' + entry.id === item.id)
+      if (!map) return null
+      content = <Cartographer key={map.id} map={map} onSave={next => setWorldMaps(saveWorldMap(next, map))}
+        locations={records.filter(record => record.type === 'location')} dragType={objectDragType}
+        onOpen={key => openObject(key, pane.id)} />
+    } else if (item.id.startsWith('map:')) {
       const map = maps.find(map => 'map:' + map.id === item.id)
       if (!map) return null
       content = <section className="atlas-card-page atlas-wall atlas-home-wall atlas-map-canvas" data-color-scheme={appearance.wallTheme}>
@@ -479,7 +496,12 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     }
     try {
       let document: PaneItem
-      if (type === 'wall' || type === 'map') {
+      if (type === 'cartographer') {
+        const data = new FormData(form)
+        const map = createWorldMap(name, Number(data.get('width')), Number(data.get('height')), data.get('start') === 'islands')
+        setWorldMaps(saveWorldMap(map))
+        document = { kind: 'page', id: 'cartographer:' + map.id }
+      } else if (type === 'wall' || type === 'map') {
         const vaultId = type === 'map' ? homeMapVault : homeWallVault
         const created = createWallProject(name)
         try {
@@ -502,11 +524,13 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         else setSkillTrees(saveSkillTree({ id, name, nodes: [], kind: type === 'story' ? 'story' : undefined }))
         document = { kind: 'page', id: (type === 'tasks' ? 'tasks:' : 'skills:') + id }
       }
-      setTreeOpen(true)
+      setTreeOpen(type !== 'cartographer' || window.innerWidth >= 760)
       openDocument(document, activePane, true)
       form.reset()
       form.hidePopover()
-    } catch { setDocumentError('Не удалось сохранить элемент.') }
+    } catch (issue) {
+      setDocumentError(type === 'cartographer' && issue instanceof Error ? issue.message : 'Не удалось сохранить элемент.')
+    }
   }
 
   return <main className="atlas-home" data-background={appearance.background} data-panel-style={appearance.panels}>
@@ -654,8 +678,26 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         event.preventDefault()
         createDocument(event.currentTarget, option.id)
       }}>
+        {option.id === 'cartographer' && <strong>{t('Картограф')}</strong>}
         <label>{t(option.name)}<input name="name" required maxLength={120} autoFocus /></label>
-        <button type="submit">{t(option.button)}</button>
+        {option.id === 'cartographer' && <>
+          <div className="atlas-map-dimensions">
+            <label>{t('Ширина, пкс')}<input type="number" name="width" defaultValue={mapSize.width} min={mapSize.min} max={mapSize.max} required /></label>
+            <label>{t('Высота, пкс')}<input type="number" name="height" defaultValue={mapSize.height} min={mapSize.min} max={mapSize.max} required /></label>
+            {mapPresets.map(preset => <button type="button" key={preset.title} onClick={event => {
+              const form = event.currentTarget.form!
+              form.querySelector<HTMLInputElement>('[name=width]')!.valueAsNumber = preset.width
+              form.querySelector<HTMLInputElement>('[name=height]')!.valueAsNumber = preset.height
+            }}>
+              <b>{preset.title}</b><small>{preset.width} × {preset.height}</small>
+            </button>)}
+          </div>
+          <label>{t('Основа карты')}<select name="start">
+            <option value="ocean">{t('Чистый океан')}</option>
+            <option value="islands">{t('Архипелаг')}</option>
+          </select></label>
+        </>}
+        <button type="submit">{t(option.id === 'cartographer' ? 'Создать карту' : option.button)}</button>
         <button type="button" popoverTarget={id} popoverTargetAction="hide">{t('Отмена')}</button>
         {documentError && <p role="alert">{t(documentError)}</p>}
       </form>

@@ -6,7 +6,7 @@ import type { Timeline, TimelineCharacter } from './timeline'
 export const cardSections = {
   character: 'characters', ability: 'abilities', item: 'items', spell: 'spells',
   location: 'locations', creature: 'bestiary', culture: 'cultures', class: 'classes',
-  surname: 'surnames', event: 'events', organization: 'organizations',
+  surname: 'surnames', event: 'events', organization: 'organizations', background: 'backgrounds',
 } as const satisfies Record<AtlasCardType, AtlasSection>
 
 export type ReferenceCardType = Exclude<AtlasCardType, 'character'>
@@ -57,6 +57,9 @@ export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
       aliases: previousNames(timeline, cardSections[type], entryId) }
   }
   return [
+    ...(lore?.backgrounds ?? []).map(item => card('background', item.id, item.name, item.description || item.feature, item.image,
+      [['Навыки', item.skills], ['Инстр.', item.tools], ['Языки', item.languages],
+        item.feature ? ['Черта', item.feature] : ['Вещи', item.equipment]])),
     ...(timeline?.items ?? []).map(item => card('item', item.id, item.title, item.summary, item.image || item.gallery?.[0]?.image,
       [['Тип', item.type], ['Редкость', item.rarity], ['Материал', item.material]])),
     ...(timeline?.locations ?? []).map(item => card('location', item.id, item.title, item.summary,

@@ -69,6 +69,7 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
       return
     }
     const characterClass = String(fields.get('characterClass') ?? '').trim()
+    const backgroundId = String(fields.get('backgroundId') ?? '')
     const dynasty = String(fields.get('dynasty') ?? '').trim()
     const parentIds = [...new Set([...fields.getAll('parents').map(String), ...(familyDefaults?.parentId ? [familyDefaults.parentId] : [])])]
     if (surname === familyDefaults?.surname && familyDefaults.spouseId && !parentIds.includes(familyDefaults.spouseId)) surname = ''
@@ -80,6 +81,7 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
       abilityNames: fields.getAll('ability-names').map(String),
       ...(level !== undefined ? { level } : {}),
       ...(characterClass ? { characterClass } : {}),
+      ...(backgroundId ? { backgroundId } : {}),
       ...(dynasty ? { dynasty } : {}),
       ...(original?.loverIds?.length ? { loverIds: original.loverIds } : {}),
       ...(fields.has('born-outside-marriage') ? { bornOutsideMarriage: true } : {}),
@@ -146,6 +148,13 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
         <p><label>{t("Класс")}<br /><input name="characterClass" list="lore-classes" defaultValue={original?.characterClass}
             title={glossaryDescription(timeline.lore, 'classes', original?.characterClass)}
             onInput={(event) => { setDraftClass(event.currentTarget.value); event.currentTarget.title = glossaryDescription(timeline.lore, 'classes', event.currentTarget.value) ?? '' }} /><ClassIcon id={timeline.lore?.classBadges?.find(entry => entry.name === draftClass)?.icon} /></label></p>
+        <p><label>{t('Предыстория')}<br />
+          <select name="backgroundId" defaultValue={original?.backgroundId ?? ''} disabled={!timeline.lore?.backgrounds?.length}>
+            <option value="">{t('Не указана')}</option>
+            {timeline.lore?.backgrounds?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
+          {!timeline.lore?.backgrounds?.length && <small>{t('Сначала создайте предысторию в справочнике.')}</small>}
+        </label></p>
         <p><label>{t('Уровень')}<br /><input name="level" type="number" min={1} max={maxClassLevel} step={1} defaultValue={original?.level} /></label></p>
         {(['surnames', 'races', 'classes'] as const).map((field) => (
           <datalist key={field} id={'lore-' + field}>

@@ -45,7 +45,7 @@
 .atlas-home-workspace .workspace-pane:has(.atlas-story) {
   --tab-base: #171b25; --tab-ink: #edeef9; --accent: #9d98ff; --edge: #41485a;
 }
-.atlas-home-workspace .workspace-pane:has(.atlas-skills) {
+.atlas-home-workspace .workspace-pane:has(.atlas-skills,.cartographer) {
   --tab-base: #0c221d; --tab-ink: #fff2d1; --accent: #f5ce76; --edge: #846c40;
 }
 .atlas-home-workspace .workspace-pane:has(.atlas-skills[data-theme=frost]) {
@@ -56,14 +56,14 @@
 }
 .atlas-home-workspace .workspace-pane:has(.atlas-skills) .workspace-pane-header { font-family: Georgia, serif; }
 .atlas-home-workspace .workspace-tabs { scrollbar-color: var(--home-edge) transparent; }
-.atlas-home-workspace .workspace-pane:has(.atlas-story,.atlas-skills) .workspace-tabs { scrollbar-color: var(--edge) transparent; }
-.atlas-home-workspace .workspace-pane:has(.atlas-story,.atlas-skills) .workspace-pane-header {
+.atlas-home-workspace .workspace-pane:has(.atlas-story,.atlas-skills,.cartographer) .workspace-tabs { scrollbar-color: var(--edge) transparent; }
+.atlas-home-workspace .workspace-pane:has(.atlas-story,.atlas-skills,.cartographer) .workspace-pane-header {
   --home-panel: var(--tab-base); --home-ink: var(--tab-ink);
   --home-paper: var(--tab-base); --home-field: var(--tab-base);
   --home-hover: color-mix(in srgb,var(--accent) 15%,var(--tab-base));
   color: var(--tab-ink);
 }
-.atlas-home-workspace .workspace-pane:has(.atlas-story,.atlas-skills) .workspace-tab[data-selected=true] {
+.atlas-home-workspace .workspace-pane:has(.atlas-story,.atlas-skills,.cartographer) .workspace-tab[data-selected=true] {
   background: linear-gradient(transparent,color-mix(in srgb,var(--accent) 14%, transparent));
   box-shadow: inset 0 -4px 9px -6px var(--accent);
   font-weight: 600;

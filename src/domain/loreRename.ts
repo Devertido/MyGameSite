@@ -1,8 +1,23 @@
 import { sameHouse } from './houseTree.ts'
 import { updateAbilityNames } from './lore.ts'
+import { previousNames } from './referenceCards.ts'
 import type { Timeline } from './timeline.ts'
 
 export type LoreRename = { from: string; to: string; section: 'dynasties' | 'abilities' | 'races' | 'classes' }
+  | { from: string; to: string; section: 'backgrounds'; id: string }
+
+export function rememberCardNames(timeline: Timeline, section: string, id: string, oldNames: string[], title: string, nextId = id): Timeline {
+  const names = new Set([...previousNames(timeline, section, id), ...oldNames])
+  names.delete(title)
+  const aliases = (timeline.cardAliases ?? []).filter(row => row.section !== section || row.id !== id && row.id !== nextId)
+  return { ...timeline, cardAliases: [...aliases, { section, id: nextId, names: [...names].filter(Boolean) }] }
+}
+
+export function backgroundNameTaken(timeline: Timeline, id: string, name: string) {
+  const key = name.trim().toLocaleLowerCase('ru')
+  return timeline.lore?.backgrounds?.some(item => item.id !== id &&
+    [item.name, ...previousNames(timeline, 'backgrounds', item.id)].some(n => n.trim().toLocaleLowerCase('ru') === key))
+}
 
 export function createLoreRename(section: string, from: string | null, to: string): LoreRename | undefined {
   if (!from || from === to) return undefined
@@ -16,6 +31,12 @@ export function createLoreRename(section: string, from: string | null, to: strin
 export function applyLoreRename(timeline: Timeline, rename?: LoreRename): Timeline {
   if (!rename) return timeline
   const { section, from, to } = rename
+  if (rename.section === 'backgrounds') {
+    const lore = timeline.lore
+    if (!lore?.backgrounds) return timeline
+    const backgrounds = lore.backgrounds.map(item => item.id === rename.id ? { ...item, name: to } : item)
+    return rememberCardNames({ ...timeline, lore: { ...lore, backgrounds } }, section, rename.id, [from], to)
+  }
   const characters = timeline.characters?.map((character) => {
     if (section === 'abilities') return { ...character, abilityNames: updateAbilityNames(character.abilityNames, from, to) }
     if (section === 'dynasties') return sameHouse(character.dynasty, from) ? { ...character, dynasty: to } : character

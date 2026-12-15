@@ -1,0 +1,31 @@
+export type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
+export const inks = {
+  atlas: {
+    roof: '#9d3924', tile: '#e47f46', tileShade: '#6c3025', spire: '#344960', glint: '#7696a6',
+    outline: '#41392b', stone: '#c8ae7e', slate: '#645f52', sun: '#e6d09c', snow: '#fff8e1',
+    evergreen: '#204236', pine: '#46764a', needles: '#99ac54', road: '#8b4224', sand: '#f9dc99',
+    river: '#265c69', water: '#75c2be',
+  },
+  paper: {
+    roof: '#8f4927', tile: '#c98245', tileShade: '#663516', spire: '#775637', glint: '#bc9059',
+    outline: '#5d3b24', stone: '#d2a971', slate: '#957046', sun: '#f2d8a4', snow: '#fff1cb',
+    evergreen: '#544624', pine: '#897538', needles: '#ddbd72', road: '#864827', sand: '#fff0bf',
+    river: '#5f6f63', water: '#abb5a0',
+  },
+  frost: {
+    roof: '#7e4050', tile: '#cc7a67', tileShade: '#573647', spire: '#283e62', glint: '#80a8be',
+    outline: '#28384c', stone: '#abc0c9', slate: '#536c80', sun: '#e0eaeb', snow: '#fff',
+    evergreen: '#1a4050', pine: '#47757a', needles: '#c0d8d3', road: '#704029', sand: '#ffedd0',
+    river: '#284669', water: '#8ad9ee',
+  },
+}
+export type Ink = typeof inks.atlas
+
+// Reuse the same paths on the editor canvas and in the full-resolution export worker.
+const paths = new Map<string, Path2D>()
+export function shape(ctx: Context, path: string, fill: string, line?: string, width = 1) {
+  let cached = paths.get(path)
+  if (!cached) { cached = new Path2D(path); paths.set(path, cached) }
+  if (fill) { ctx.fillStyle = fill; ctx.fill(cached) }
+  if (line) { ctx.strokeStyle = line; ctx.lineWidth = width; ctx.stroke(cached) }
+}

@@ -1,14 +1,7 @@
 import { updateLoreAbilityLinks } from './lore.ts'
-import { applyLoreRename, createLoreRename } from './loreRename.ts'
-import { cardSections, characterMiniCard, previousNames, type ReferenceCard } from './referenceCards.ts'
+import { applyLoreRename, backgroundNameTaken, createLoreRename, rememberCardNames } from './loreRename.ts'
+import { cardSections, characterMiniCard, type ReferenceCard } from './referenceCards.ts'
 import type { Timeline } from './timeline.ts'
-
-function remember(timeline: Timeline, section: string, id: string, oldNames: string[], title: string, nextId = id): Timeline {
-  const names = new Set([...previousNames(timeline, section, id), ...oldNames])
-  names.delete(title)
-  const aliases = (timeline.cardAliases ?? []).filter(row => row.section !== section || row.id !== id && row.id !== nextId)
-  return { ...timeline, cardAliases: [...aliases, { section, id: nextId, names: [...names].filter(Boolean) }] }
-}
 
 export function renameCharacter(timeline: Timeline, id: string, name: string, surname: string) {
   const person = timeline.characters?.find(entry => entry.id === id)
@@ -16,7 +9,7 @@ export function renameCharacter(timeline: Timeline, id: string, name: string, su
   const updated = { ...person, name: name.trim(), surname: surname.trim() || undefined }
   const oldNames = [characterMiniCard(person).title]
   if (updated.name !== person.name) oldNames.push(person.name)
-  return remember({ ...timeline, characters: timeline.characters?.map(entry => entry === person ? updated : entry) },
+  return rememberCardNames({ ...timeline, characters: timeline.characters?.map(entry => entry === person ? updated : entry) },
     'characters', id, oldNames, characterMiniCard(updated).title)
 }
 
@@ -26,7 +19,11 @@ export function renameReferenceCard(timeline: Timeline, card: ReferenceCard, tit
   if (!name) throw new Error('Введите название.')
   if (name === card.title) return timeline
   const section = cardSections[type]
-  const next = remember(timeline, section, id, [card.title], name)
+  if (type === 'background') {
+    if (backgroundNameTaken(timeline, id, name)) throw new Error('Такое значение уже есть в справочнике.')
+    return applyLoreRename(timeline, { section: 'backgrounds', id, from: card.title, to: name })
+  }
+  const next = rememberCardNames(timeline, section, id, [card.title], name)
   const renameById = <T extends { id: string }>(entry: T) => entry.id === id ? { ...entry, name } : entry
   const retitle = <T extends { id: string }>(entry: T) => entry.id === id ? { ...entry, title: name } : entry
   if (type === 'item') return { ...next, items: timeline.items?.map(retitle) }
@@ -44,7 +41,7 @@ export function renameReferenceCard(timeline: Timeline, card: ReferenceCard, tit
   if (lore[kind]?.some(value => value !== id && value.toLocaleLowerCase('ru') === name.toLocaleLowerCase('ru'))) {
     throw new Error('Такое значение уже есть в справочнике.')
   }
-  const keyed = remember(timeline, kind, id, [id], name, name)
+  const keyed = rememberCardNames(timeline, kind, id, [id], name, name)
   const renamed = applyLoreRename(keyed, createLoreRename(kind, id, name))
   if (type === 'class') return renamed
 

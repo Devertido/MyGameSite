@@ -140,6 +140,7 @@ export type TimelineCharacter = EntryMetadata & {
   parentIds?: string[]
   dynasty?: string
   characterClass?: string
+  backgroundId?: string
   abilityNames?: string[]
   level?: number
   surname?: string

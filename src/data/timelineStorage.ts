@@ -68,12 +68,13 @@ function parseTimeline(value: unknown): Timeline | null {
           ('biography' in character && typeof character.biography !== 'string')) return null
       if (!validMetadata(character)) return null
       const { status, gallery } = character as TimelineCharacter
-      const { surname, race, sex, birth, death, portrait, parentIds, dynasty, characterClass, level, abilities, abilityNames, spouseId, loverIds, bornOutsideMarriage } = character
+      const { surname, race, sex, birth, death, portrait, parentIds, dynasty, characterClass, backgroundId, level, abilities, abilityNames, spouseId, loverIds, bornOutsideMarriage } = character
       if ((parentIds !== undefined && !isIdList(parentIds)) ||
           (abilities !== undefined && !validAbilityScores(abilities)) ||
           (abilityNames !== undefined && !isIdList(abilityNames)) ||
           (level !== undefined && !validClassLevel(level)) ||
           (characterClass !== undefined && typeof characterClass !== 'string') ||
+          (backgroundId !== undefined && typeof backgroundId !== 'string') ||
           (loverIds !== undefined && !isIdList(loverIds)) ||
           (bornOutsideMarriage !== undefined && typeof bornOutsideMarriage !== 'boolean') ||
           (spouseId !== undefined && typeof spouseId !== 'string') ||
@@ -94,6 +95,7 @@ function parseTimeline(value: unknown): Timeline | null {
         ...(abilityNames !== undefined ? { abilityNames } : {}),
         ...(level !== undefined ? { level } : {}),
         ...(characterClass !== undefined ? { characterClass } : {}),
+        ...(backgroundId !== undefined ? { backgroundId } : {}),
         ...(spouseId !== undefined ? { spouseId } : {}),
         ...(loverIds !== undefined ? { loverIds } : {}),
         ...(bornOutsideMarriage !== undefined ? { bornOutsideMarriage } : {}),
@@ -181,6 +183,8 @@ function parseTimeline(value: unknown): Timeline | null {
     timeline.lore = value.lore
   }
   const abilityNames = new Set(timeline.lore?.abilities)
+  const backgroundIds = new Set(timeline.lore?.backgrounds?.map(entry => entry.id))
+  if (timeline.characters?.some(person => person.backgroundId !== undefined && !backgroundIds.has(person.backgroundId))) return null
   if (timeline.characters?.some((person) => person.abilityNames?.some((name) => !abilityNames.has(name)))) return null
   return timeline
 }

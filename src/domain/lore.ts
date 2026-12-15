@@ -169,7 +169,20 @@ export function validClassLevel(value: unknown): value is number {
 export type ClassLevel = { level: number; skills: string; abilities: string; spells: string[]; abilityNames?: string[] }
 export type ClassProgression = { name: string; levels: ClassLevel[] }
 
+export const backgroundFields = [
+  ['skills', 'Навыки'], ['tools', 'Инструменты'], ['languages', 'Языки'],
+  ['equipment', 'Снаряжение'], ['feature', 'Особенность'],
+] as const
+
+export type CharacterBackground = {
+  id: string
+  name: string
+  image: string
+  description: string
+} & Partial<Record<typeof backgroundFields[number][0], string>>
+
 export type WorldLore = {
+  backgrounds?: CharacterBackground[]
   classPrimaryAbilities?: { name: string; abilities: (keyof AbilityScores)[] }[]
   classBadges?: { name: string; icon: string }[]
   classProgression?: ClassProgression[]
@@ -278,11 +291,14 @@ export function validLore(value: unknown, timeline: Timeline): value is WorldLor
         (entry.locationId === undefined || (typeof entry.locationId === 'string' && locations.has(entry.locationId))) &&
         (entry.dynasty === undefined || (typeof entry.dynasty === 'string' && dynasties.includes(entry.dynasty)))) ||
       new Set(value.surnameDetails.map(({ name }) => name)).size !== value.surnameDetails.length)) return false
+  function validImage(image: unknown) {
+    return typeof image === 'string' && (image === '' || (image.length <= 900_000 &&
+      /^data:image\/(webp|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(image)))
+  }
   function validDetails(items: unknown, names: unknown, valid: (entry: Record<string, unknown>) => boolean) {
     return items === undefined || (Array.isArray(items) && strings(names) &&
       items.every((entry) => record(entry) && typeof entry.name === 'string' && names.includes(entry.name) &&
-        typeof entry.image === 'string' && (entry.image === '' || (entry.image.length <= 900_000 &&
-          /^data:image\/(webp|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(entry.image))) && valid(entry)) &&
+        validImage(entry.image) && valid(entry)) &&
       new Set(items.map((entry) => entry.name)).size === items.length)
   }
   const abilityNames = new Set(strings(value.abilities) ? value.abilities : [])
@@ -326,11 +342,15 @@ export function validLore(value: unknown, timeline: Timeline): value is WorldLor
       record(item) && typeof item.id === 'string' && item.id.trim() && valid(item),
     ) && new Set(items.map((item) => item.id)).size === items.length
   }
+  if (value.backgrounds !== undefined && !records(value.backgrounds, item =>
+    typeof item.name === 'string' && item.name.trim() && validImage(item.image) &&
+    typeof item.description === 'string' &&
+    backgroundFields.every(([key]) => item[key] === undefined || typeof item[key] === 'string'),
+  )) return false
   if (value.bestiary !== undefined && !records(value.bestiary, (item) =>
     typeof item.name === 'string' && item.name.trim() &&
     typeof item.type === 'string' && typeof item.description === 'string' &&
-    typeof item.image === 'string' && (item.image === '' || (item.image.length <= 900_000 &&
-      /^data:image\/(webp|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(item.image))) &&
+    validImage(item.image) &&
     validMovement(item) && validAbilityNames(item.abilityNames) && validAbilityScores(item.abilities) &&
     (item.combat === undefined || (record(item.combat) && Object.entries(item.combat).every(([key, value]) =>
       beastCombatFields.some(([field]) => field === key) && typeof value === 'string'))),
@@ -357,10 +377,13 @@ export function removeMissingLoreLinks(timeline: Timeline): Timeline {
     ...entry, links: entry.links.filter(({ kind, id }) => ids.get(kind)?.has(id)),
   }))
   const abilityNames = new Set(lore.abilities)
+  const backgroundIds = new Set(lore.backgrounds?.map(entry => entry.id))
   return { ...timeline,
-    characters: timeline.characters?.map((person) => person.abilityNames ? {
-      ...person, abilityNames: person.abilityNames.filter((name) => abilityNames.has(name)),
-    } : person),
+    characters: timeline.characters?.map(person => ({
+      ...person,
+      ...(person.abilityNames && { abilityNames: person.abilityNames.filter(name => abilityNames.has(name)) }),
+      ...(person.backgroundId && !backgroundIds.has(person.backgroundId) && { backgroundId: undefined }),
+    })),
     lore: {
     ...lore,
     ...(lore.surnameDetails ? { surnameDetails: lore.surnameDetails.map((entry) =>

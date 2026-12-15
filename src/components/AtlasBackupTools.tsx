@@ -137,6 +137,7 @@ export function AtlasBackupTools({ initialBackup, onCancel, onLockChange, onRest
         <div><dt>{t('Деревья навыков')}</dt><dd>{preview.skills}</dd></div>
         <div><dt>{t('Ветки сюжета')}</dt><dd>{preview.stories}</dd></div>
         <div><dt>{t('Списки задач')}</dt><dd>{preview.taskLists}</dd></div>
+        <div><dt>{t('Карты мира')}</dt><dd>{preview.worldMaps}</dd></div>
         <div><dt>{t('Миров в копии')}</dt><dd>{preview.worlds.length}</dd></div>
         <div><dt>{t('Независимый справочник')}</dt><dd>{preview.referenceName ?? t('Нет сохранённых записей')}</dd></div>
         <div><dt>{t('Книги')}</dt><dd>{preview.books}</dd></div>
