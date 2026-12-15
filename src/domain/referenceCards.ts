@@ -13,6 +13,16 @@ export type ReferenceCardType = Exclude<AtlasCardType, 'character'>
 export type MiniCardPreview = { title: string; image?: string; classIcon?: string; facts?: ReadonlyArray<readonly [string, string | number | null | undefined]>; summary?: string }
 export type ReferenceCard = AtlasCard & MiniCardPreview & { type: ReferenceCardType; entryId: string }
 
+export function previousNames(timeline: Timeline | null, section: string, id: string) {
+  return timeline?.cardAliases?.find(row => row.section === section && row.id === id)?.names ?? []
+}
+
+// Older glossary records use their name as the link key. Prefer a current ID if a name is reused.
+export function findLinkedCard<T extends AtlasCard>(cards: T[], id: string) {
+  return cards.find(card => card.id === id) ?? cards.find(card =>
+    card.id.startsWith('reference:') && card.aliases.some(name => 'reference:' + card.type + ':' + name === id))
+}
+
 export function characterMiniCard(character: TimelineCharacter): MiniCardPreview {
   return {
     title: [character.name, character.surname].filter(Boolean).join(' '),
@@ -29,7 +39,8 @@ export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
   const lore = timeline?.lore
   function card(type: ReferenceCardType, entryId: string, title: string, summary = '',
     image?: string, facts?: MiniCardPreview['facts']): ReferenceCard {
-    return { id: `reference:${type}:${entryId}`, type, entryId, title, summary, image, facts, body: '', embeds: [], aliases: [] }
+    return { id: `reference:${type}:${entryId}`, type, entryId, title, summary, image, facts, body: '', embeds: [],
+      aliases: previousNames(timeline, cardSections[type], entryId) }
   }
   return [
     ...(timeline?.items ?? []).map(item => card('item', item.id, item.title, item.summary, item.image || item.gallery?.[0]?.image,

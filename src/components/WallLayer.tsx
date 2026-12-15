@@ -9,7 +9,7 @@ import { t } from '../i18n'
 export type Note = Extract<WallObject, { kind: 'note' }>
 export type Ruler = { start: Point; end: Point }
 export type WallCharacterLookup = (worldId: string, id: string) => TimelineCharacter | undefined
-export type WallCardLookup = (key: string) => MiniCardPreview | undefined
+export type WallCardLookup = (key: string) => MiniCardPreview & { linkOnly?: boolean } | undefined
 
 const Shape = memo(function Shape({ item, selected, findCharacter, findCard, onRemove }: {
   item: WallObject; selected: boolean; findCharacter?: WallCharacterLookup; findCard?: WallCardLookup; onRemove?: (id: string) => void
@@ -28,7 +28,7 @@ const Shape = memo(function Shape({ item, selected, findCharacter, findCard, onR
     const width = item.width ?? wallCardWidth
     const character = item.kind === 'character' ? findCharacter?.(item.character.worldId, item.character.id) : undefined
     const linked = item.kind === 'link' ? findCard?.(item.link.key) : undefined
-    const mini = Boolean(character || linked)
+    const mini = Boolean(character || (linked && !linked.linkOnly))
     const preview = character ? characterMiniCard(character) : linked ?? (item.kind === 'character'
       ? { title: item.character.name } : { title: item.link.name, summary: item.link.summary })
     const height = mini ? Math.max(112, width * 1.4) : item.kind === 'link' ? 96 : Math.max(32, width * 74 / wallCardWidth)

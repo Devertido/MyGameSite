@@ -60,13 +60,6 @@
 .atlas-home-workspace .workspace-pane-body > .atlas-home-catalog {
   padding: clamp(10px, 2vw, 22px);
 }
-.atlas-home-catalog-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 8px 12px;
-}
-.atlas-home-catalog-controls label { display: grid; gap: 4px; font-size: .875rem; }
 .atlas-home-catalog-list { width: 100%; border-collapse: collapse; margin-top: 16px; }
 .atlas-home-catalog-list th {
   padding: 8px;

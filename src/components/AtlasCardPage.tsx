@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { cardMentions, cardTypeName, type AtlasCard } from '../domain/atlasCards'
 import { referenceHref } from '../domain/atlasRoute'
-import { cardSections, type MiniCardPreview } from '../domain/referenceCards'
+import { cardSections, findLinkedCard, type MiniCardPreview } from '../domain/referenceCards'
 import { WikiCardPreview } from './WikiCardPreview'
 import { t } from '../i18n'
 import './AtlasCardPage.css'
@@ -27,7 +27,8 @@ export function AtlasCardPage({ card, cards, onSave, onOpen }: {
       ? <CardMention key={index} label={part.text} card={part.card} onOpen={onOpen} />
       : <Fragment key={index}>{part.text}</Fragment>)
   }
-  const candidates = cards.filter(item => item.id !== card.id && !card.embeds.includes(item.id))
+  const embedded = card.embeds.map(id => findLinkedCard(cards, id))
+  const candidates = cards.filter(item => item.id !== card.id && !embedded.includes(item))
 
   const previews = new Map(cards.map(item => [item.id, { ...item, summary: item.summary || t(cardTypeName(item.type)) }]))
   return <article className="atlas-card-page" aria-label={card.title || t('Создать карточку')}>
@@ -50,9 +51,9 @@ export function AtlasCardPage({ card, cards, onSave, onOpen }: {
       {card.body && <div className="atlas-card-body">{linkedText(card.body)}</div>}
       {card.embeds.length > 0 && <section className="atlas-card-embeds" aria-label={t('Вставленные карточки')}>
         {card.embeds.flatMap(id => {
-          const item = cards.find(candidate => candidate.id === id)
+          const item = findLinkedCard(cards, id)
           if (!item) return []
-          return <button key={id} type="button" className="atlas-compact-card" onClick={() => onOpen(id)}>
+          return <button key={id} type="button" className="atlas-compact-card" onClick={() => onOpen(item.id)}>
             <small>{t(cardTypeName(item.type))}</small><strong>{item.title}</strong>
             {item.summary && <span>{item.summary}</span>}
           </button>

@@ -1,10 +1,12 @@
 export const appearanceKey = 'arena-atlas:home:appearance:v1'
-export const backgrounds = [['light', 'Светлый градиент'], ['dark', 'Тёмный градиент'], ['plain', 'Однотонный фон']] as const
-export const panelStyles = [['glass', 'Полупрозрачные панели'], ['light', 'Светлые панели'], ['dark', 'Тёмные панели']] as const
+export const themePresets = [['gallery', 'Галерея'], ['graphite', 'Графит'], ['forest', 'Чаща'], ['frost', 'Иней'], ['ember', 'Угли']] as const
+export const backgrounds = [['light', 'Светлый градиент'], ['dark', 'Тёмный градиент'], ['plain', 'Однотонный фон'], ...themePresets] as const
+export const panelStyles = [['glass', 'Полупрозрачные панели'], ['light', 'Светлые панели'], ['dark', 'Тёмные панели'], ...themePresets] as const
 export type Appearance = {
   background: typeof backgrounds[number][0]
   panels: typeof panelStyles[number][0]
   wallTheme: 'light' | 'dark'
+  catalogView?: 'grid' | 'list'
 }
 
 export function parseAppearance(raw: string): Appearance {
@@ -14,7 +16,8 @@ export function parseAppearance(raw: string): Appearance {
   const wallTheme = saved?.wallTheme ?? (panels === 'dark' ? 'dark' : 'light')
   if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !background || !panels
     || (wallTheme !== 'light' && wallTheme !== 'dark')) throw new Error('Не удалось прочитать оформление.')
-  return { background, panels, wallTheme }
+  if (saved.catalogView !== undefined && !['grid', 'list'].includes(saved.catalogView)) throw new Error('Неизвестный вид справочника.')
+  return { background, panels, wallTheme, ...(saved.catalogView ? { catalogView: saved.catalogView } : {}) }
 }
 
 export function readAppearance(): Appearance {

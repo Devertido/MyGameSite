@@ -170,6 +170,12 @@ function parseTimeline(value: unknown): Timeline | null {
   const locationIds = new Set(timeline.locations?.map(({ id }) => id))
   if (timeline.organizations?.some(({ locationIds: linked }) => linked?.some((id) => !locationIds.has(id)))) return null
 
+  if (value.cardAliases !== undefined) {
+    if (!Array.isArray(value.cardAliases) || !value.cardAliases.every(entry => entry &&
+      typeof entry.section === 'string' && typeof entry.id === 'string' && Array.isArray(entry.names) &&
+      entry.names.every((name: unknown) => typeof name === 'string' && name.trim()))) return null
+    timeline.cardAliases = value.cardAliases
+  }
   if ('lore' in value) {
     if (!validLore(value.lore, timeline)) return null
     timeline.lore = value.lore

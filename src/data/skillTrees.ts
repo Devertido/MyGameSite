@@ -1,3 +1,9 @@
+export const skillThemes = { forest: 'Чаща', frost: 'Иней', ember: 'Угли' } as const
+export type SkillTheme = keyof typeof skillThemes
+export const skillIcons = ['Сокол', 'Сапог', 'Соколиный глаз', 'Компас', 'Листья', 'Лук', 'Капюшон', 'След',
+  'Олень', 'Горы', 'Пламя', 'Снежинка', 'Молния', 'Щит', 'Луна', 'Книга'] as const
+export const sceneArt = ['У моста', 'Ворота', 'Монеты', 'Лагерь'] as const
+
 export type SkillNode = {
   id: string
   name: string
@@ -7,9 +13,17 @@ export type SkillNode = {
   cost: number
   links?: string[]
   scene?: 'scene' | 'choice' | 'outcome'
+  position?: { x: number; y: number }
+  icon?: number
+  art?: number
+  image?: string
+  participants?: string[]
+  lines?: string[]
+  tags?: string[]
+  choices?: { target: string; label: string }[]
 }
 
-export type SkillTree = { id: string; name: string; nodes: SkillNode[]; kind?: 'story' }
+export type SkillTree = { id: string; name: string; nodes: SkillNode[]; kind?: 'story'; theme?: SkillTheme }
 
 export const skillTreesKey = 'arena-atlas:home:skill-trees:v1'
 
@@ -64,7 +78,16 @@ function validNode(node: SkillNode, story: boolean) {
   if (!node || typeof node.id !== 'string' || !node.id || typeof node.name !== 'string'
     || typeof node.description !== 'string' || typeof node.parentId !== 'string'
     || !Number.isSafeInteger(node.level) || node.level < 1 || !Number.isSafeInteger(node.cost) || node.cost < 0) return false
-  if (!story) return node.links === undefined && node.scene === undefined
+  if (node.image !== undefined && (typeof node.image !== 'string' || node.image.length > 450000 ||
+    !/^data:image\/(png|webp|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(node.image))) return false
+  if (!story) return node.links === undefined && node.scene === undefined && node.position === undefined &&
+    (node.icon === undefined || Number.isInteger(node.icon) && !!skillIcons[node.icon])
+  if (node.art !== undefined && (!Number.isInteger(node.art) || !sceneArt[node.art])) return false
+  if (![node.participants, node.lines, node.tags].every(items => items === undefined ||
+    Array.isArray(items) && items.every(text => typeof text === 'string'))) return false
+  if (node.choices !== undefined && !(Array.isArray(node.choices) && node.choices.every(choice =>
+    choice && typeof choice.target === 'string' && typeof choice.label === 'string'))) return false
+  if (node.position !== undefined && (!node.position || !Number.isFinite(node.position.x) || !Number.isFinite(node.position.y))) return false
   return !node.parentId && (node.scene === undefined || ['scene', 'choice', 'outcome'].includes(node.scene))
     && (node.links === undefined || Array.isArray(node.links) && node.links.every(id => typeof id === 'string')
       && new Set(node.links).size === node.links.length)
@@ -72,6 +95,7 @@ function validNode(node: SkillNode, story: boolean) {
 
 function validateTree(tree: SkillTree) {
   if (!tree || typeof tree.id !== 'string' || !tree.id || typeof tree.name !== 'string'
+    || (tree.theme !== undefined && !Object.hasOwn(skillThemes, tree.theme))
     || (tree.kind !== undefined && tree.kind !== 'story') || !Array.isArray(tree.nodes)
     || !tree.nodes.every(node => validNode(node, tree.kind === 'story'))
     || new Set(tree.nodes.map(node => node.id)).size !== tree.nodes.length) {

@@ -13,7 +13,7 @@
   position: fixed;
   inset: 0;
   isolation: isolate;
-  overflow: hidden;
+  overflow: clip;
   background: #f6f7f0;
   color: var(--home-ink);
   cursor: auto;
@@ -259,12 +259,16 @@
 #atlas-home-object-tree li { display: flex; gap: 7px; padding: 5px 2px; align-items: start; font-size: .875rem; }
 #atlas-home-object-tree li svg { width: 16px; height: 16px; margin-top: 2px; color: #526c5e; }
 #atlas-home-object-tree li span { min-width: 0; overflow-wrap: anywhere; }
-.atlas-home-rail .atlas-home-wall-rename {
+#atlas-home-object-tree .atlas-home-card-row { min-width: 0; }
+.atlas-home-rail .atlas-home-object-rename {
   align-self: center;
   flex: 0 0 24px;
   width: 24px;
   height: 24px;
   padding: 0;
+}
+@media (hover: hover) {
+  #atlas-home-object-tree li:not(:hover, :focus-within) > .atlas-home-object-rename { opacity: .42; }
 }
 #atlas-home-object-tree .atlas-home-folder-branch { display: block; position: relative; }
 .atlas-home-folder-branch summary {

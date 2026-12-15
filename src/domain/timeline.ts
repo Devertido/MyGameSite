@@ -10,6 +10,7 @@ export type GalleryImage = { image: string; caption: string }
 export type EntryMetadata = { status?: EntryStatus; gallery?: GalleryImage[] }
 
 export type Timeline = {
+  cardAliases?: { section: string; id: string; names: string[] }[]
   lore?: WorldLore
   name: string
   startYear: number

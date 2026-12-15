@@ -7,6 +7,20 @@ import { currentPaneItem, type PaneDirection, type PaneItem, type PaneLayout, ty
 type Area = { x: number; y: number; width: number; height: number }
 const tabDragType = 'application/x-atlas-tab'
 
+function revealActiveTab(tab: HTMLDivElement | null) {
+  const strip = tab?.parentElement
+  if (!tab || !strip) return
+  const resize = new ResizeObserver(() => {
+    const area = strip.getBoundingClientRect()
+    const item = tab.getBoundingClientRect()
+    if (item.left < area.left || item.width > area.width) strip.scrollLeft += item.left - area.left
+    else if (item.right > area.right) strip.scrollLeft += item.right - area.right
+  })
+  resize.observe(strip)
+  resize.observe(tab)
+  return () => resize.disconnect()
+}
+
 export function WorkspacePanes({ layout, active, label, render, onActivate, onSplit, onClose, onResize,
   onNewTab, onSelectTab, onCloseTab, onMoveTab, onRenameTab, onDragOver, onDrop, hideEmptyTabs = false }: {
   layout: PaneLayout
@@ -77,6 +91,7 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
               const accessibleTitle = tabTitle || t('Новая вкладка')
               const editing = renaming?.pane === node.id && renaming.tab === tab.id
               return <div className="workspace-tab" key={tab.id} data-selected={node.activeTab === tab.id}
+                ref={hideEmptyTabs && node.activeTab === tab.id ? revealActiveTab : undefined}
                 draggable={!editing} onDragStart={event => {
                   event.dataTransfer.setData(tabDragType, `${node.id} ${tab.id}`)
                   event.dataTransfer.effectAllowed = 'move'
