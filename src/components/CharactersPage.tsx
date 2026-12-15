@@ -26,9 +26,10 @@ const columns = [
 
 const characterCollator = new Intl.Collator('ru', { sensitivity: 'base', numeric: true })
 
-export function CharactersPage({ timeline, save, characterId, familyOpen }: {
+export function CharactersPage({ timeline, save, characterId, familyOpen, onOpenCharacter }: {
   characterId?: string
   familyOpen?: boolean
+  onOpenCharacter?: (id: string) => void
   timeline: Timeline
   save: (characters: TimelineCharacter[]) => void
 }) {
@@ -38,6 +39,7 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
   const [deleting, setDeleting] = useState<TimelineCharacter | null>(null)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
+  const [showFamily, setShowFamily] = useState(false)
   const [sort, setSort] = useState<{ key: typeof columns[number]['key']; descending: boolean }>({
     key: 'name', descending: false,
   })
@@ -75,8 +77,7 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
 
   return (
     <main className="section-page atlas-characters-page">
-      <h1>{t("Персонажи")}</h1>
-      <p>{timeline.name}</p>
+      {!onOpenCharacter && <><h1>{t("Персонажи")}</h1><p>{timeline.name}</p></>}
       {draft !== null && (
         <CharacterEditor timeline={timeline} original={original} save={save} cancel={cancel} />
       )}
@@ -112,7 +113,10 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
                       {character.color && <span className="atlas-color" style={{ backgroundColor: character.color }} aria-hidden="true" />}
                       <button className="event-action" type="button" disabled={busy} onClick={() => editCharacter(character)} aria-label={t("Редактировать")} title={t("Редактировать")}><EditIcon /></button>
                       <button className="event-action" type="button" disabled={busy} onClick={() => setDeleting(character)} aria-label={t("Удалить персонажа")} title={t("Удалить персонажа")}><TrashIcon /></button>
-                      <button className="family-tree-button" type="button" onClick={() => { window.location.hash = 'characters?character=' + encodeURIComponent(character.id) + '&family=1' }}>{t("Родословная")}</button>
+                      <button className="family-tree-button" type="button" onClick={() => {
+                        if (onOpenCharacter) setShowFamily(true)
+                        else window.location.hash = 'characters?character=' + encodeURIComponent(character.id) + '&family=1'
+                      }}>{t("Родословная")}</button>
                     </div>
                     <h2 className="character-name">{character.name}{character.surname && (
                       <> <span title={surnameTooltip(timeline, character.surname)}>{character.surname}</span></>
@@ -211,7 +215,7 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
             )
           })}
         </ul>
-        <section className="directory-table" aria-labelledby="character-directory-title">
+        {!onOpenCharacter && <section className="directory-table" aria-labelledby="character-directory-title">
           <div className="directory-actions">
           {!deleting && <button type="button" onClick={() => editCharacter('new')}>{t("Добавить персонажа")}</button>}
           </div>
@@ -250,10 +254,11 @@ export function CharactersPage({ timeline, save, characterId, familyOpen }: {
               </tbody>
             </table>
           </div>
-        </section>
+        </section>}
       </div>
-      {familyOpen && selected && <FamilyTree character={selected} characters={characters} onClose={() => {
-        window.location.hash = 'characters?character=' + encodeURIComponent(selected.id)
+      {(familyOpen || showFamily) && selected && <FamilyTree character={selected} characters={characters} onOpenCharacter={onOpenCharacter} onClose={() => {
+        if (onOpenCharacter) setShowFamily(false)
+        else window.location.hash = 'characters?character=' + encodeURIComponent(selected.id)
       }} />}
     </main>
   )

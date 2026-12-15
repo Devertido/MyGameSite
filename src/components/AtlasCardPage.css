@@ -59,15 +59,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 1rem;
+  margin-inline-end: auto;
 }
-.atlas-home-wall > header button {
+.atlas-home-wall > header :is(button, select) {
   flex: none;
   min-height: 28px;
   padding: 3px 8px;
 }
+.atlas-home-wall[data-color-scheme=dark] > header { background: #1f222c; color: #eff1f9; }
+.atlas-home-wall[data-color-scheme=dark] > header :is(button, select) {
+  background: #2b303d;
+  color: inherit;
+  border-color: var(--edge);
+}
+.atlas-home-wall > [role=alert] { position: absolute; z-index: 4; inset: 42px 8px auto; margin: 0; }
 .atlas-home-wall-canvas { position: relative; min-height: 0; }
 .atlas-home-wall .workspace-wall .wall-surface { border: 0; }
 .atlas-home-wall .workspace-wall .wall-toolbar {
+  --toolbar-width: 56px;
   --offset: 8px;
   --tools-left: 8px;
   --reserve: 60px;
@@ -77,10 +86,12 @@
 .atlas-home-wall .workspace-wall[data-narrow=true] .wall-toolbar { --reserve: 108px; }
 .atlas-home-wall .wall-toolbar > :is(#wall-tool-list, .context-actions) {
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
+.atlas-home-wall .wall-toolbar:not(:has([aria-expanded=true])) button { justify-content: center; padding-inline: 0; }
 .atlas-card-actions a { color: var(--home-link); }
 @media (min-width: 760px) {
   .atlas-home:has(#atlas-home-object-tree:not([hidden])) .atlas-card-page {

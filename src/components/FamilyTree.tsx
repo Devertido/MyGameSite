@@ -2,10 +2,11 @@ import { t } from '../i18n.ts'
 import { CreationDialog } from './CreationDialog'
 import type { TimelineCharacter } from '../domain/timeline'
 
-export function FamilyTree({ character, characters, onClose }: {
+export function FamilyTree({ character, characters, onClose, onOpenCharacter }: {
   character: TimelineCharacter
   characters: TimelineCharacter[]
   onClose: () => void
+  onOpenCharacter?: (id: string) => void
 }) {
   const parentIds = character.parentIds ?? []
   const parents = characters.filter(({ id }) => parentIds.includes(id))
@@ -18,7 +19,9 @@ export function FamilyTree({ character, characters, onClose }: {
       <section className="family-generation">
         <h3>{title}</h3>
         {entries.length ? <ul>{entries.map((entry) => (
-          <li key={entry.id}><a href={'#characters?character=' + encodeURIComponent(entry.id) + '&family=1'}>{name(entry)}</a></li>
+          <li key={entry.id}>{onOpenCharacter
+            ? <button type="button" onClick={() => onOpenCharacter(entry.id)}>{name(entry)}</button>
+            : <a href={'#characters?character=' + encodeURIComponent(entry.id) + '&family=1'}>{name(entry)}</a>}</li>
         ))}</ul> : <p>{t("Нет записей.")}</p>}
       </section>
     )

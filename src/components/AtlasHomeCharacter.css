@@ -1,0 +1,4 @@
+.atlas-home-character > header { justify-content: flex-end; }
+.atlas-home-character .atlas-characters-page { margin: 0; padding: 0; max-width: none; }
+.atlas-home-character .atlas-reference-open .directory-layout { grid-template-columns: minmax(0, 1fr); }
+.atlas-home-character .atlas-reference-open .directory-layout > .event-list { min-height: 0; }

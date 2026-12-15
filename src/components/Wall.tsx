@@ -188,9 +188,9 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
   </>
 }
 
-export function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit }: {
+export function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit, showGrid }: {
   settings: WallSettingsProps; project: WallProject; worldId?: string; active: boolean; readOnly: boolean
-  onActivate: () => void; onSplit?: () => void
+  onActivate: () => void; onSplit?: () => void; showGrid?: boolean
 }) {
   const { workspace, layout, setLayout, width, height } = useWallLayout(project.id, !readOnly)
   const [tool, setTool] = useState<WallTool>('pan')
@@ -209,7 +209,7 @@ export function WallWorkspace({ settings, project, worldId, active, readOnly, on
     <WallViewport active={active} activate={onActivate} readOnly={readOnly}
       left={0} center={{ x: width / 2, y: height / 2 }} view={layout.left}
       setView={update => setLayout(state => ({ ...state, left: update(state.left) }))}
-      grid={settings.preferences.wallGrid} axes={settings.preferences.wallAxes}
+      grid={showGrid ?? settings.preferences.wallGrid} axes={settings.preferences.wallAxes}
       wall={wall} tool={readOnly ? 'pan' : tool} edit={edit} onTool={setTool} onSplit={onSplit} modules={modules} />
     {pickCharacter && <WallCharacterPicker worldId={worldId} onClose={() => setPickCharacter(false)} onAdd={character => {
       const { x, y, zoom } = layout.left

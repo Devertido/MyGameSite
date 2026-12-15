@@ -78,7 +78,7 @@
   margin: 0;
   font: 600 clamp(1.15rem, 2.3vw, 1.5rem)/1.2 Georgia, serif;
 }
-.atlas-home svg { width: 20px; height: 20px; flex: none; }
+.atlas-home svg:not(.wall-grid, .wall-layer) { width: 20px; height: 20px; flex: none; }
 .atlas-home-star { display: grid; place-items: center; }
 .atlas-home-star svg { animation: atlas-home-star-turn 1s linear infinite; }
 @keyframes atlas-home-star-turn { to { transform: rotate(360deg); } }

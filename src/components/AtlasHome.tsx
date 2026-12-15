@@ -8,6 +8,9 @@ import { AtlasCardPage } from './AtlasCardPage'
 import type { WallSettingsProps } from './WallSettings'
 import { createWallProject, deleteWallProject, listWallProjects } from '../data/wallProjects'
 import { readWallVaults, saveWallVaults } from '../data/wallVaults'
+import { readReference, writeReference } from '../data/referenceStorage'
+import { withTimelineCharacters } from '../domain/timelineCharacters'
+import type { TimelineCharacter } from '../domain/timeline'
 import { HomeFolderSettings } from './HomeFolderSettings'
 import { defaultFolderColor, deleteHomeFolder, moveHomeObject, readHomeFolders, saveHomeFolder, updateHomeFolders, type HomeFolder } from '../domain/homeFolders'
 import './AtlasHome.css'
@@ -20,18 +23,21 @@ const folderDragType = 'application/x-atlas-home-folder'
 const objectDragType = 'application/x-atlas-home-object'
 const homeWallVault = 'atlas-home'
 const HomeWall = lazy(() => import('./Wall').then(module => ({ default: module.WallWorkspace })))
+const HomeCharacter = lazy(() => import('./AtlasHomeCharacter').then(module => ({ default: module.AtlasHomeCharacter })))
 const appearanceKey = 'arena-atlas:home:appearance:v1'
 const backgrounds = [['light', 'Светлый градиент'], ['dark', 'Тёмный градиент'], ['plain', 'Однотонный фон']] as const
 const panelStyles = [['glass', 'Полупрозрачные панели'], ['light', 'Светлые панели'], ['dark', 'Тёмные панели']] as const
-type Appearance = { background: typeof backgrounds[number][0]; panels: typeof panelStyles[number][0] }
-const defaultAppearance: Appearance = { background: 'light', panels: 'glass' }
+type Appearance = { background: typeof backgrounds[number][0]; panels: typeof panelStyles[number][0]; wallTheme: 'light' | 'dark' }
+const defaultAppearance: Appearance = { background: 'light', panels: 'glass', wallTheme: 'light' }
 
 function readAppearance(): Appearance {
   try {
     const saved = JSON.parse(localStorage.getItem(appearanceKey) ?? '{}')
+    const panels = panelStyles.find(([id]) => id === saved?.panels)?.[0] ?? defaultAppearance.panels
     return {
       background: backgrounds.find(([id]) => id === saved?.background)?.[0] ?? defaultAppearance.background,
-      panels: panelStyles.find(([id]) => id === saved?.panels)?.[0] ?? defaultAppearance.panels,
+      panels,
+      wallTheme: saved?.wallTheme === 'dark' || saved?.wallTheme === 'light' ? saved.wallTheme : panels === 'dark' ? 'dark' : 'light',
     }
   } catch { return defaultAppearance }
 }
@@ -63,6 +69,10 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     try { return readAtlasCards() } catch { return [] }
   })
   const [activeCard, setActiveCard] = useState<string | null>(null)
+  const [reference, setReference] = useState(() => {
+    try { return readReference() } catch { return null }
+  })
+  const [characterId, setCharacterId] = useState<string | null>(null)
   const [walls, setWalls] = useState(() => {
     try {
       const ids = readWallVaults().vaults.find(vault => vault.id === homeWallVault)?.wallIds
@@ -74,17 +84,50 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   const [newCard, setNewCard] = useState<AtlasCard | null>(null)
   const card = newCard ?? cards.find(item => item.id === activeCard)
   const wall = walls.find(item => item.id === activeWall)
+  const characterCards: AtlasCard[] = (reference?.characters ?? []).map(item => ({
+    id: 'character:' + item.id, type: 'character',
+    title: [item.name, item.surname].filter(Boolean).join(' '),
+    summary: item.description, body: item.biography ?? '', aliases: [], embeds: [],
+  }))
 
   function openCard(id: string) {
+    if (id.startsWith('character:')) {
+      openCharacter(id.slice('character:'.length))
+      return
+    }
+    setCharacterId(null)
     setActiveWall(null)
     setNewCard(null)
     setActiveCard(id)
   }
 
   function openWall(id: string) {
+    setCharacterId(null)
     setNewCard(null)
     setActiveCard(null)
     setActiveWall(id)
+  }
+
+  function openCharacter(id: string) {
+    setActiveCard(null)
+    setNewCard(null)
+    setActiveWall(null)
+    setCharacterId(id)
+  }
+
+  function saveCharacters(characters: TimelineCharacter[]) {
+    const latest = readReference()
+    if (JSON.stringify(latest.characters ?? []) !== JSON.stringify(reference?.characters ?? [])) {
+      throw new Error(t('Список персонажей изменился. Заново откройте Атлас перед сохранением.'))
+    }
+    const next = withTimelineCharacters(latest, characters)
+    writeReference(next)
+    setReference(next)
+    if (characterId === 'new') {
+      const created = characters.at(-1)
+      if (created) openCharacter(created.id)
+      setTreeOpen(true)
+    } else if (!characters.some(item => item.id === characterId)) setCharacterId(null)
   }
 
   const objects = [
@@ -92,6 +135,9 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       active: item.id === activeWall, open: () => openWall(item.id) })),
     ...cards.map(item => ({ key: 'card:' + item.id, name: item.title, icon: 'book' as const,
       active: item.id === activeCard, open: () => openCard(item.id) })),
+    ...(reference?.characters ?? []).map(item => ({ key: 'character:' + item.id,
+      name: [item.name, item.surname].filter(Boolean).join(' '), icon: 'person' as const,
+      active: item.id === characterId, open: () => openCharacter(item.id) })),
   ]
   const groupedObjects = new Set(folders.flatMap(folder => folder.objects ?? []))
 
@@ -209,25 +255,44 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
           popoverTargetAction="hide" aria-label={t('Закрыть')}>×</button>
       </header>
       <ul>{atlasCardTypes.map(([type, label]) => <li key={type}>
-        <button type="button" onClick={event => {
+        <button type="button" disabled={type === 'character' && !reference} onClick={event => {
           event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
+          if (type === 'character') {
+            openCharacter('new')
+            return
+          }
+          setCharacterId(null)
           setActiveWall(null)
           setNewCard({ id: crypto.randomUUID(), type, title: '', summary: '', body: '', embeds: [], aliases: [] })
         }}>{t(label)}</button>
       </li>)}</ul>
+      {!reference && <p role="alert">{t('Не удалось прочитать справочник.')}</p>}
     </section>
-    {card && <AtlasCardPage key={card.id} card={card} cards={cards} creating={!!newCard} onOpen={openCard}
+    {reference && characterId && <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}>
+      <HomeCharacter timeline={reference} id={characterId} onSave={saveCharacters} onOpen={openCharacter}
+        onClose={() => setCharacterId(current => characterId === current ? null : current)} />
+    </Suspense>}
+    {card && <AtlasCardPage key={card.id} card={card} cards={[...cards, ...characterCards]} creating={!!newCard} onOpen={openCard}
       onClose={() => { setNewCard(null); setActiveCard(null) }}
       onSave={next => {
         setCards(saveAtlasCard(next))
         setTreeOpen(true)
         openCard(next.id)
       }} />}
-    {wall && <section className="atlas-card-page atlas-wall atlas-home-wall" data-color-scheme={appearance.panels === 'dark' ? 'dark' : 'light'}>
-      <header><h2>{wall.name}</h2><button type="button" onClick={() => setActiveWall(null)}>{t('Закрыть')}</button></header>
+    {wall && <section className="atlas-card-page atlas-wall atlas-home-wall" data-color-scheme={appearance.wallTheme}>
+      <header>
+        <h2>{wall.name}</h2>
+        <select aria-label={t('Тема стены')} value={appearance.wallTheme} onChange={event =>
+          changeAppearance({ ...appearance, wallTheme: event.currentTarget.value === 'dark' ? 'dark' : 'light' })}>
+          <option value="light">{t('Светлая стена')}</option>
+          <option value="dark">{t('Тёмная стена')}</option>
+        </select>
+        <button type="button" onClick={() => setActiveWall(null)}>{t('Закрыть')}</button>
+      </header>
+      {appearanceError && <p role="alert">{t('Не удалось сохранить настройку браузера. Она будет действовать до закрытия страницы.')}</p>}
       <div className="atlas-home-wall-canvas">
         <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}>
-          <HomeWall key={wall.id} settings={settings} project={wall} active readOnly={false} onActivate={() => {}} />
+          <HomeWall key={wall.id} settings={settings} project={wall} active readOnly={false} showGrid onActivate={() => {}} />
         </Suspense>
       </div>
     </section>}

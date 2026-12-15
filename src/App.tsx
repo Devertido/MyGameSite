@@ -13,6 +13,7 @@ import { WikiLinksProvider } from './components/WikiText'
 import { TimelineScale } from './components/TimelineScale'
 import { LorePage } from './components/LorePage'
 import { removeMissingLoreLinks } from './domain/lore'
+import { withTimelineCharacters } from './domain/timelineCharacters'
 import { readReference, writeReference, referenceId } from './data/referenceStorage'
 import { loadWorldLibrary, notifyWorldLibrary } from './data/worldLibrary'
 import { validateCalendarEra } from './domain/calendarYear'
@@ -257,37 +258,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
   }
 
   function saveCharacters(characters: TimelineCharacter[]) {
-    const ids = new Set(characters.map(({ id }) => id))
-    saveSelectedContent((timeline) => ({
-      ...timeline,
-      characters: characters.map((character) => ({
-        ...character,
-        parentIds: character.parentIds?.filter((id) => ids.has(id)),
-        loverIds: character.loverIds?.filter((id) => ids.has(id)),
-        spouseId: character.spouseId && ids.has(character.spouseId) ? character.spouseId : undefined,
-      })),
-      chronicles: timeline.chronicles?.map((entry) => ({
-        ...entry,
-        characterIds: entry.characterIds?.filter((id) => ids.has(id)),
-      })),
-      items: timeline.items?.map((entry) => entry.ownerId && !ids.has(entry.ownerId)
-        ? { ...entry, ownerId: undefined }
-        : entry),
-      organizations: timeline.organizations?.map((organization) => ({
-        ...organization,
-        memberIds: organization.memberIds.filter((id) => ids.has(id)),
-      })),
-      events: timeline.events?.map((event) => event.characterIds
-        ? {
-          ...event,
-          characterIds: event.characterIds.filter((id) => ids.has(id)),
-          sides: event.sides?.map((side) => ({
-            ...side,
-            characterIds: side.characterIds.filter((id) => ids.has(id)),
-          })),
-        }
-        : event),
-    }))
+    saveSelectedContent(timeline => withTimelineCharacters(timeline, characters))
   }
 
   function addMonth() {
