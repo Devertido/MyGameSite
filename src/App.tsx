@@ -656,7 +656,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
 
   return (
     <StatusFilter.Provider value="all">
-      <WikiLinksProvider timeline={selected?.timeline}>{renderPage()}</WikiLinksProvider>
+      <WikiLinksProvider timeline={selected?.timeline} miniCards={Boolean(embeddedReference)}>{renderPage()}</WikiLinksProvider>
     </StatusFilter.Provider>
   )
 }

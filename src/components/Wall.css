@@ -410,13 +410,23 @@
 .wall-ruler line { stroke: #ffdb90; stroke-width: 2; stroke-dasharray: 5 3; }
 .wall-ruler text { font: 600 14px system-ui; fill: #ffdb90; stroke: #15171e; stroke-width: 5; paint-order: stroke; }
 .wall-editor::backdrop { background: #070911aa; }
+.atlas-wall .wall-editor {
+  --wall-editor-input: #15171e;
+  color: #eff1f9;
+  color-scheme: dark;
+}
+.atlas-wall[data-color-scheme=light] .wall-editor {
+  --wall-editor-input: #fff;
+  color: #202b3f;
+  color-scheme: light;
+}
 .wall-editor label { font-weight: 600; }
-.wall-editor textarea {
+.atlas-wall .wall-editor textarea {
   display: block;
   margin: 12px 0;
   resize: vertical;
   width: 100%;
-  background: #15171e;
+  background: var(--wall-editor-input);
   border: 1px solid var(--edge);
   border-radius: 7px;
   padding: 10px;

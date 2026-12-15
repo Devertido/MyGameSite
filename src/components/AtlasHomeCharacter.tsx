@@ -1,6 +1,7 @@
 import type { Timeline, TimelineCharacter } from '../domain/timeline'
 import { CharacterEditor } from './CharacterEditor'
 import { CharactersPage } from './CharactersPage'
+import { WikiLinksProvider } from './WikiText'
 import './CharacterNameField.css'
 import '../Study.css'
 import './AtlasHomeCharacter.css'
@@ -17,7 +18,9 @@ export function AtlasHomeCharacter({ timeline, id, onSave, onOpen, onClose }: {
   }
   return <section className="atlas-card-page atlas-home-character">
     <div className="atlas-reference-open">
-      <CharactersPage key={id} timeline={timeline} characterId={id} save={onSave} onOpenCharacter={onOpen} />
+      <WikiLinksProvider timeline={timeline} miniCards>
+        <CharactersPage key={id} timeline={timeline} characterId={id} save={onSave} onOpenCharacter={onOpen} />
+      </WikiLinksProvider>
     </div>
   </section>
 }

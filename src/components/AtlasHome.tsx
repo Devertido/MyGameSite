@@ -14,7 +14,7 @@ import { loadTimelines } from '../data/timelineStorage'
 import { worldLibraryEvent } from '../data/worldLibrary'
 import { withTimelineCharacters } from '../domain/timelineCharacters'
 import type { Timeline, TimelineCharacter } from '../domain/timeline'
-import { cardSections, referenceCards, type ReferenceCardType } from '../domain/referenceCards'
+import { cardSections, characterMiniCard, referenceCards, type MiniCardPreview, type ReferenceCardType } from '../domain/referenceCards'
 import { HomeFolderSettings } from './HomeFolderSettings'
 import { defaultFolderColor, deleteHomeFolder, moveHomeObject, readHomeFolders, saveHomeFolder, updateHomeFolders, type HomeFolder } from '../domain/homeFolders'
 import { WorkspacePanes } from './WorkspacePanes'
@@ -108,9 +108,9 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   const activeItem = currentPaneItem(findPane(layout, activePane))
   const [wallError, setWallError] = useState('')
   const records = referenceCards(reference)
-  const characterCards: AtlasCard[] = (reference?.characters ?? []).map(item => ({
+  const characterCards: (AtlasCard & MiniCardPreview)[] = (reference?.characters ?? []).map(item => ({
+    ...characterMiniCard(item),
     id: 'character:' + item.id, type: 'character',
-    title: [item.name, item.surname].filter(Boolean).join(' '),
     summary: item.description, body: item.biography ?? '', aliases: [], embeds: [],
   }))
 

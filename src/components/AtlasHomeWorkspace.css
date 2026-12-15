@@ -52,15 +52,24 @@
   gap: 8px 12px;
 }
 .atlas-home-catalog-controls label { display: grid; gap: 4px; font-size: .875rem; }
-.atlas-home-catalog-list { list-style: none; margin: 16px 0 0; padding: 0; }
-.atlas-home-catalog-list li { border-bottom: 1px solid var(--home-edge); }
+.atlas-home-catalog-list { width: 100%; border-collapse: collapse; margin-top: 16px; }
+.atlas-home-catalog-list th {
+  padding: 8px;
+  background: var(--home-hover);
+  color: var(--home-ink);
+  text-align: start;
+}
+.atlas-home-catalog-list :is(th, td):last-child:not([colspan]) { text-align: end; }
+.atlas-home-catalog-list td { border-bottom: 1px solid var(--home-edge); padding: 0 8px; }
+.atlas-home-catalog-list td[colspan] { padding-block: 8px; }
+.atlas-home-catalog-list tr:has(button:is(:hover, :focus-visible)) { background: var(--home-hover); }
 .atlas-home-catalog-list button {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 9px;
   width: 100%;
-  padding: 8px;
+  padding: 8px 0;
   border: 0;
   background: transparent;
   text-align: start;

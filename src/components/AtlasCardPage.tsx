@@ -1,23 +1,19 @@
-import { Fragment, useId, useState } from 'react'
+import { Fragment, useState } from 'react'
 import { cardMentions, cardTypeName, type AtlasCard } from '../domain/atlasCards'
 import { referenceHref } from '../domain/atlasRoute'
-import { cardSections } from '../domain/referenceCards'
+import { cardSections, type MiniCardPreview } from '../domain/referenceCards'
+import { WikiCardPreview } from './WikiCardPreview'
 import { t } from '../i18n'
 import './AtlasCardPage.css'
 
 function CardMention({ label, card, onOpen }: { label: string; card: AtlasCard; onOpen: (id: string) => void }) {
-  const id = useId()
   return <span className="atlas-card-mention">
-    <button type="button" aria-describedby={id} onClick={() => onOpen(card.id)}>{label}</button>
-    <span className="atlas-card-tip" role="tooltip" id={id}>
-      <small>{t(cardTypeName(card.type))}</small><strong>{card.title}</strong>
-      {card.summary && <span>{card.summary}</span>}
-    </span>
+    <button type="button" data-card-preview={card.id} onClick={() => onOpen(card.id)}>{label}</button>
   </span>
 }
 
 export function AtlasCardPage({ card, cards, onSave, onOpen }: {
-  card: AtlasCard; cards: AtlasCard[]
+  card: AtlasCard; cards: (AtlasCard & MiniCardPreview)[]
   onSave: (card: AtlasCard) => void; onOpen: (id: string) => void
 }) {
   const [editing, setEditing] = useState(false)
@@ -33,7 +29,9 @@ export function AtlasCardPage({ card, cards, onSave, onOpen }: {
   }
   const candidates = cards.filter(item => item.id !== card.id && !card.embeds.includes(item.id))
 
+  const previews = new Map(cards.map(item => [item.id, { ...item, summary: item.summary || t(cardTypeName(item.type)) }]))
   return <article className="atlas-card-page" aria-label={card.title || t('Создать карточку')}>
+    <WikiCardPreview previews={previews}>
     {editing ? <form className="atlas-card-form" onSubmit={event => {
       event.preventDefault()
       const data = new FormData(event.currentTarget)
@@ -77,5 +75,6 @@ export function AtlasCardPage({ card, cards, onSave, onOpen }: {
       </div>
     </>}
     {error && <p className="atlas-card-error" role="alert">{t(error)}</p>}
+    </WikiCardPreview>
   </article>
 }

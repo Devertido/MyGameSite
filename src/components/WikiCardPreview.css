@@ -1,0 +1,12 @@
+.wiki-mini-preview {
+  position: fixed;
+  z-index: 10000;
+  width: min(190px, calc(100vw - 24px));
+  height: min(266px, calc(100dvh - 24px));
+  pointer-events: none;
+  font: 400 14px/1.25 system-ui, sans-serif;
+}
+.wiki-mini-preview .wall-character-card {
+  box-sizing: border-box;
+  box-shadow: 0 8px 24px #0005;
+}

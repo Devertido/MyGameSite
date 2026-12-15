@@ -2,8 +2,8 @@ import { memo, useEffect, useRef, useState } from 'react'
 import type { Point, WallView } from '../domain/wall'
 import { wallCardWidth, type WallObject } from '../domain/wallObjects'
 import type { TimelineCharacter } from '../domain/timeline'
-import type { MiniCardPreview } from '../domain/referenceCards'
-import { ClassIcon } from './ClassIcon'
+import { characterMiniCard, type MiniCardPreview } from '../domain/referenceCards'
+import { MiniCard } from './MiniCard'
 import { t } from '../i18n'
 
 export type Note = Extract<WallObject, { kind: 'note' }>
@@ -29,33 +29,12 @@ const Shape = memo(function Shape({ item, selected, findCharacter, findCard, onR
     const character = item.kind === 'character' ? findCharacter?.(item.character.worldId, item.character.id) : undefined
     const linked = item.kind === 'link' ? findCard?.(item.link.key) : undefined
     const mini = Boolean(character || linked)
-    const name = character ? [character.name, character.surname].filter(Boolean).join(' ')
-      : item.kind === 'character' ? item.character.name : linked?.title ?? item.link.name
-    const facts: MiniCardPreview['facts'] = character ? [
-      ['Пол', character.sex || '—'], ['Уровень', character.level ?? '—'],
-      ['Класс', character.characterClass || '—'], ['Раса', character.race || '—'],
-    ] : linked?.facts?.filter(([, value]) => value != null && value !== '') ?? []
-    const image = character?.portrait || linked?.image
-    const summary = linked?.summary ?? (item.kind === 'link' ? item.link.summary : '')
+    const preview = character ? characterMiniCard(character) : linked ?? (item.kind === 'character'
+      ? { title: item.character.name } : { title: item.link.name, summary: item.link.summary })
     const height = mini ? Math.max(112, width * 1.4) : item.kind === 'link' ? 96 : Math.max(32, width * 74 / wallCardWidth)
-    const title = [name, ...facts.map(([label, value]) => t(label) + ': ' + (typeof value === 'string' ? t(value) : value)), summary].filter(Boolean).join('\n')
     return <foreignObject data-wall-id={item.id} transform={placement} width={width} height={height}>
-      <div className={`wall-character-card${item.kind === 'link' && !mini ? ' wall-link-card' : ''}`}
-        data-selected={selected} data-compact={width < 120} data-facts={mini} title={title}>
-        {mini && <strong>{name}</strong>}
-        {(mini || item.kind === 'character') && <div className="wall-character-avatar" aria-hidden="true">
-          {linked?.classIcon ? <ClassIcon id={linked.classIcon} /> : <span>{name[0]?.toLocaleUpperCase()}</span>}
-          {image && <img key={image} src={image} alt="" draggable={false}
-            onError={event => { event.currentTarget.hidden = true }} />}
-        </div>}
-        {remove}
-        {!mini && <strong>{name}</strong>}
-        {facts.length > 0 && <dl>{facts.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>
-          {typeof value === 'string' ? t(value) : value}
-        </dd></div>)}</dl>}
-        {facts.length === 0 && summary && <p className="wall-card-summary">{summary}</p>}
-        {selected && <i className="wall-card-resize" data-wall-card-resize aria-hidden="true" />}
-      </div>
+      <MiniCard preview={preview} compact={width < 120} selected={selected} variant={mini ? 'mini' : item.kind}
+        controls={<>{remove}{selected && <i className="wall-card-resize" data-wall-card-resize aria-hidden="true" />}</>} />
     </foreignObject>
   }
 

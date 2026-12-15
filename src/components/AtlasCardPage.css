@@ -140,22 +140,6 @@
   text-decoration: underline;
   background: transparent;
 }
-.atlas-card-tip {
-  display: none;
-  position: absolute;
-  z-index: 2;
-  inset: auto auto 100% 0;
-  width: min(14rem, 50vw);
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px solid var(--home-edge);
-  background: var(--home-paper);
-  box-shadow: 0 8px 22px #19382721;
-  font-weight: 400;
-  pointer-events: none;
-}
-.atlas-card-tip > * { display: block; }
-.atlas-card-mention:hover .atlas-card-tip, .atlas-card-mention:focus-within .atlas-card-tip { display: block; }
 .atlas-card-embeds { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .atlas-card-page .atlas-compact-card { display: grid; gap: 3px; width: min(100%, 15rem); text-align: left; overflow-wrap: anywhere; }
 .atlas-card-error { color: #9f3328; }

@@ -1,7 +1,7 @@
 import type { AtlasCard, AtlasCardType } from './atlasCards'
 import type { AtlasSection } from './atlasRoute'
 import { glossaryDescription } from './lore.ts'
-import type { Timeline } from './timeline'
+import type { Timeline, TimelineCharacter } from './timeline'
 
 export const cardSections = {
   character: 'characters', ability: 'abilities', item: 'items', spell: 'spells',
@@ -12,6 +12,18 @@ export const cardSections = {
 export type ReferenceCardType = Exclude<AtlasCardType, 'character'>
 export type MiniCardPreview = { title: string; image?: string; classIcon?: string; facts?: ReadonlyArray<readonly [string, string | number | null | undefined]>; summary?: string }
 export type ReferenceCard = AtlasCard & MiniCardPreview & { type: ReferenceCardType; entryId: string }
+
+export function characterMiniCard(character: TimelineCharacter): MiniCardPreview {
+  return {
+    title: [character.name, character.surname].filter(Boolean).join(' '),
+    image: character.portrait,
+    summary: character.description,
+    facts: [
+      ['Пол', character.sex || '—'], ['Уровень', character.level ?? '—'],
+      ['Класс', character.characterClass || '—'], ['Раса', character.race || '—'],
+    ],
+  }
+}
 
 export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
   const lore = timeline?.lore
