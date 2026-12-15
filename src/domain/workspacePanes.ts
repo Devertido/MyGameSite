@@ -1,6 +1,6 @@
 export type PaneDirection = 'right' | 'down'
 export type PaneItem = { kind: 'wall' | 'page' | 'graph' | 'lore'; id: string }
-export type WorkspaceTab = { id: string; item: PaneItem | null }
+export type WorkspaceTab = { id: string; item: PaneItem | null; title?: string }
 export type WorkspacePane = { id: string; tabs: WorkspaceTab[]; activeTab: string }
 export type PaneLayout = WorkspacePane | {
   id: string; direction: PaneDirection; ratio: number; first: PaneLayout; second: PaneLayout
@@ -36,7 +36,12 @@ export function openPaneItem(pane: WorkspacePane, item: PaneItem, id: string, ne
   const existing = pane.tabs.find(tab => tab.item?.kind === item.kind && tab.item.id === item.id)
   if (existing) return { ...pane, activeTab: existing.id }
   if (newTab) return { ...pane, tabs: [...pane.tabs, { id, item }], activeTab: id }
-  return { ...pane, tabs: pane.tabs.map(tab => tab.id === pane.activeTab ? { ...tab, item } : tab) }
+  return { ...pane, tabs: pane.tabs.map(tab => tab.id === pane.activeTab ? { id: tab.id, item } : tab) }
+}
+
+export function renamePaneTab(pane: WorkspacePane, id: string, title: string): WorkspacePane {
+  const name = title.trim().slice(0, 120)
+  return { ...pane, tabs: pane.tabs.map(tab => tab.id === id && tab.item ? { ...tab, title: name || undefined } : tab) }
 }
 
 export function removePaneTab(pane: WorkspacePane, id: string): WorkspacePane {
@@ -89,6 +94,7 @@ export function parsePaneLayout(raw: string): PaneLayout | null {
       const tabs = new Set<string>()
       for (const tab of value.tabs) {
         if (!tab || typeof tab.id !== 'string' || !tab.id || tabs.has(tab.id)
+          || tab.title !== undefined && (typeof tab.title !== 'string' || tab.title.length > 120)
           || tab.item !== null && (!tab.item || typeof tab.item.id !== 'string' || !['wall', 'page', 'graph', 'lore'].includes(tab.item.kind))) return false
         tabs.add(tab.id)
       }

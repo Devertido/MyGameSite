@@ -8,7 +8,7 @@ type Area = { x: number; y: number; width: number; height: number }
 const tabDragType = 'application/x-atlas-tab'
 
 export function WorkspacePanes({ layout, active, label, render, onActivate, onSplit, onClose, onResize,
-  onNewTab, onSelectTab, onCloseTab, onMoveTab, onDragOver, onDrop }: {
+  onNewTab, onSelectTab, onCloseTab, onMoveTab, onRenameTab, onDragOver, onDrop, hideEmptyTabs = false }: {
   layout: PaneLayout
   active: string
   label: (item: PaneItem | null) => string
@@ -21,10 +21,13 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
   onSelectTab: (id: string, tab: string) => void
   onCloseTab: (id: string, tab: string) => void
   onMoveTab: (source: string, tab: string, target: string, before?: string) => void
+  onRenameTab?: (pane: string, tab: string, title: string) => void
   onDragOver: (event: DragEvent<HTMLElement>) => void
   onDrop: (event: DragEvent<HTMLElement>, id: string) => void
+  hideEmptyTabs?: boolean
 }) {
   const [contextTab, setContextTab] = useState<{ pane: string; tab: string } | null>(null)
+  const [renaming, setRenaming] = useState<{ pane: string; tab: string } | null>(null)
   const [dropEdge, setDropEdge] = useState<{ pane: string; direction: PaneDirection } | null>(null)
   const parts: ReactNode[] = []
   function dropTab(event: DragEvent<HTMLElement>, target: string, before?: string) {
@@ -45,8 +48,9 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
     const { x, y, width, height } = area
     if ('tabs' in node) {
       const item = currentPaneItem(node)
-      const title = label(item) || t('Пустое окно')
+      const title = (node.tabs.find(tab => tab.id === node.activeTab)?.title ?? label(item)) || t('Пустое окно')
       const picked = contextTab?.pane === node.id ? contextTab.tab : undefined
+      const renameTarget = node.tabs.find(tab => tab.id === (picked ?? node.activeTab) && tab.item)
       parts.push(<section key={node.id} className="workspace-pane" aria-label={title} data-active={node.id === active}
         data-empty={!item}
         data-drop-edge={dropEdge?.pane === node.id ? dropEdge.direction : undefined}
@@ -68,11 +72,12 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
         }} onDrop={event => { if (!dropTab(event, node.id)) onDrop(event, node.id) }}>
         <header className="workspace-pane-header">
           <div className="workspace-tabs" role="group" aria-label={t('Вкладки окна')}>
-            {node.tabs.map(tab => {
-              const tabTitle = label(tab.item)
+            {(hideEmptyTabs ? node.tabs.filter(tab => tab.item !== null) : node.tabs).map(tab => {
+              const tabTitle = tab.title ?? label(tab.item)
               const accessibleTitle = tabTitle || t('Новая вкладка')
+              const editing = renaming?.pane === node.id && renaming.tab === tab.id
               return <div className="workspace-tab" key={tab.id} data-selected={node.activeTab === tab.id}
-                draggable onDragStart={event => {
+                draggable={!editing} onDragStart={event => {
                   event.dataTransfer.setData(tabDragType, `${node.id} ${tab.id}`)
                   event.dataTransfer.effectAllowed = 'move'
                 }} onDragEnd={() => setDropEdge(null)} onDrop={event => dropTab(event, node.id, tab.id)}
@@ -82,8 +87,18 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
                   if (menu) menu.open = true
                   setContextTab({ pane: node.id, tab: tab.id })
                 }}>
-                <button type="button" className="workspace-tab-title" title={accessibleTitle} aria-label={accessibleTitle}
-                  aria-pressed={node.activeTab === tab.id} onClick={() => onSelectTab(node.id, tab.id)}>{accessibleTitle}</button>
+                {editing ? <input className="workspace-tab-name" aria-label={t('Название вкладки')}
+                  title={t('Enter — сохранить, Esc — отменить')} maxLength={120} defaultValue={tabTitle}
+                  autoFocus onFocus={event => event.currentTarget.select()} onBlur={() => setRenaming(null)}
+                  onKeyDown={event => {
+                    if (event.key !== 'Enter' && event.key !== 'Escape') return
+                    event.preventDefault()
+                    event.stopPropagation()
+                    if (event.key === 'Enter') onRenameTab?.(node.id, tab.id, event.currentTarget.value)
+                    setRenaming(null)
+                  }} /> : <button type="button" className="workspace-tab-title" title={accessibleTitle} aria-label={accessibleTitle}
+                  aria-pressed={node.activeTab === tab.id} onClick={() => onSelectTab(node.id, tab.id)}
+                  onDoubleClick={onRenameTab && tab.item ? () => setRenaming({ pane: node.id, tab: tab.id }) : undefined}>{accessibleTitle}</button>}
                 <button type="button" className="workspace-tab-close" aria-label={`${t('Закрыть вкладку')} «${accessibleTitle}»`}
                   onClick={() => onCloseTab(node.id, tab.id)}>×</button>
               </div>
@@ -94,6 +109,11 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
           <details className="workspace-pane-menu">
             <summary aria-label={t('Действия окна')} title={t('Действия окна')} onClick={() => setContextTab(null)}>⋯</summary>
             <div>
+              {onRenameTab && renameTarget && <button type="button" className="workspace-split-action" onClick={event => {
+                event.currentTarget.closest('details')!.open = false
+                setRenaming({ pane: node.id, tab: renameTarget.id })
+                setContextTab(null)
+              }}><StudyIcon name="pencil" />{t('Переименовать вкладку')}</button>}
               {(['right', 'down'] as const).map(direction => <button key={direction} type="button" onClick={event => {
                 event.currentTarget.closest('details')!.open = false
                 onSplit(node.id, direction, picked)

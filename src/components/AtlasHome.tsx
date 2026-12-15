@@ -18,7 +18,7 @@ import { cardSections, characterMiniCard, referenceCards, type MiniCardPreview, 
 import { HomeFolderSettings } from './HomeFolderSettings'
 import { defaultFolderColor, deleteHomeFolder, moveHomeObject, readHomeFolders, saveHomeFolder, updateHomeFolders, type HomeFolder } from '../domain/homeFolders'
 import { WorkspacePanes } from './WorkspacePanes'
-import { changePane, closePane, currentPaneItem, findPane, makePane, movePaneTab, openPaneItem, removePaneTab, splitPaneLayout, type PaneDirection, type PaneItem, type PaneLayout, type WorkspacePane } from '../domain/workspacePanes'
+import { changePane, closePane, currentPaneItem, findPane, makePane, movePaneTab, openPaneItem, removePaneTab, renamePaneTab, splitPaneLayout, type PaneDirection, type PaneItem, type PaneLayout, type WorkspacePane } from '../domain/workspacePanes'
 import './Wall.css'
 import './AtlasHome.css'
 import './AtlasHomeWorkspace.css'
@@ -304,7 +304,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         </header>
         {appearanceError && <p role="alert">{t('Не удалось сохранить настройку браузера. Она будет действовать до закрытия страницы.')}</p>}
         <div className="atlas-home-wall-canvas">
-          <HomeWall settings={settings} project={wall} worldId={referenceId} active={activePane === pane.id} readOnly={false} showGrid
+          <HomeWall settings={settings} project={wall} worldId={referenceId} active={activePane === pane.id} readOnly={false} showGrid showModules={false}
             findCharacter={(worldId, id) => worldId === referenceId ? reference?.characters?.find(item => item.id === id) : undefined}
             objectDrop={{
               type: objectDragType,
@@ -432,7 +432,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       {!reference && <p role="alert">{t('Не удалось прочитать справочник.')}</p>}
     </section>
     <section className="atlas-home-workspace" aria-label={t('Рабочая область')}>
-      <WorkspacePanes layout={layout} active={activePane} label={documentLabel} render={renderPane}
+      <WorkspacePanes layout={layout} active={activePane} label={documentLabel} render={renderPane} hideEmptyTabs
         onActivate={setActivePane} onSplit={split}
         onClose={id => {
           setLayout(current => closePane(current, id))
@@ -441,11 +441,16 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         onResize={(id, ratio) => setLayout(current => changePane(current, id, node => 'tabs' in node ? node : { ...node, ratio }))}
         onNewTab={id => {
           const tab = crypto.randomUUID()
-          updatePane(id, pane => ({ ...pane, tabs: [...pane.tabs, { id: tab, item: null }], activeTab: tab }))
+          updatePane(id, pane => {
+            const empty = pane.tabs.find(item => item.item === null)
+            return empty ? { ...pane, activeTab: empty.id }
+              : { ...pane, tabs: [...pane.tabs, { id: tab, item: null }], activeTab: tab }
+          })
           setTreeOpen(true)
         }}
         onSelectTab={(id, tab) => updatePane(id, pane => ({ ...pane, activeTab: tab }))}
         onCloseTab={(id, tab) => updatePane(id, pane => removePaneTab(pane, tab))}
+        onRenameTab={(id, tab, title) => updatePane(id, pane => renamePaneTab(pane, tab, title))}
         onMoveTab={(source, tab, target, before) => {
           setLayout(current => movePaneTab(current, source, tab, target, before))
           setActivePane(target)

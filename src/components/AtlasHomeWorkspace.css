@@ -34,6 +34,16 @@
   white-space: nowrap;
 }
 .atlas-home-workspace .workspace-split-action svg { width: 14px; height: 14px; }
+.atlas-home-workspace .workspace-tab-name {
+  width: min(10rem, 32vw);
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--home-edge);
+  border-radius: 5px;
+  background: var(--home-field);
+  color: var(--home-ink);
+  font: inherit;
+}
 .atlas-home-workspace .workspace-pane-body { container-type: inline-size; }
 .atlas-home-workspace .workspace-pane-body > .atlas-card-page {
   inset: 0;

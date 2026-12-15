@@ -229,9 +229,10 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
   </>
 }
 
-export function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit, showGrid, onOpenCharacter, findCharacter, objectDrop }: {
+export function WallWorkspace({ settings, project, worldId, active, readOnly, onActivate, onSplit, showGrid, showModules = true, onOpenCharacter, findCharacter, objectDrop }: {
   settings: WallSettingsProps; project: WallProject; worldId?: string; active: boolean; readOnly: boolean
   onActivate: () => void; onSplit?: () => void; showGrid?: boolean
+  showModules?: boolean
   onOpenCharacter?: (worldId: string, id: string) => boolean
   findCharacter?: WallCharacterLookup
   objectDrop?: WallObjectDrop
@@ -241,7 +242,7 @@ export function WallWorkspace({ settings, project, worldId, active, readOnly, on
   const [note, edit] = useState<Note | null>(null)
   const [pickCharacter, setPickCharacter] = useState(false)
   const wall = useWallObjects(project)
-  const modules = wallModules.filter(([id]) => settings.preferences.checkedModules.includes(id)).map(([id, name, icon]) => {
+  const modules = wallModules.filter(([id]) => showModules && settings.preferences.checkedModules.includes(id)).map(([id, name, icon]) => {
     const section = referenceModules[id]
     let run: (() => void) | undefined
     if (id === 'character') run = () => setPickCharacter(true)
