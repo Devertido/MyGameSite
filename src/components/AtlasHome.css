@@ -120,6 +120,8 @@
   color: inherit;
 }
 .atlas-home-rail button:is(:hover, [aria-expanded=true]) { background: #e8f1e9; }
+.atlas-home-tree-arrow { transform-box: fill-box; transform-origin: center; }
+.atlas-home-tree-toggle[aria-expanded=true] .atlas-home-tree-arrow { transform: rotate(180deg); }
 #atlas-home-object-tree, #atlas-home-new-folder {
   box-sizing: border-box;
   width: min(17rem, calc(100vw - 76px - 2 * var(--home-gap)));
@@ -135,13 +137,32 @@
   z-index: 1;
   top: -1px;
   left: calc(100% + 9px);
-  max-height: min(65vh, 28rem);
+  bottom: -1px;
   overflow: auto;
 }
-#atlas-home-object-tree h2 { margin: 0 0 8px; font-size: 1rem; }
+#atlas-home-object-tree h2 {
+  margin: 0 0 8px;
+  padding: 0 2px 8px;
+  border-bottom: 1px solid var(--home-edge);
+  font-size: .875rem;
+}
 #atlas-home-object-tree p { margin: 0; color: #51665b; font-size: .875rem; }
-#atlas-home-object-tree ul { margin: 0; padding: 0; list-style: none; }
-#atlas-home-object-tree li { display: flex; gap: 8px; padding: 6px 0; align-items: center; overflow-wrap: anywhere; }
+#atlas-home-object-tree .atlas-home-tree-list {
+  margin: 0 0 0 6px;
+  padding: 0 0 0 9px;
+  border-inline-start: 1px solid var(--home-edge);
+  list-style: none;
+}
+#atlas-home-object-tree li { display: flex; gap: 7px; padding: 5px 2px; align-items: start; font-size: .875rem; }
+#atlas-home-object-tree li svg { width: 16px; height: 16px; margin-top: 2px; color: #526c5e; }
+#atlas-home-object-tree li span { min-width: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  #atlas-home-object-tree:not([hidden]) { animation: atlas-home-tree-open 150ms ease-out; }
+  @keyframes atlas-home-tree-open {
+    from { opacity: 0; transform: translateX(-7px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+}
 #atlas-home-new-folder { inset: calc(var(--home-gap) + 74px) auto auto calc(var(--home-gap) + 65px); margin: 0; }
 #atlas-home-new-folder:popover-open, #atlas-home-new-folder label { display: grid; gap: 8px; }
 #atlas-home-new-folder :is(input, button) {

@@ -537,6 +537,8 @@ const english: Readonly<Record<string, string>> = {
   "Прошлые версии": "Previous versions",
   "Текущая версия": "Current version",
   "Дерево объектов": "Object tree",
+  "Развернуть дерево объектов": "Expand object tree",
+  "Свернуть дерево объектов": "Collapse object tree",
   "Боковая панель": "Sidebar",
   "В дереве пока нет объектов.": "No objects in the tree yet.",
   "Введите название папки.": "Enter a folder name.",

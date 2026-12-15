@@ -37,13 +37,21 @@ export function AtlasHome() {
     </header>
     <aside className="atlas-home-rail" aria-label={t('Боковая панель')}>
       <div className="atlas-home-rail-panel">
-        <button type="button" aria-label={t('Дерево объектов')} title={t('Дерево объектов')}
+        <button type="button" className="atlas-home-tree-toggle"
+          aria-label={t(treeOpen ? 'Свернуть дерево объектов' : 'Развернуть дерево объектов')}
+          title={t(treeOpen ? 'Свернуть дерево объектов' : 'Развернуть дерево объектов')}
           aria-expanded={treeOpen} aria-controls="atlas-home-object-tree" onClick={() => setTreeOpen(open => !open)}>
-          <StudyIcon name="tree" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="4.5" width="18" height="15" rx="2" />
+            <path d="M9 5v14" />
+            <path className="atlas-home-tree-arrow" d="m13 9 3 3-3 3" />
+          </svg>
         </button>
         <section id="atlas-home-object-tree" aria-labelledby="atlas-home-tree-heading" hidden={!treeOpen}>
           <h2 id="atlas-home-tree-heading">{t('Дерево объектов')}</h2>
-          {folders.length ? <ul>{folders.map(folder => <li key={folder.id}><StudyIcon name="folder" />{folder.name}</li>)}</ul>
+          {folders.length ? <ul className="atlas-home-tree-list">{folders.map(folder =>
+            <li key={folder.id}><StudyIcon name="folder" /><span>{folder.name}</span></li>
+          )}</ul>
             : <p>{t('В дереве пока нет объектов.')}</p>}
         </section>
       </div>
