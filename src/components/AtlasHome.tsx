@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { version } from '../../package.json'
 import { archiveWorkspaceHash } from '../domain/atlasRoute'
 import { t } from '../i18n'
@@ -8,8 +9,24 @@ const archives = [
   { version: '0.1.158', name: 'Архивная стена', href: archiveWorkspaceHash, icon: 'desk' },
   { version: '0.1.143', name: 'Кабинет', href: '#cabinet', icon: 'library' },
 ] as const
+const foldersKey = 'arena-atlas:home:folders:v1'
+type HomeFolder = { id: string; name: string }
+
+function readFolders(): HomeFolder[] {
+  const folders: unknown = JSON.parse(localStorage.getItem(foldersKey) ?? '[]')
+  if (!Array.isArray(folders) || !folders.every(folder => folder && typeof folder.id === 'string' && typeof folder.name === 'string')) {
+    throw new Error('Invalid Atlas folder list')
+  }
+  return folders
+}
 
 export function AtlasHome() {
+  const [treeOpen, setTreeOpen] = useState(false)
+  const [folders, setFolders] = useState(() => {
+    try { return readFolders() } catch { return [] }
+  })
+  const [folderError, setFolderError] = useState('')
+
   return <main className="atlas-home">
     <header className="atlas-home-bar">
       <h1><StudyIcon name="spark" />{t('Атлас Арены')}</h1>
@@ -18,6 +35,47 @@ export function AtlasHome() {
         <StudyIcon name="gear" />
       </button>
     </header>
+    <aside className="atlas-home-rail" aria-label={t('Боковая панель')}>
+      <div className="atlas-home-rail-panel">
+        <button type="button" aria-label={t('Дерево объектов')} title={t('Дерево объектов')}
+          aria-expanded={treeOpen} aria-controls="atlas-home-object-tree" onClick={() => setTreeOpen(open => !open)}>
+          <StudyIcon name="tree" />
+        </button>
+        <section id="atlas-home-object-tree" aria-labelledby="atlas-home-tree-heading" hidden={!treeOpen}>
+          <h2 id="atlas-home-tree-heading">{t('Дерево объектов')}</h2>
+          {folders.length ? <ul>{folders.map(folder => <li key={folder.id}><StudyIcon name="folder" />{folder.name}</li>)}</ul>
+            : <p>{t('В дереве пока нет объектов.')}</p>}
+        </section>
+      </div>
+      <div className="atlas-home-rail-panel" role="group" aria-label={t('Инструменты')}>
+        <button type="button" popoverTarget="atlas-home-new-folder" aria-label={t('Создать папку')} title={t('Создать папку')}
+          onClick={() => setFolderError('')}>
+          <StudyIcon name="folderPlus" />
+        </button>
+      </div>
+    </aside>
+    <form id="atlas-home-new-folder" popover="auto" onSubmit={event => {
+      event.preventDefault()
+      const form = event.currentTarget
+      const name = String(new FormData(form).get('name') ?? '').trim()
+      if (!name) {
+        setFolderError('Введите название папки.')
+        return
+      }
+      try {
+        const next = [...readFolders(), { id: crypto.randomUUID(), name }]
+        localStorage.setItem(foldersKey, JSON.stringify(next))
+        setFolders(next)
+        setTreeOpen(true)
+        setFolderError('')
+        form.reset()
+        form.hidePopover()
+      } catch { setFolderError('Не удалось сохранить папки.') }
+    }}>
+      <label>{t('Название папки')}<input name="name" required maxLength={120} autoFocus /></label>
+      <button type="submit">{t('Создать папку')}</button>
+      {folderError && <p role="alert">{t(folderError)}</p>}
+    </form>
     <nav id="atlas-home-versions" popover="auto" aria-labelledby="atlas-home-versions-heading">
       <header>
         <h2 id="atlas-home-versions-heading">{t('Прошлые версии')}</h2>

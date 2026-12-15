@@ -7,6 +7,8 @@ const paths = {
     castle: 'M3 21V9h5v12m8 0V9h5v12M8 21V6l4-4 4 4v15M1 21h22M3 5v4m5-4v4m8-4v4m5-4v4M11 21v-5h2v5',
     gear: 'm9 3 1-1h4l1 3 3 1 3-1 2 4-2 2v3l2 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 2-2v-3L1 9l2-4 3 1 3-1zM15 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
     archive: 'M3 3h18v5H3zM5 8v13h14V8M9 12h6',
+    folder: 'M3 6h7l2 2h9v12H3Z',
+    folderPlus: 'M3 6h7l2 2h9v12H3ZM12 11v6m-3-3h6',
     hourglass: 'M6 3h12M6 21h12M7 3v4c0 3 3 3 5 5-2 2-5 2-5 5v4m10-18v4c0 3-3 3-5 5 2 2 5 2 5 5v4M8 18h8',
     person: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-3a8 8 0 0 1 16 0v3H4Z',
     calendar: 'M4 5h16v16H4zM8 2v6m8-6v6M4 10h16M8 14h2m4 0h2m-8 4h2m4 0h2',
