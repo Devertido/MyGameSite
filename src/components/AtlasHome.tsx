@@ -105,6 +105,7 @@ export function AtlasHome() {
   return <main className="atlas-home" data-background={appearance.background} data-panel-style={appearance.panels}>
     <header className="atlas-home-bar">
       <h1><span className="atlas-home-star"><StudyIcon name="spark" /></span>{t('Атлас')}</h1>
+      <small className="atlas-home-version" title={t('Текущая версия')}>{version}</small>
       <button type="button" className="atlas-home-settings" popoverTarget="atlas-home-versions"
         aria-label={t('Настройки')} title={t('Настройки')} onClick={() => setThemesOpen(false)}>
         <StudyIcon name="gear" />
