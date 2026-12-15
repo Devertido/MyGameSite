@@ -2,12 +2,36 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { canNestFolder, defaultFolderColor, type HomeFolder } from '../domain/homeFolders'
 import { t } from '../i18n'
 
+export type TreeDeleteTarget = { key: string; name: string; folder?: boolean }
+
+export function TreeDeleteDialog({ target, onCancel, onDelete }: {
+  target: TreeDeleteTarget; onCancel: () => void; onDelete: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [error, setError] = useState('')
+  useLayoutEffect(() => { dialog.current?.showModal() }, [])
+  return <dialog ref={dialog} className="atlas-folder-settings atlas-tree-delete" aria-labelledby="atlas-delete-title"
+    onCancel={event => { event.preventDefault(); onCancel() }}>
+    <h2 id="atlas-delete-title">{t(target.folder ? 'Удалить папку?' : 'Удалить объект?')}</h2>
+    <strong>«{target.name}»</strong>
+    <p>{t(target.folder ? 'Содержимое папки переместится на уровень выше.' : 'Объект будет удалён из Атласа. Отменить удаление нельзя.')}</p>
+    <div className="atlas-folder-actions">
+      <button type="button" autoFocus onClick={onCancel}>{t('Отмена')}</button>
+      <button type="button" onClick={() => {
+        try { onDelete() } catch (issue) {
+          setError(issue instanceof Error ? issue.message : 'Не удалось удалить объект. Проверьте хранилище браузера.')
+        }
+      }}>{t('Удалить')}</button>
+    </div>
+    {error && <p role="alert">{t(error)}</p>}
+  </dialog>
+}
+
 export function HomeFolderSettings({ folder, folders, onSave, onDelete, onClose }: {
   folder: HomeFolder; folders: HomeFolder[]
   onSave: (folder: HomeFolder) => void; onDelete: () => void; onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
   useLayoutEffect(() => { dialog.current?.showModal() }, [])
   function apply(action: () => void) {
@@ -16,14 +40,8 @@ export function HomeFolderSettings({ folder, folders, onSave, onDelete, onClose 
   }
   return <dialog ref={dialog} className="atlas-folder-settings" aria-labelledby="atlas-folder-settings-title"
     onCancel={event => { event.preventDefault(); onClose() }}>
-    <h2 id="atlas-folder-settings-title">{t(deleting ? 'Удалить папку?' : 'Настройки папки')}</h2>
-    {deleting ? <>
-      <p>{folder.name}</p>
-      <div className="atlas-folder-actions">
-        <button type="button" autoFocus onClick={() => { setError(''); setDeleting(false) }}>{t('Отмена')}</button>
-        <button type="button" onClick={() => apply(onDelete)}>{t('Удалить')}</button>
-      </div>
-    </> : <form onSubmit={event => {
+    <h2 id="atlas-folder-settings-title">{t('Настройки папки')}</h2>
+    <form onSubmit={event => {
       event.preventDefault()
       const data = new FormData(event.currentTarget)
       apply(() => onSave({ ...folder, name: String(data.get('name')), color: String(data.get('color')),
@@ -39,9 +57,9 @@ export function HomeFolderSettings({ folder, folders, onSave, onDelete, onClose 
       <div className="atlas-folder-actions">
         <button type="submit">{t('Сохранить')}</button>
         <button type="button" onClick={onClose}>{t('Отмена')}</button>
-        <button type="button" onClick={() => { setError(''); setDeleting(true) }}>{t('Удалить папку')}</button>
+        <button type="button" onClick={onDelete}>{t('Удалить папку')}</button>
       </div>
-    </form>}
+    </form>
     {error && <p role="alert">{t(error)}</p>}
   </dialog>
 }

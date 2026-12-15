@@ -1,4 +1,7 @@
+import type { SvgPen } from './mapVector.ts'
+
 export type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
+export type ArtContext = Context | SvgPen
 
 export function drawStroke(ctx: Context, stroke: { size: number; points: number[] }, minStroke = 0) {
   const { points } = stroke
@@ -38,9 +41,24 @@ export type Ink = typeof inks.atlas
 
 // Reuse the same paths on the editor canvas and in the full-resolution export worker.
 const paths = new Map<string, Path2D>()
-export function shape(ctx: Context, path: string, fill: string, line?: string, width = 1) {
+export function shape(ctx: ArtContext, path: string, fill: string, line?: string, width = 1) {
+  if ('path' in ctx) return ctx.path(path, fill, line, width)
   let cached = paths.get(path)
-  if (!cached) { cached = new Path2D(path); paths.set(path, cached) }
+  if (!cached) {
+    cached = new Path2D(path)
+    if (path.length < 800 && paths.size < 1200) paths.set(path, cached)
+  }
   if (fill) { ctx.fillStyle = fill; ctx.fill(cached) }
   if (line) { ctx.strokeStyle = line; ctx.lineWidth = width; ctx.stroke(cached) }
+}
+
+export function ellipse(ctx: ArtContext, x: number, y: number, a: number, b: number, fill: string, line?: string, width = 1) {
+  const arc = 'a' + a + ' ' + b + ' 0 1 0 '
+  shape(ctx, 'M' + (x - a) + ' ' + y + arc + (2 * a) + ' 0' + arc + (-2 * a) + ' 0Z', fill, line, width)
+}
+
+export function inkText(ctx: ArtContext, value: string, x: number, y: number, maxWidth?: number) {
+  if ('text' in ctx) return ctx.text(value, x, y, maxWidth)
+  ctx.strokeText(value, x, y, maxWidth)
+  ctx.fillText(value, x, y, maxWidth)
 }

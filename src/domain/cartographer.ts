@@ -1,5 +1,6 @@
 import { biomes, emblems, stampById, type AreaStroke, type MapAsset, type Region, type RegionEdit } from './mapCatalog.ts'
 import { applyLabelEdit, emptyLabels, isLabelEdit, type LabelEdit } from './mapLabels.ts'
+import { hitPath } from './mapPaths.ts'
 
 export const mapStyles = [['atlas', 'Атлас'], ['paper', 'Пергамент'], ['frost', 'Иней']] as const
 export const buildingTools = [
@@ -41,11 +42,12 @@ export type BrushStroke = { kind: 'land' | 'water'; size: number; points: number
 export type FeatureKind = typeof featureTools[number][0]
 export type BuildingKind = typeof buildingTools[number][0]
 export type FeatureStroke = { kind: FeatureKind; size: number; points: number[]; angle?: number; stamp?: string; mountain?: MountainKind }
-export type MapFeature = FeatureStroke & { id: number }
-type FeatureChange = { kind: 'adjust'; target: number; x: number; y: number; size: number; angle?: number; mountain?: MountainKind }
+export type MapFeature = FeatureStroke & { id: number; reshaped?: boolean }
+type FeatureChange = { kind: 'adjust'; target: number; x: number; y: number; size: number; angle?: number; mountain?: MountainKind; points?: number[] }
   | { kind: 'erase'; target: number }
 export type Place = MapPoint & { kind: 'place'; key: string; name: string }
 export type MapEdit = BrushStroke | FeatureStroke | FeatureChange | AreaStroke | RegionEdit | LabelEdit | Place | { kind: 'remove'; key: string } | { kind: 'islands' }
+  | { kind: 'eraseGroup'; targets: number[] }
 export type WorldMap = {
   id: string
   name: string
@@ -155,6 +157,10 @@ export function mapFeatures(map: WorldMap): MapFeature[] {
   const result: MapFeature[] = []
   for (let id = map.cursor - 1; id >= 0; id--) {
     const edit = map.edits[id]
+    if (edit.kind === 'eraseGroup') {
+      for (const target of edit.targets) if (!changes.has(target)) changes.set(target, { kind: 'erase', target })
+      continue
+    }
     if (edit.kind === 'adjust' || edit.kind === 'erase') {
       if (!changes.has(edit.target)) changes.set(edit.target, edit)
       continue
@@ -170,14 +176,20 @@ export function mapFeatures(map: WorldMap): MapFeature[] {
       const mountain = change?.mountain ?? edit.mountain
       if (mountain) feature.mountain = mountain
     }
-    result.push(change ? moveFeature(map, feature, change.x - edit.points[0], change.y - edit.points[1]) : feature)
+    if (change?.points) {
+      feature.points = change.points
+      feature.reshaped = true
+    }
+    result.push(change && !change.points ? moveFeature(map, feature, change.x - edit.points[0], change.y - edit.points[1]) : feature)
   }
   const order = ['river', 'mountain', 'forest', 'road', 'bridge', 'structures', 'stamp']
   return result.sort((a, b) => order.indexOf(featureLayer(a.kind)) - order.indexOf(featureLayer(b.kind)) || a.id - b.id)
 }
 
 export function hitFeature(features: MapFeature[], point: MapPoint, tolerance: number) {
-  return features.findLast(({ points, size, kind, angle }) => {
+  return features.findLast(feature => {
+    const { size, kind, angle } = feature
+    const points = hitPath(feature)
     const radius = size / 2 + tolerance
     if (isStamp(kind)) {
       const rad = (angle ?? 0) * Math.PI / 180
@@ -194,6 +206,18 @@ export function hitFeature(features: MapFeature[], point: MapPoint, tolerance: n
     }
     return false
   })
+}
+
+// Sample between pointer events so a quick sweep still hits narrow roads and rivers.
+// Keep the original drawing order throughout the gesture to avoid erasing through stacked symbols.
+export function sweepFeatures(features: MapFeature[], from: MapPoint, to: MapPoint, radius: number, targets: Set<number>) {
+  const dx = to.x - from.x, dy = to.y - from.y
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / Math.max(1, radius)))
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps
+    const hit = hitFeature(features, { x: from.x + t * dx, y: from.y + t * dy }, radius)
+    if (hit) targets.add(hit.id)
+  }
 }
 
 export function mapPoint(map: WorldMap, rect: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>, x: number, y: number): MapPoint {
@@ -251,8 +275,19 @@ export function validWorldMap(map: WorldMap) {
       return text(edit.key) && edit.key.startsWith('reference:location:') &&
         (edit.kind === 'remove' || text(edit.name) && integer(edit.x, 0, map.width) && integer(edit.y, 0, map.height))
     }
+    if (edit.kind === 'eraseGroup') {
+      return Array.isArray(edit.targets) && edit.targets.length > 0 && edit.targets.length <= index &&
+        new Set(edit.targets).size === edit.targets.length &&
+        edit.targets.every(id => integer(id, 0, index - 1) && isFeatureTool(map.edits[id].kind))
+    }
     if (edit.kind === 'adjust' || edit.kind === 'erase') {
       if (!integer(edit.target, 0, index - 1) || !isFeatureTool(map.edits[edit.target].kind)) return false
+      if (edit.kind === 'adjust' && edit.points !== undefined) {
+        const points = edit.points
+        if (isStamp(map.edits[edit.target].kind) || !Array.isArray(points) || points.length < 4 || points.length % 2 ||
+          points[0] !== edit.x || points[1] !== edit.y || points.every((n, i) => n === points[i % 2]) ||
+          !points.every((n, i) => integer(n, 0, i % 2 ? map.height : map.width))) return false
+      }
       return edit.kind === 'erase' || (integer(edit.size, 1, 1024) &&
         integer(edit.x, 0, map.width) && integer(edit.y, 0, map.height))
     }

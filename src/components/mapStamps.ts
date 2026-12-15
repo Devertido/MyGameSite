@@ -1,5 +1,5 @@
 import { stampById, type MapAsset } from '../domain/mapCatalog.ts'
-import { shape, type Context, type Ink } from './mapArt.ts'
+import { ellipse, shape, type ArtContext, type Ink } from './mapArt.ts'
 import { drawBuilding } from './mapBuildings.ts'
 
 export async function loadAssets(assets: MapAsset[] = []) {
@@ -18,8 +18,9 @@ export async function loadAssets(assets: MapAsset[] = []) {
 
 // A miniature is a collection of ink paths in a 100 × 100 local frame.
 // The same motifs are composed into larger scenes in each category.
-export function drawStamp(ctx: Context, ink: Ink, id: string, image?: ImageBitmap) {
-  if (image?.width) {
+export function drawStamp(ctx: ArtContext, ink: Ink, id: string, image?: ImageBitmap) {
+  if ('image' in ctx && id.startsWith('custom:')) return ctx.image(id)
+  if (image?.width && 'drawImage' in ctx) {
     const k = 98 / Math.max(image.width, image.height)
     ctx.drawImage(image, -image.width * k / 2, -image.height * k / 2, image.width * k, image.height * k)
     return
@@ -30,11 +31,7 @@ export function drawStamp(ctx: Context, ink: Ink, id: string, image?: ImageBitma
   const { outline: dark, sun, stone, snow, slate, spire, glint, pine, needles, evergreen, tile, roof, tileShade, water, river, sand } = ink
   const p = (path: string, fill = '', stroke = dark, weight = 2) => shape(ctx, path, fill, stroke, weight)
   function oval(x: number, y: number, a: number, b: number, fill: string, stroke = dark) {
-    ctx.beginPath()
-    ctx.ellipse(x, y, a, b, 0, 0, Math.PI * 2)
-    ctx.fillStyle = fill
-    ctx.fill()
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.8; ctx.stroke() }
+    ellipse(ctx, x, y, a, b, fill, stroke, 1.8)
   }
   function at(x: number, y: number, s: number, render: () => void, rotate = 0) {
     ctx.save()

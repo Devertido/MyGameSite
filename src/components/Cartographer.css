@@ -91,9 +91,10 @@
   background: repeating-conic-gradient(#213432 0 25%, #1b2d2b 0 50%) 0 0 / 20px 20px;
   box-shadow: 0 0 0 1px #bea77494, 0 8px 36px #0007;
 }
-.cartographer-sheet canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.cartographer-sheet canvas, .cartographer-sheet svg.cartographer-symbols { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.cartographer-bar .cartographer-svg { border-color: var(--border); color: var(--gold); padding-inline: 7px; }
 .cartographer-ghost { position: absolute; opacity: .76; pointer-events: none; }
-.cartographer-ghost img { width: 100%; height: 100%; object-fit: contain; }
+.cartographer-ghost :is(img,.map-stamp-art) { width: 100%; height: 100%; object-fit: contain; }
 .cartographer-preview, .cartographer-brush, .cartographer-symbols, .cartographer-selection { pointer-events: none; }
 .cartographer-selection {
   position: absolute;
@@ -103,6 +104,42 @@
 }
 .cartographer-viewport[data-mode=select] canvas { cursor: default; }
 .cartographer-viewport[data-mode=select]:active canvas { cursor: move; }
+.cartographer-sheet svg.cartographer-path {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cartographer-sheet button[data-knot] {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  width: 17px;
+  height: 17px;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 2px solid #20382c;
+  border-radius: 50%;
+  background: #ffefbf;
+  color: #17382e;
+  box-shadow: 0 0 0 1px #fff4ddbd, 0 1px 4px #0e1a13ab;
+  font: bold 15px/1 sans-serif;
+  cursor: move;
+  touch-action: none;
+}
+.cartographer-sheet button[data-insert] { background: #214635; color: white; border-width: 1px; cursor: copy; }
+.cartographer-sheet button[data-knot]:is([aria-pressed=true],:hover,:focus-visible) {
+  background: #ffbb48;
+  color: #1b3327;
+  border-color: #193026;
+  box-shadow: 0 0 0 2px #ffecbd;
+}
+.cartographer-node-actions { font-size: 13px; padding-left: 10px; }
+.cartographer-node-actions button:last-child { color: var(--gold); }
+@media (pointer: coarse) {
+  .cartographer-sheet button[data-knot] { width: 23px; height: 23px; }
+}
 .cartographer-brush {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -110,6 +147,18 @@
   border-radius: 50%;
   box-shadow: 0 0 2px #000b, inset 0 0 2px #000b;
 }
+.cartographer-brush[data-eraser] {
+  border-color: #ffded4;
+  background: #dc493d33;
+  box-shadow: 0 0 0 1px #9d3028, inset 0 0 0 1px #9d3028;
+}
+.cartographer-eraser label { display: grid; gap: 7px; color: var(--gold); font-size: 14px; }
+.cartographer-eraser select { width: 100%; min-width: 0; }
+.cartographer-options .cartographer-eraser { margin-top: 14px; }
+.map-picker-eraser .cartographer-eraser p { margin-top: 8px; }
+.map-picker-eraser input[type=range] { width: 100%; accent-color: var(--gold); }
+.map-picker-eraser .cartographer-options-title { margin: 0; }
+.map-picker-eraser h3 { font-size: 15px; margin: 0; }
 .cartographer .cartographer-sheet button[data-place] {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -196,7 +245,7 @@
   gap: 4px;
   font-size: 13px;
 }
-.cartographer-buildings canvas {
+.cartographer-buildings .map-stamp-art {
   display: block;
   width: 100%;
   height: 72px;
@@ -205,7 +254,7 @@
   background: radial-gradient(ellipse, #f8ebc9, #d9c29a);
 }
 .cartographer-buildings > button:last-child { grid-column: 1 / -1; flex-direction: row; gap: 12px; }
-.cartographer-buildings > button:last-child canvas { width: 84px; height: 44px; object-fit: cover; }
+.cartographer-buildings > button:last-child .map-stamp-art { width: 84px; height: 44px; object-fit: cover; }
 .cartographer-picked, .cartographer-error { bottom: 12px; left: 50%; transform: translateX(-50%); max-width: 95%; }
 .cartographer-picked button:first-child { min-width: 0; }
 .cartographer-picked span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -276,6 +325,8 @@
   .cartographer-bar .cartographer-saved { visibility: hidden; width: 0; margin-left: 0; }
 }
 @container (max-width: 545px) {
+  .cartographer-picked button:has(output) output, .cartographer-node-actions span { display: none; }
+  .cartographer-bar .cartographer-svg { padding-inline: 2px; font-size: 12px; }
   .cartographer-bar { padding-inline: 5px; gap: 2px; }
   .cartographer-bar strong, .cartographer-bar button span, .cartographer-footer span:nth-child(2) { display: none; }
   .cartographer-bar button:has(span), .cartographer-bar select { padding-inline: 5px; }

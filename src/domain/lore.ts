@@ -261,6 +261,26 @@ export function updateLoreAbilityLinks(lore: WorldLore, from: string, to?: strin
   }
 }
 
+export function removeLoreEntry(lore: WorldLore,
+  section: GlossarySection | 'backgrounds' | 'bestiary' | 'cultures' | 'faiths', id: string): WorldLore {
+  return {
+    ...(section === 'abilities' ? updateLoreAbilityLinks(lore, id) : lore),
+    ...(section === 'abilities' ? { abilityDetails: lore.abilityDetails?.filter((entry) => entry.name !== id) } : {}),
+    ...(section === 'surnames' ? { surnameDetails: lore.surnameDetails?.filter((entry) => entry.name !== id) } : {}),
+    ...(section === 'dynasties' ? { houseDetails: lore.houseDetails?.filter((entry) => entry.name !== id),
+      surnameDetails: lore.surnameDetails?.map((entry) =>
+      entry.dynasty === id ? { ...entry, dynasty: undefined } : entry) } : {}),
+    ...(section === 'races' ? { raceDetails: lore.raceDetails?.filter((entry) => entry.name !== id) } : {}),
+    ...(section === 'classes' ? { classProgression: lore.classProgression?.filter((entry) => entry.name !== id), classBadges: lore.classBadges?.filter(entry => entry.name !== id), classPrimaryAbilities: lore.classPrimaryAbilities?.filter(entry => entry.name !== id) } : {}),
+    ...(section === 'spells' ? { spellDetails: lore.spellDetails?.filter((entry) => entry.name !== id),
+      classProgression: lore.classProgression?.map((entry) => ({
+        ...entry, levels: entry.levels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell !== id) })),
+      })) } : {}),
+    descriptions: lore.descriptions?.filter((entry) => entry.section !== section || entry.name !== id),
+    [section]: (lore[section] ?? []).filter((entry) => typeof entry === 'string' ? entry !== id : entry.id !== id),
+  }
+}
+
 export function validLore(value: unknown, timeline: Timeline): value is WorldLore {
   if (!record(value)) return false
   if (![value.races, value.surnames, value.dynasties].every(strings)) return false

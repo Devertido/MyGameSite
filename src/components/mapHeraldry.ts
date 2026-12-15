@@ -1,6 +1,6 @@
 import { isStamp, mapFeatures, mapPlaces, type MapSize, type WorldMap } from '../domain/cartographer.ts'
 import type { Emblem, Region } from '../domain/mapCatalog.ts'
-import { shape, type Context } from './mapArt.ts'
+import { inkText, shape, type ArtContext } from './mapArt.ts'
 
 export const crests: Record<Emblem, string> = {
   star: 'M0-12L3-3 11 0 3 3 0 12-3 3-11 0-3-3Z',
@@ -13,11 +13,11 @@ export const crests: Record<Emblem, string> = {
   wave: 'M-11 0Q-5-13 8-6Q-2-5 2 0T11 0Q3 11-11 6Z',
 }
 
-export function drawShield(ctx: Context, region: Region, x: number, y: number, size: number) {
+export function drawShield(ctx: ArtContext, region: Region, x: number, y: number, size: number) {
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(size / 40, size / 40)
-  ctx.lineJoin = 'round'
+  if ('lineJoin' in ctx) ctx.lineJoin = 'round'
   const shield = 'M-16-18Q0-14 16-18V-2Q16 11 0 19Q-16 11-16-2Z'
   shape(ctx, shield, region.color, '#34271c', 4)
   shape(ctx, shield, '', '#fff0bd', 1.6)
@@ -78,8 +78,9 @@ export function layoutRegions(map: WorldMap, { grid, width, regions }: LabelLayo
   return [...candidates, ...regionCenters(grid, width, regions, map).filter(item => !visible.has(item.region.key))]
 }
 
-export function drawRegionLabels(ctx: Context, map: WorldMap, layout?: LabelLayout) {
+export function drawRegionLabels(pen: ArtContext, map: WorldMap, layout?: LabelLayout) {
   if (!layout) return
+  const ctx = 'metrics' in pen ? pen.metrics : pen
   ctx.save()
   ctx.textAlign = 'center'
   ctx.lineJoin = 'round'
@@ -90,12 +91,11 @@ export function drawRegionLabels(ctx: Context, map: WorldMap, layout?: LabelLayo
     const width = Math.min(ctx.measureText(region.name).width, Math.max(radius * 2.6, size * 4), size * 11, map.width)
     const cx = Math.max(width / 2, Math.min(map.width - width / 2, x))
     const cy = Math.max(size * 1.55, Math.min(map.height - size * 1.45, y))
-    drawShield(ctx, region, cx, cy - size * .51, size * 1.75)
+    drawShield(pen, region, cx, cy - size * .51, size * 1.75)
     ctx.lineWidth = size / 5
     ctx.strokeStyle = '#312012'
     ctx.fillStyle = '#fff4c9'
-    ctx.strokeText(region.name, cx, cy + size * 1.27, width)
-    ctx.fillText(region.name, cx, cy + size * 1.27, width)
+    inkText(pen, region.name, cx, cy + size * 1.27, width)
   }
   ctx.restore()
 }

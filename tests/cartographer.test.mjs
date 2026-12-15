@@ -1,13 +1,33 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { appendEdit, buildingTools, createWorldMap, featureLayers, hitFeature, map8kSize, mapFeatures, mapPoint,
-  mapPlaces, mountainTypes, moveFeature, placeBuilding, validWorldMap } from '../src/domain/cartographer.ts'
+  mapPlaces, mountainTypes, moveFeature, placeBuilding, sweepFeatures, validWorldMap } from '../src/domain/cartographer.ts'
 import { mapTexture } from '../src/components/mapSurface.ts'
 import { parseWorldMaps, readWorldMaps, saveWorldMap } from '../src/data/cartographer.ts'
 
 const paint = { kind: 'land', points: [10, 20, 100, 180], size: 50 }
 const pin = { kind: 'place', key: 'reference:location:1', name: 'Порт', x: 200, y: 90 }
 const ridge = { kind: 'mountain', size: 60, points: [40, 50, 120, 75, 300, 90] }
+
+test('a quick eraser sweep is one undoable edit and respects hidden layers and stacking', () => {
+  const road = { kind: 'road', size: 1, points: [127, 10, 127, 330] }
+  const river = { ...road, kind: 'river', points: [320, 10, 320, 330] }
+  const forest = { kind: 'forest', size: 24, points: [250, 100] }
+  const map = [paint, pin, road, forest, river, { ...road, kind: 'river' }].reduce(appendEdit, createWorldMap('Брод', 500, 400))
+  map.layers.forest = false
+  const targets = new Set()
+  sweepFeatures(mapFeatures(map), { x: 0, y: 100 }, { x: 450, y: 100 }, 5, targets)
+  assert.deepEqual([...targets], [2, 4])
+  const next = appendEdit(map, { kind: 'eraseGroup', targets: [...targets] })
+  const [saved] = parseWorldMaps(JSON.stringify([next]))
+  assert.deepEqual(mapFeatures(saved).map(item => item.id), [5])
+  assert.deepEqual(mapPlaces(saved), [pin])
+  assert.deepEqual(mapFeatures({ ...saved, cursor: map.cursor }), mapFeatures(map))
+  assert.deepEqual(mapFeatures({ ...saved, layers: { ...saved.layers, forest: true } }).map(item => item.id), [5, 3])
+  for (const invalid of [[], [2, 2], [0, 2], [1, 3], [2, 6], [-1], ['2'], null]) {
+    assert.equal(validWorldMap(appendEdit(map, { kind: 'eraseGroup', targets: invalid })), false)
+  }
+})
 
 test('all five mountain styles coexist, survive storage and share the mountain layer', () => {
   const styles = mountainTypes.map(([id]) => id)

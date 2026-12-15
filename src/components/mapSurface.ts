@@ -1,6 +1,6 @@
 import { mapFeatures, type MapSize, type MapStyle, type Place, type WorldMap } from '../domain/cartographer.ts'
 import { drawFeature } from './mapSymbols.ts'
-import { drawStroke, type Context } from './mapArt.ts'
+import { drawStroke, ellipse, inkText, type Context, type ArtContext } from './mapArt.ts'
 import { landscape } from './mapLandscape.ts'
 import { drawRegionLabels } from './mapHeraldry.ts'
 import { mapLabels, visibleLabels } from '../domain/mapLabels.ts'
@@ -217,7 +217,7 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
   }
   ctx.scale(width / map.width, height / map.height)
   if (map.layers.grid) drawGrid(ctx, map)
-  return { land, labels: ground.labels }
+  return { land, labels: ground.labels, routes: ground.routes }
 }
 
 function drawGrid(ctx: Context, map: WorldMap) {
@@ -230,15 +230,8 @@ function drawGrid(ctx: Context, map: WorldMap) {
   ctx.stroke()
 }
 
-export async function mapPng(canvas: HTMLCanvasElement | OffscreenCanvas, map: WorldMap, places: Place[], size: MapSize) {
-  const { labels } = renderTerrain(canvas, map, mapTexture(map, size))
-  const ctx = canvas.getContext('2d') as Context
-  const assets = await loadAssets(map.assets)
-  try {
-    for (const feature of mapFeatures(map)) if (feature.kind !== 'river') drawFeature(ctx, feature, map.style, assets)
-  } finally { assets.forEach(bitmap => bitmap.close()) }
-  drawRegionLabels(ctx, map, labels)
-  drawMapLabels(ctx, map, visibleLabels(mapLabels(map)))
+export function drawPlaces(pen: ArtContext, map: WorldMap, places: Place[]) {
+  const ctx = 'metrics' in pen ? pen.metrics : pen
   if (map.layers.places) {
     const size = Math.max(12, Math.min(map.width, map.height) / 45)
     ctx.font = 'bold ' + size + 'px Georgia, serif'
@@ -248,17 +241,27 @@ export async function mapPng(canvas: HTMLCanvasElement | OffscreenCanvas, map: W
     ctx.fillStyle = '#fff2c8'
     ctx.textAlign = 'center'
     for (const { x, y, name } of places) {
-      ctx.beginPath()
-      ctx.arc(x, y, size / 3, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.fill()
+      ellipse(pen, x, y, size / 3, size / 3, '#fff2c8', '#382515', size / 5)
       const limit = map.width - size
       const margin = (Math.min(ctx.measureText(name).width, limit) + size) / 2
       const labelX = Math.max(margin, Math.min(x, map.width - margin))
       const labelY = y < size * 2 ? y + size * 1.55 : y - size * .8
-      ctx.strokeText(name, labelX, labelY, limit)
-      ctx.fillText(name, labelX, labelY, limit)
+      inkText(pen, name, labelX, labelY, limit)
     }
+  }
+}
+
+export async function mapPng(canvas: HTMLCanvasElement | OffscreenCanvas, map: WorldMap, places: Place[], size: MapSize, terrainOnly = false) {
+  const { labels } = renderTerrain(canvas, map, mapTexture(map, size))
+  if (!terrainOnly) {
+    const ctx = canvas.getContext('2d') as Context
+    const assets = await loadAssets(map.assets)
+    try {
+      for (const feature of mapFeatures(map)) if (feature.kind !== 'river') drawFeature(ctx, feature, map.style, assets)
+    } finally { assets.forEach(bitmap => bitmap.close()) }
+    drawRegionLabels(ctx, map, labels)
+    drawMapLabels(ctx, map, visibleLabels(mapLabels(map)))
+    drawPlaces(ctx, map, places)
   }
   if ('convertToBlob' in canvas) return canvas.convertToBlob()
   return new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject()))

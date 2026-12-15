@@ -1,6 +1,8 @@
 import { isStamp, type MapFeature, type MapStyle, type MountainKind } from '../domain/cartographer.ts'
 import { drawStamp } from './mapStamps.ts'
-import { type Context, type Ink, inks, shape } from './mapArt.ts'
+import { type ArtContext as Context, type Ink, inks, shape, ellipse } from './mapArt.ts'
+import { drawRidge } from './mapRidges.ts'
+import { routeCubics } from '../domain/mapPaths.ts'
 import { drawBuilding } from './mapBuildings.ts'
 
 function peak(ctx: Context, ink: Ink) {
@@ -81,19 +83,9 @@ function stamp(ctx: Context, ink: Ink, feature: MapFeature, x: number, y: number
   ctx.translate(x, y)
   ctx.scale(feature.size / 100, feature.size / 100)
   if (index) ctx.translate(random() * 12 - 6, random() * 20 - 10)
-  ctx.fillStyle = '#2c230f38'
-  ctx.beginPath()
-  ctx.ellipse(0, mountain ? 26 : 10, 47, mountain ? 11 : 27, 0, 0, 2 * Math.PI)
-  ctx.fill()
+  ellipse(ctx, 0, mountain ? 26 : 10, 47, mountain ? 11 : 27, '#2c230f38')
   if (mountain) {
-    for (const side of [-1, 1, 0]) {
-      ctx.save()
-      const size = side ? .4 + random() * .27 : .78 + random() * .28
-      ctx.translate(side * 26, 27 - size * 29)
-      ctx.scale(size * (.75 + random() * .18), size)
-      peaks[feature.mountain ?? 'snow'](ctx, ink, side === 0)
-      ctx.restore()
-    }
+    peaks[feature.mountain ?? 'snow'](ctx, ink, true)
   } else {
     for (let row = 0; row < 3; row++) {
       const count = row === 1 ? 4 : (random() < .5 ? 2 : 3)
@@ -110,19 +102,31 @@ function stamp(ctx: Context, ink: Ink, feature: MapFeature, x: number, y: number
   ctx.restore()
 }
 
-export function traceRoute(ctx: Context, p: number[]) {
+type RoutePen = Pick<CanvasRenderingContext2D, 'beginPath' | 'moveTo' | 'quadraticCurveTo' | 'lineTo' | 'bezierCurveTo'>
+
+export function traceRoute(ctx: RoutePen, p: number[], reshaped = false) {
   ctx.beginPath()
   ctx.moveTo(p[0], p[1])
+  if (reshaped) return routeCubics(p, (a, b, c, d, x, y) => ctx.bezierCurveTo(a, b, c, d, x, y))
   for (let i = 2; i + 3 < p.length; i += 2) {
     ctx.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2)
   }
   ctx.lineTo(p[p.length - 2], p[p.length - 1])
 }
 
-function route(ctx: Context, ink: Ink, { kind, points: p, size }: MapFeature) {
+function route(ctx: Context, ink: Ink, { kind, points: p, size, reshaped }: MapFeature) {
   const river = kind === 'river'
-  traceRoute(ctx, p)
+  let d = ''
+  if ('path' in ctx) traceRoute({
+    beginPath() {},
+    moveTo(x, y) { d = 'M' + x + ',' + y },
+    quadraticCurveTo(x, y, a, b) { d += 'Q' + x + ',' + y + ' ' + a + ',' + b },
+    bezierCurveTo(a, b, c, e, x, y) { d += 'C' + [a, b, c, e, x, y].join(' ') },
+    lineTo(x, y) { d += 'L' + x + ',' + y },
+  }, p, reshaped)
+  else traceRoute(ctx, p, reshaped)
   function stroke(color: string, width: number) {
+    if ('path' in ctx) return ctx.path(d, '', color, size * width)
     ctx.lineWidth = size * width
     ctx.strokeStyle = color
     ctx.stroke()
@@ -137,7 +141,7 @@ export function drawFeature(ctx: Context, feature: MapFeature, style: MapStyle, 
   const { kind, points: p, size } = feature
   const ink = inks[style]
   ctx.save()
-  ctx.lineJoin = ctx.lineCap = 'round'
+  if ('lineJoin' in ctx) ctx.lineJoin = ctx.lineCap = 'round'
   if (isStamp(kind)) {
     ctx.translate(p[0], p[1])
     ctx.scale(size / 100, size / 100)
@@ -146,9 +150,11 @@ export function drawFeature(ctx: Context, feature: MapFeature, style: MapStyle, 
     else drawBuilding(ctx, kind, ink)
   } else if (kind === 'road' || kind === 'river') {
     route(ctx, ink, feature)
+  } else if (kind === 'mountain') {
+    if (!drawRidge(ctx, ink, feature, peaks[feature.mountain ?? 'snow'])) stamp(ctx, ink, feature, p[0], p[1], 0)
   } else {
     // Space symbols by distance along the stroke, independent of pointer sampling rate.
-    const gap = size * (kind === 'mountain' ? .64 : .58)
+    const gap = size * .58
     let remaining = gap, count = 1
     stamp(ctx, ink, feature, p[0], p[1], 0)
     for (let i = 2; i < p.length; i += 2) {

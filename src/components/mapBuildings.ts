@@ -1,8 +1,8 @@
 import type { BuildingKind } from '../domain/cartographer'
-import { shape, type Context, type Ink } from './mapArt.ts'
+import { ellipse, shape, type ArtContext, type Ink } from './mapArt.ts'
 
 // Each emblem occupies a 100-unit square around the map point.
-export function drawBuilding(ctx: Context, kind: BuildingKind, ink: Ink) {
+export function drawBuilding(ctx: ArtContext, kind: BuildingKind, ink: Ink) {
   const { outline, stone, sun, slate, snow, tile, tileShade, roof, spire, glint, pine, evergreen, needles } = ink
   const draw = (path: string, fill: string, line = outline, width = 1.9) => shape(ctx, path, fill, line, width)
   const tint = (path: string, color: string) => shape(ctx, path, color)
@@ -37,10 +37,7 @@ export function drawBuilding(ctx: Context, kind: BuildingKind, ink: Ink) {
     return
   }
 
-  ctx.beginPath()
-  ctx.ellipse(2, 29, 46, 11, 0, 0, 2 * Math.PI)
-  ctx.fillStyle = '#241e1880'
-  ctx.fill()
+  ellipse(ctx, 2, 29, 46, 11, '#241e1880')
   function house() {
     draw('M-20 -3L-7 -19 20 -1V14L-7 19 -20 14Z', sun, outline, 2.5)
     tint('M-6 -3H19V13L-6 18Z', stone)

@@ -256,11 +256,11 @@
   border-inline-start: 1px solid var(--home-edge);
   list-style: none;
 }
-#atlas-home-object-tree li { display: flex; gap: 7px; padding: 5px 2px; align-items: start; font-size: .875rem; }
+#atlas-home-object-tree li { display: flex; gap: 2px; padding: 5px 2px; align-items: start; font-size: .875rem; }
 #atlas-home-object-tree li svg { width: 16px; height: 16px; margin-top: 2px; color: #526c5e; }
 #atlas-home-object-tree li span { min-width: 0; overflow-wrap: anywhere; }
 #atlas-home-object-tree .atlas-home-card-row { min-width: 0; }
-.atlas-home-rail .atlas-home-object-rename {
+.atlas-home-rail :is(.atlas-home-object-rename,.atlas-home-object-delete) {
   align-self: center;
   flex: 0 0 24px;
   width: 24px;
@@ -268,24 +268,36 @@
   padding: 0;
 }
 @media (hover: hover) {
-  #atlas-home-object-tree li:not(:hover, :focus-within) > .atlas-home-object-rename { opacity: .42; }
+  #atlas-home-object-tree li:not(:hover, :focus-within) > :is(.atlas-home-object-rename,.atlas-home-object-delete) { opacity: .5; }
 }
+#atlas-home-object-tree .atlas-home-object-delete:is(:hover,:focus-visible) { background: color-mix(in srgb, #f34c48 22%, transparent); }
+#atlas-home-object-tree .atlas-home-object-delete:is(:hover,:focus-visible) svg { color: color-mix(in srgb, #fa5148 72%, var(--home-ink)); }
+#atlas-home-object-tree[data-drop-root] > h2,
+#atlas-home-object-tree [data-drop-target] > details > summary {
+  background: color-mix(in srgb, var(--home-link) 24%, var(--home-paper));
+  color: var(--home-link);
+  outline: 2px solid var(--home-link);
+  outline-offset: -1px;
+  border-radius: 6px;
+}
+#atlas-home-object-tree [data-drop-target] > details > ul { border-inline-start-color: var(--home-link); }
 #atlas-home-object-tree .atlas-home-folder-branch { display: block; position: relative; }
 .atlas-home-folder-branch summary {
   display: list-item;
   min-height: 30px;
-  padding: 3px 28px 3px 2px;
+  padding: 3px 54px 3px 2px;
   cursor: grab;
 }
 .atlas-home-folder-icon { display: inline-flex; vertical-align: middle; margin-inline: 3px; }
 #atlas-home-object-tree .atlas-home-folder-icon svg { margin-top: 0; color: inherit; }
 .atlas-home-rail .atlas-home-folder-options {
   position: absolute;
-  inset: 5px 0 auto auto;
+  inset: 3px 25px auto auto;
   width: 27px;
   height: 25px;
   padding: 0;
 }
+.atlas-home-folder-branch > .atlas-home-object-delete { position: absolute; inset: 3px 0 auto auto; }
 .atlas-folder-settings {
   width: min(26rem, calc(100% - 26px));
   max-height: calc(100dvh - 24px);
@@ -302,6 +314,18 @@
 .atlas-folder-settings :is(input, select, button) { max-width: 100%; font: inherit; padding: 6px; }
 .atlas-folder-settings input[type=color] { width: 56px; height: 38px; padding: 3px; }
 .atlas-folder-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+.atlas-tree-delete { overflow-wrap: anywhere; }
+.atlas-tree-delete p { font-size: .9rem; color: var(--home-muted); }
+.atlas-tree-delete .atlas-folder-actions { justify-content: end; }
+.atlas-tree-delete button {
+  cursor: pointer;
+  color: var(--home-ink);
+  border: 1px solid var(--home-edge);
+  background: var(--home-hover);
+  border-radius: 6px;
+  min-width: 6rem;
+}
+.atlas-tree-delete button:last-child { background: #a53532; color: white; }
 @media (prefers-reduced-motion: no-preference) {
   #atlas-home-object-tree:not([hidden]) { animation: atlas-home-tree-open 150ms ease-out; }
   @keyframes atlas-home-tree-open {

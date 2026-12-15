@@ -78,12 +78,12 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
   const routes = rivers.map(f => {
     // Remove dense pointer samples before fitting the curves. Preserve both endpoints.
     const p = f.points, path = [p[0], p[1]]
-    const gap = Math.min(f.size * 1.3, Math.min(map.width, map.height) * .019)
+    const gap = f.reshaped ? 0 : Math.min(f.size * 1.3, Math.min(map.width, map.height) * .019)
     for (let i = 2; i < p.length - 2; i += 2) {
       if (Math.hypot(p[i] - path.at(-2)!, p[i + 1] - path.at(-1)!) >= gap) path.push(p[i], p[i + 1])
     }
     path.push(p.at(-2)!, p.at(-1)!)
-    return { size: f.size, path: joinedRiver(path, f.size, map, texture, land) }
+    return { ...f, points: joinedRiver(path, f.size, map, texture, land) }
   })
   const ink = inks[map.style], banks = rgb(ink.river), water = rgb(ink.water)
   const blur = Math.max(.75, unit * 7), border = Math.max(1, Math.round(unit * 1.6))
@@ -159,8 +159,8 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
       for (const [factor, color] of [[2.1, '#400'], [1.85, '#800'], [1.6, '#c00'], [1.35, '#f00'],
         [1, '#ff0'], [.69, '#fff']] as const) {
         ctx.strokeStyle = color
-        for (const { size, path } of routes) {
-          traceRoute(ctx, path)
+        for (const { size, points, reshaped } of routes) {
+          traceRoute(ctx, points, reshaped)
           ctx.lineWidth = Math.max(size, minStroke) * factor
           ctx.stroke()
         }
@@ -203,5 +203,5 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
       }
     }
   }
-  return { band, labels: borders.length ? { grid, width: gridW, regions } : undefined }
+  return { band, routes, labels: borders.length ? { grid, width: gridW, regions } : undefined }
 }

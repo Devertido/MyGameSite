@@ -25,7 +25,7 @@ import { ImageField } from './ImageField'
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { MagicDetails, RaceFields, SpellFields } from './LoreDetails'
 import { CreationDialog } from './CreationDialog'
-import { appliedAbilityEffects, backgroundFields, emptyLore, glossaryDescription, isGlossarySection, beastCombatFields, legacyBeastSpeed, readMovement, readRaceMeasure, surnameOrigins, spellComponents, validSpellDuration, formatSpellDuration, loreTargets, surnameInheritanceRules, updateLoreAbilityLinks, validHouseYears, validLore, type HouseDetails, type LinkKind, type WorldLore } from '../domain/lore'
+import { appliedAbilityEffects, backgroundFields, emptyLore, glossaryDescription, isGlossarySection, beastCombatFields, legacyBeastSpeed, readMovement, readRaceMeasure, removeLoreEntry, surnameOrigins, spellComponents, validSpellDuration, formatSpellDuration, loreTargets, surnameInheritanceRules, updateLoreAbilityLinks, validHouseYears, validLore, type HouseDetails, type LinkKind, type WorldLore } from '../domain/lore'
 import type { Timeline } from '../domain/timeline'
 import '../MagicReference.css'
 
@@ -261,22 +261,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
   function remove(id: string) {
     const inUse = section === 'backgrounds' && timeline.characters?.some(person => person.backgroundId === id)
     if (!window.confirm(t(inUse ? 'Удалить предысторию? Она исчезнет из карточек связанных персонажей.' : 'Удалить запись из справочника?'))) return
-    persist({
-      ...(section === 'abilities' ? updateLoreAbilityLinks(lore, id) : lore),
-      ...(section === 'abilities' ? { abilityDetails: lore.abilityDetails?.filter((entry) => entry.name !== id) } : {}),
-      ...(section === 'surnames' ? { surnameDetails: lore.surnameDetails?.filter((entry) => entry.name !== id) } : {}),
-      ...(section === 'dynasties' ? { houseDetails: lore.houseDetails?.filter((entry) => entry.name !== id),
-        surnameDetails: lore.surnameDetails?.map((entry) =>
-        entry.dynasty === id ? { ...entry, dynasty: undefined } : entry) } : {}),
-      ...(section === 'races' ? { raceDetails: lore.raceDetails?.filter((entry) => entry.name !== id) } : {}),
-      ...(section === 'classes' ? { classProgression: lore.classProgression?.filter((entry) => entry.name !== id), classBadges: lore.classBadges?.filter(entry => entry.name !== id), classPrimaryAbilities: lore.classPrimaryAbilities?.filter(entry => entry.name !== id) } : {}),
-      ...(section === 'spells' ? { spellDetails: lore.spellDetails?.filter((entry) => entry.name !== id),
-        classProgression: lore.classProgression?.map((entry) => ({
-          ...entry, levels: entry.levels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell !== id) })),
-        })) } : {}),
-      descriptions: lore.descriptions?.filter((entry) => entry.section !== section || entry.name !== id),
-      [section]: entries.filter((entry) => typeof entry === 'string' ? entry !== id : entry.id !== id),
-    })
+    if (!archiveSection) persist(removeLoreEntry(lore, section, id))
   }
 
   function linkedName(kind: LinkKind, id: string) {

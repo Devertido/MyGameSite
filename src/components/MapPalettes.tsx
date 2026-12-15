@@ -4,22 +4,29 @@ import { biomes, catalogGroups, emblems, stampCatalog, type Biome, type MapAsset
 import { mountainTypes, type BuildingKind, type MapStyle, type MountainKind } from '../domain/cartographer'
 import { drawShield } from './mapHeraldry'
 import { drawFeature } from './mapSymbols'
+import { SvgPen } from './mapVector'
 import { prepareImage } from './prepareImage'
 import './MapPalettes.css'
+
+let metrics: CanvasRenderingContext2D | undefined
+function iconPen(group: SVGGElement) {
+  group.replaceChildren()
+  metrics ??= document.createElement('canvas').getContext('2d')!
+  return new SvgPen(group, metrics)
+}
 
 export function StampIcon({ kind, theme, stamp, assets, mountain }: {
   kind: BuildingKind | 'stamp' | 'mountain'; theme: MapStyle; stamp?: string; assets?: MapAsset[]; mountain?: MountainKind
 }) {
-  const ref = useRef<HTMLCanvasElement>(null)
+  const ref = useRef<SVGGElement>(null)
   const uploaded = assets?.find(a => a.id === stamp)
   useLayoutEffect(() => {
     if (!ref.current) return
-    const ctx = ref.current.getContext('2d')!
-    ctx.clearRect(0, 0, 160, 160)
-    drawFeature(ctx, { id: 0, kind, size: kind === 'mountain' ? 144 : 160, points: [80, 80], stamp, mountain }, theme)
-  }, [kind, theme, stamp, mountain])
+    drawFeature(iconPen(ref.current), { id: 0, kind, size: kind === 'mountain' ? 144 : 160, points: [80, 80], stamp, mountain }, theme)
+  }, [kind, theme, stamp, mountain, uploaded])
   if (uploaded) return <img src={uploaded.src} alt="" draggable={false} />
-  return <canvas ref={ref} width={160} height={160} aria-hidden="true" />
+  return <svg className="map-stamp-art" viewBox="0 0 160 160" strokeLinecap="round" strokeLinejoin="round"
+    preserveAspectRatio={kind === 'bridge' ? 'xMidYMid slice' : 'xMidYMid meet'} aria-hidden="true"><g ref={ref} /></svg>
 }
 
 export function MountainPicker({ value, theme, select }: {
@@ -94,13 +101,11 @@ export function LibraryPicker({ theme, assets = [], selected, choose, upload, re
 }
 
 function Crest({ region }: { region: Region }) {
-  const ref = useRef<HTMLCanvasElement>(null)
+  const ref = useRef<SVGGElement>(null)
   useLayoutEffect(() => {
-    const ctx = ref.current!.getContext('2d')!
-    ctx.clearRect(0, 0, 80, 80)
-    drawShield(ctx, region, 40, 40, 72)
+    drawShield(iconPen(ref.current!), region, 40, 40, 72)
   }, [region])
-  return <canvas ref={ref} width={80} height={80} aria-hidden="true" />
+  return <svg className="map-crest" viewBox="0 0 80 80" aria-hidden="true"><g ref={ref} /></svg>
 }
 
 const colors = ['#ad4936', '#3579a5', '#428565', '#a376b1', '#d49c39', '#4e5699', '#b4597b', '#268586']

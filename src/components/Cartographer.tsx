@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { appendEdit, buildingTools, clamp, featureBounds, featureLayer, featureTools, hitFeature, isBuilding,
   isFeatureTool, isStamp, map8kSize, mapFeatures, mapLayers, mapPlaces, mapPoint, mapRegions, mapStyles, moveFeature, placeBuilding,
-  mountainTypes, type MountainKind, type BrushStroke, type BuildingKind, type FeatureStroke, type MapFeature,
+  mountainTypes, sweepFeatures, type MountainKind, type BrushStroke, type BuildingKind, type FeatureStroke, type MapFeature,
   type MapPoint, type MapSize, type MapStyle, type Place, type WorldMap } from '../domain/cartographer'
 import type { ReferenceCard } from '../domain/referenceCards'
 import { t } from '../i18n'
@@ -18,9 +18,14 @@ import { loadAssets } from './mapStamps'
 import { biomes, stampById, type AreaStroke, type Biome } from '../domain/mapCatalog'
 import { BiomePicker, LibraryPicker, MountainPicker, RegionPicker, StampIcon } from './MapPalettes'
 import { drawFeature } from './mapSymbols'
+import { exportSvg, SvgPen } from './mapVector'
+import { MapGrid, MapObjects } from './MapIllustration'
+import { controlPath, hitPath, pathGuide, setPathPoint } from '../domain/mapPaths'
 import './Cartographer.css'
 
 const icons = {
+  nodes: 'M3 15h5v5H3zM10 3h5v5h-5zM17 14h5v5h-5zM6 15l5-7m3 0 5 6',
+  eraser: 'M3 13 13 3a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3L11 21H8l-5-5a2 2 0 0 1 0-3ZM7 9l8 8M10 21h11',
   label: 'M4 7V4h16v3M12 4v16M8 20h8',
   biome: 'M4 17Q0 5 20 3Q22 23 6 19M3 22L16 9M9 16l-1-5m4 2h5',
   stamp: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3Zm14.5-1 4.5 4.5-4.5 4.5-4.5-4.5Z',
@@ -54,9 +59,14 @@ function Icon({ name }: { name: keyof typeof icons }) {
 }
 
 const tools = [['select', 'Выбор'], ['hand', 'Перемещение'], ['land', 'Суша'], ['water', 'Вода'],
-  ...featureTools, ['label', 'Названия'], ['biome', 'Биомы'], ['territory', 'Территории']] as const
+  ...featureTools, ['label', 'Названия'], ['eraser', 'Ластик'], ['biome', 'Биомы'], ['territory', 'Территории']] as const
+const eraserModes = [
+  ['objects', 'Объекты и линии'], ...mapLayers.filter(([id]) => !['coast', 'grid', 'ocean'].includes(id)),
+  ['water', 'Вода'], ['territory', 'Территории'], ['label', 'Названия'],
+] as const
+type EraserMode = typeof eraserModes[number][0]
 type Tool = typeof tools[number][0]
-type Palette = false | 'buildings' | 'biome' | 'territory' | 'stamp' | 'mountain' | 'label'
+type Palette = false | 'buildings' | 'biome' | 'territory' | 'stamp' | 'mountain' | 'label' | 'eraser'
 type Paint = BrushStroke | FeatureStroke | AreaStroke
 const lineTool = (kind: Tool) => kind === 'road' || kind === 'river'
 const toolName = (kind: Tool) => t(tools.find(([id]) => id === kind)![1])
@@ -74,6 +84,7 @@ function sameTerrain(a: WorldMap, b: WorldMap) {
     const edit = map.edits[i]
     if (['land', 'water', 'islands', 'biome', 'region', 'retire', 'territory', 'river'].includes(edit.kind)) return edit
     if ((edit.kind === 'adjust' || edit.kind === 'erase') && map.edits[edit.target].kind === 'river') return edit
+    if (edit.kind === 'eraseGroup' && edit.targets.some(id => map.edits[id].kind === 'river')) return edit
   }
   for (let i = 0; i < Math.max(a.cursor, b.cursor); i++) {
     if (terrain(a, i) !== terrain(b, i)) return false
@@ -81,16 +92,16 @@ function sameTerrain(a: WorldMap, b: WorldMap) {
   return true
 }
 
-async function preparePng(map: WorldMap, places: Place[], size: MapSize) {
+async function preparePng(map: WorldMap, places: Place[], size: MapSize, terrainOnly = false) {
   if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') {
-    return mapPng(document.createElement('canvas'), map, places, size)
+    return mapPng(document.createElement('canvas'), map, places, size, terrainOnly)
   }
   const worker = new Worker(new URL('./mapExport.worker.ts', import.meta.url), { type: 'module' })
   try {
     return await new Promise<Blob>((resolve, reject) => {
       worker.onmessage = event => event.data instanceof Blob ? resolve(event.data) : reject()
       worker.onerror = worker.onmessageerror = reject
-      worker.postMessage({ map, places, size })
+      worker.postMessage({ map, places, size, terrainOnly })
     })
   } finally { worker.terminate() }
 }
@@ -98,8 +109,11 @@ async function preparePng(map: WorldMap, places: Place[], size: MapSize) {
 type Gesture = { pointer: number; start: MapPoint } & (
   | { kind: 'pan'; left: number; top: number }
   | { kind: 'paint'; stroke: Paint; from?: Place }
+  | { kind: 'erase'; candidates: MapFeature[]; targets: Set<number>; last: MapPoint; radius: number }
+  | { kind: 'unpin'; edit: { kind: 'remove' | 'removeLabel'; key: string } }
   | { kind: 'building'; building: BuildingKind | 'stamp'; size: number; anchor: MapPoint }
   | { kind: 'drag'; feature: MapFeature; anchor: MapPoint }
+  | { kind: 'knot'; feature: MapFeature; points: number[]; index: number; insert: boolean }
   | { kind: 'move'; place: Place }
   | { kind: 'label'; label: MapLabel; anchor: MapPoint }
 )
@@ -114,12 +128,14 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
   const ground = useRef<ReturnType<typeof renderTerrain> | undefined>(undefined)
   const previousTerrain = useRef<{ map: WorldMap; skipRiver?: number } | undefined>(undefined)
   const maskRef = useRef<HTMLCanvasElement | null>(null)
-  const symbols = useRef<HTMLCanvasElement>(null)
+  const lettering = useRef<SVGGElement>(null)
+  const metrics = useMemo(() => document.createElement('canvas').getContext('2d')!, [])
   const preview = useRef<HTMLCanvasElement>(null)
   const navigator = useRef<HTMLCanvasElement>(null)
   const options = useRef<HTMLElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const [tool, setTool] = useState<Tool>('land')
+  const [eraser, setEraser] = useState<EraserMode>('objects')
   const [palette, setPalette] = useState<Palette>(false)
   const [stamp, setStamp] = useState('')
   const [mountain, setMountain] = useState<MountainKind>('snow')
@@ -130,13 +146,14 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
   const [placing, setPlacing] = useState<FeatureStroke>()
   const short = Math.min(map.width, map.height)
   const [sizes, setSizes] = useState(() => ({
-    terrain: Math.round(short / 9), mountain: Math.round(short * .095), forest: Math.round(short * .088),
+    terrain: Math.round(short / 9), eraser: Math.round(short / 22), mountain: Math.round(short * .095), forest: Math.round(short * .088),
     biome: Math.min(1024, Math.round(short / 6)), territory: Math.min(1024, Math.round(short / 7)), stamp: Math.round(short * .1),
     road: Math.max(3, Math.round(short * .009)), river: Math.max(3, Math.round(short * .011)),
     city: Math.round(short * .104), village: Math.round(short * .077), castle: Math.round(short * .098),
     ruins: Math.round(short * .073), bridge: Math.round(short * .056),
   }))
   const [featureId, setFeatureId] = useState<number>()
+  const [contour, setContour] = useState<{ id: number; index: number }>()
   const [dragged, setDragged] = useState<MapFeature>()
   const [point, setPoint] = useState<MapPoint>()
   const [moving, setMoving] = useState<Place>()
@@ -179,14 +196,34 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
     return kind === 'stamp' ? { kind, stamp, size, points: [end.x, end.y] } : placeBuilding(kind, size, start, end, scale)
   }
   const active = dragged ?? features.find(item => item.id === featureId)
+  const editing = active && active.id === contour?.id
+  const nodes = useMemo(() => editing && active ? active.reshaped ? active.points : controlPath(active) : undefined, [active, editing])
+  const guide = nodes && active && pathGuide(nodes, lineTool(active.kind))
   const bounds = active && featureBounds(active)
   const margin = active ? active.size * .53 * scale + 5 : 0
-  const sizeKey = isFeatureTool(tool) || tool === 'biome' || tool === 'territory' ? tool : 'terrain'
+  const sizeTool = palette === 'eraser' ? 'eraser' : tool
+  const sizeKey = isFeatureTool(sizeTool) || sizeTool === 'biome' || sizeTool === 'territory' || sizeTool === 'eraser' ? sizeTool : 'terrain'
   const brush = sizes[sizeKey]
-  const sizeTitle = t(lineTool(tool) ? 'Ширина линии' : isFeatureTool(tool) ? 'Размер объекта' : 'Размер кисти')
-  const maxSize = Math.min(1024, Math.round(short * (lineTool(tool) ? .06 : isFeatureTool(tool) ? .35 : .5)))
-  const minSize = lineTool(tool) ? 1 : isFeatureTool(tool) ? Math.max(8, Math.round(short / 80)) : 4
-  const blocked = isFeatureTool(tool) ? !map.layers[featureLayer(tool)]
+  const sizeTitle = t(lineTool(sizeTool) ? 'Ширина линии' : isFeatureTool(sizeTool) ? 'Размер объекта' : 'Размер кисти')
+  const maxSize = Math.min(1024, Math.round(short * (lineTool(sizeTool) ? .06 : isFeatureTool(sizeTool) ? .35 : .5)))
+  const minSize = lineTool(sizeTool) ? 1 : isFeatureTool(sizeTool) ? Math.max(8, Math.round(short / 80)) : 4
+  const eraserName = t(eraserModes.find(([id]) => id === eraser)![1])
+  const eraserTerrain = eraser === 'land' || eraser === 'water'
+  const eraserClick = eraser === 'label' || eraser === 'places'
+  const eraserBlocked = eraserTerrain ? map.locked || !map.layers.land
+    : eraser === 'territory' ? !map.political || !map.layers.land
+    : eraser === 'biomes' ? !map.layers.land || !map.layers.biomes
+    : eraser === 'label' ? ![...names.layers.values()].some(layer => layer.visible)
+    : eraser !== 'objects' && !map.layers[eraser]
+  const eraserHint = eraserBlocked ? eraserTerrain && map.locked ? 'Рельеф заблокирован'
+    : eraser === 'territory' && !map.political ? 'Включите политическую карту.' : 'Слой скрыт'
+    : eraser === 'land' ? 'Стирайте сушу, чтобы открыть воду.'
+    : eraser === 'water' ? 'Стирайте воду, чтобы вернуть сушу.'
+    : eraser === 'label' ? 'Нажмите на название, чтобы убрать его с карты.'
+    : eraser === 'places' ? 'Нажмите на метку. Карточка локации останется в справочнике.'
+    : eraser === 'biomes' || eraser === 'territory' ? 'Проведите кистью по области, которую нужно очистить.'
+    : 'Объекты и штрихи удаляются целиком. Одно движение можно отменить за один шаг.'
+  const blocked = tool === 'eraser' ? eraserBlocked : isFeatureTool(tool) ? !map.layers[featureLayer(tool)]
     : tool === 'label' ? !currentLayer?.visible
     : tool === 'biome' ? !map.layers.land || !map.layers.biomes
     : tool === 'territory' ? !map.layers.land || !map.political || (!!region && !currentRegion)
@@ -217,7 +254,7 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
   useLayoutEffect(() => {
     const previous = previousTerrain.current
     if (!previous || previous.skipRiver !== skipRiver || !sameTerrain(previous.map, map)) {
-      ground.current = renderTerrain(surface.current!, map, texture, skipRiver)
+      ground.current = renderTerrain(surface.current!, { ...map, layers: { ...map.layers, grid: false } }, texture, skipRiver)
       const { land } = ground.current
       const mask = maskRef.current ??= document.createElement('canvas')
       mask.width = texture.width
@@ -242,22 +279,23 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
   }, [map.assets])
 
   useLayoutEffect(() => {
-    const layer = symbols.current!, mini = navigator.current!
-    const ctx = layer.getContext('2d')!
-    ctx.setTransform(layer.width / width, 0, 0, layer.height / height, 0, 0)
-    ctx.clearRect(0, 0, width, height)
-    for (const feature of features) {
-      if (feature.kind !== 'river' || feature.id === skipRiver) {
-        drawFeature(ctx, dragged?.id === feature.id ? dragged : feature, map.style, images)
-      }
-    }
-    drawRegionLabels(ctx, map, ground.current?.labels)
-    labelBoxes.current = drawMapLabels(ctx, map, visibleLabels(names, labelPreview), labelPreview?.key)
+    const group = lettering.current!
+    group.replaceChildren()
+    const pen = new SvgPen(group, metrics)
+    drawRegionLabels(pen, map, ground.current?.labels)
+    labelBoxes.current = drawMapLabels(pen, map, visibleLabels(names, labelPreview), labelPreview?.key)
+  }, [map, metrics, names, labelPreview, skipRiver])
+
+  useLayoutEffect(() => {
+    const mini = navigator.current!
     const overview = mini.getContext('2d')!
-    overview.clearRect(0, 0, mini.width, mini.height)
-    overview.drawImage(surface.current!, 0, 0, mini.width, mini.height)
-    overview.drawImage(layer, 0, 0, mini.width, mini.height)
-  }, [map, features, dragged, width, height, images, skipRiver, names, labelPreview])
+    overview.setTransform(mini.width / width, 0, 0, mini.height / height, 0, 0)
+    overview.clearRect(0, 0, width, height)
+    overview.drawImage(surface.current!, 0, 0, width, height)
+    for (const feature of features) if (feature.kind !== 'river') drawFeature(overview, feature, map.style, images)
+    drawRegionLabels(overview, map, ground.current?.labels)
+    drawMapLabels(overview, map, visibleLabels(names))
+  }, [map, features, width, height, images, names])
 
   function save(next: WorldMap) {
     try { onSave(next); setError(''); return true }
@@ -265,7 +303,8 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
   }
 
   function chooseTool(id: Tool) {
-    if (id === 'mountain' || id === 'label') options.current?.scrollTo(0, 0)
+    setContour(undefined)
+    if (id === 'mountain' || id === 'label' || id === 'eraser') options.current?.scrollTo(0, 0)
     setTool(id)
     setPalette(false)
     setSelected('')
@@ -277,6 +316,17 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
     setPalette(palette === next ? false : next)
     setError('')
     if (narrow) setPanel(false)
+  }
+
+  function chooseEraser() {
+    // Start on the last painted layer. Switching to the eraser on an existing map defaults to symbols.
+    if (tool !== 'eraser') {
+      const last = map.edits[map.cursor - 1]
+      setEraser(last?.kind === tool && (tool === 'land' || tool === 'water' || tool === 'territory' || tool === 'label')
+        ? tool : tool === 'biome' ? 'biomes' : 'objects')
+    }
+    if (showPanel) chooseTool('eraser')
+    else togglePalette('eraser')
   }
 
   function selectLayer(key: string) {
@@ -324,22 +374,29 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
     chooseTool('territory')
   }
 
-  async function download(size: MapSize) {
+  async function download(size: MapSize, format: 'png' | 'svg' | 'overlay' = 'png') {
+    // Disabling the focused export button would otherwise send Ctrl+Z / Ctrl+Y outside the map.
+    viewport.current?.focus({ preventScroll: true })
     setExporting(true)
     try {
-      const png = await preparePng(map, places, size)
+      const file = format === 'png' ? await preparePng(map, places, size)
+        : await exportSvg(map, places, ground.current!, format === 'overlay' ? undefined
+          : preparePng({ ...map, layers: { ...map.layers, grid: false } }, [], size, true))
       const link = document.createElement('a')
-      link.href = URL.createObjectURL(png)
-      link.download = map.name + (size.width === width && size.height === height ? '' : '-8K') + '.png'
+      link.href = URL.createObjectURL(file)
+      link.download = map.name + (format === 'overlay' ? '-layers.svg' : format === 'svg' ? '.svg'
+        : size.width === width && size.height === height ? '.png' : '-8K.png')
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 10000)
-    } catch { setError('Не удалось создать PNG. Попробуйте ещё раз.') }
+    } catch { setError(format === 'png' ? 'Не удалось создать PNG. Попробуйте ещё раз.' : 'Не удалось создать SVG. Попробуйте ещё раз.') }
     finally { setExporting(false) }
   }
 
   function history(step: number) {
     const cursor = map.cursor + step
     if (!gesture.current && cursor >= 0 && cursor <= map.edits.length) {
+      setContour(undefined)
+      if (!cursor || cursor === map.edits.length) viewport.current?.focus({ preventScroll: true })
       save({ ...map, cursor })
       setSelected('')
       setFeatureId(undefined)
@@ -347,8 +404,20 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
   }
 
   function adjust(feature: MapFeature, size = feature.size, angle = feature.angle) {
-    save(appendEdit(map, { kind: 'adjust', target: feature.id, x: feature.points[0], y: feature.points[1],
-      size, angle, mountain: feature.mountain }))
+    return save(appendEdit(map, { kind: 'adjust', target: feature.id, x: feature.points[0], y: feature.points[1],
+      size, angle, mountain: feature.mountain, points: feature.reshaped ? feature.points : undefined }))
+  }
+
+  function changeContour(feature: MapFeature, points: number[], index: number) {
+    if (points.every((value, i) => value === points[i % 2])) { setError('Разнесите точки контура.'); return }
+    if (adjust({ ...feature, points, reshaped: true })) setContour({ id: feature.id, index })
+  }
+
+  function removePoint() {
+    if (!active || !nodes || !contour || nodes.length <= 4 || gesture.current) return
+    const next = nodes.slice()
+    next.splice(contour.index, 2)
+    changeContour(active, next, Math.min(contour.index, next.length - 2))
   }
 
   function erase() {
@@ -388,7 +457,7 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
       ctx.clearRect(0, 0, width, height)
       ctx.save()
       ctx.globalAlpha = .68
-      ctx.fillStyle = ctx.strokeStyle = (stroke.kind === 'biome' ? biomeColor(stroke.biome) : currentRegion?.color) ?? '#fff8d9'
+      ctx.fillStyle = ctx.strokeStyle = (stroke.kind === 'biome' ? biomeColor(stroke.biome) : stroke.region ? currentRegion?.color : undefined) ?? '#fff8d9'
       areaPath(ctx, stroke, texture.minStroke)
       ctx.globalAlpha = 1
       ctx.globalCompositeOperation = 'destination-in'
@@ -405,17 +474,62 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
     drawStroke(ctx, { size: stroke.size, points: coords.slice(-4) }, texture.minStroke)
   }
 
+  function sweep(g: Extract<Gesture, { kind: 'erase' }>, p: MapPoint) {
+    const count = g.targets.size
+    sweepFeatures(g.candidates, g.last, p, g.radius, g.targets)
+    g.last = p
+    if (count === g.targets.size) return
+    const ctx = preview.current!.getContext('2d')!
+    ctx.setTransform(texture.width / width, 0, 0, texture.height / height, 0, 0)
+    ctx.clearRect(0, 0, width, height)
+    ctx.fillStyle = ctx.strokeStyle = '#dc493d88'
+    for (const item of g.candidates) if (g.targets.has(item.id)) drawStroke(ctx, { size: item.size, points: hitPath(item) }, 4 / scale)
+  }
+
   function begin(event: PointerEvent<HTMLDivElement>) {
     if (gesture.current || event.button > 1) return
     if (palette) { setPalette(false); return }
     const start = { x: event.clientX, y: event.clientY }
     const base = { pointer: event.pointerId, start }
     const target = event.target as Element
+    if (active && nodes) {
+      const handle = target.closest<HTMLElement>('[data-knot]')
+      if (handle && !pan && event.button === 0) {
+        const index = Number(handle.dataset.knot)
+        const insert = handle.hasAttribute('data-insert')
+        gesture.current = { ...base, kind: 'knot', feature: active, points: nodes, index, insert }
+        if (!insert) setContour({ id: active.id, index })
+      } else gesture.current = { ...base, kind: 'pan', left: view.x, top: view.y }
+      event.preventDefault()
+      event.currentTarget.focus({ preventScroll: true })
+      event.currentTarget.setPointerCapture(event.pointerId)
+      return
+    }
+    setContour(undefined)
     const pin = target.closest<HTMLElement>('[data-place]')
     const place = pin && places.find(item => item.key === pin.dataset.place)
-    setSelected(place?.key ?? '')
+    setSelected(tool === 'eraser' ? '' : place?.key ?? '')
     setFeatureId(undefined)
-    if (place && event.button === 0 && !space && tool === 'road' && !blocked) {
+    if (tool === 'eraser' && !pan && event.button === 0) {
+      if (blocked) { setError(eraserHint); return }
+      if (target !== surface.current && !pin) return
+      const p = position(event)
+      if (eraser === 'label' || eraser === 'places') {
+        const key = eraser === 'label' ? hitLabel(labelBoxes.current, p, 3 / scale)?.label.key : place?.key
+        if (!key) return
+        gesture.current = { ...base, kind: 'unpin', edit: { kind: eraser === 'label' ? 'removeLabel' : 'remove', key } }
+      } else if (eraser === 'land' || eraser === 'water' || eraser === 'biomes' || eraser === 'territory') {
+        const stroke: Paint = eraser === 'biomes' ? { kind: 'biome', biome: '', size: brush, points: [] }
+          : eraser === 'territory' ? { kind: 'territory', region: '', size: brush, points: [] }
+          : { kind: eraser === 'land' ? 'water' : 'land', size: brush, points: [] }
+        gesture.current = { ...base, kind: 'paint', stroke }
+        paint(stroke, p)
+      } else {
+        const candidates = eraser === 'objects' ? features : features.filter(item => featureLayer(item.kind) === eraser)
+        gesture.current = { ...base, kind: 'erase', candidates, targets: new Set(), last: p, radius: brush / 2 }
+        sweep(gesture.current, p)
+      }
+    } else if (place && event.button === 0 && !space && tool === 'road' && !blocked) {
       gesture.current = { ...base, kind: 'paint', stroke: { kind: 'road', size: brush, points: [place.x, place.y] }, from: place }
     } else if (place && event.button === 0 && !space) {
       gesture.current = { ...base, kind: 'move', place }
@@ -441,7 +555,7 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
       const anchor = position(event)
       gesture.current = { ...base, kind: 'building', building: tool, size: brush, anchor }
       setPlacing(makeStamp(tool, brush, anchor, anchor))
-    } else if (tool !== 'select' && tool !== 'label' && target === surface.current && !blocked) {
+    } else if (tool !== 'select' && tool !== 'label' && tool !== 'eraser' && target === surface.current && !blocked) {
       const baseStroke = { size: brush, points: [] }
       const stroke: Paint = tool === 'biome' ? { ...baseStroke, kind: tool, biome }
         : tool === 'mountain' ? { ...baseStroke, kind: tool, mountain }
@@ -452,7 +566,7 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
     } else return
     event.preventDefault()
     event.currentTarget.focus({ preventScroll: true })
-    const capture = pin && gesture.current.kind !== 'pan' ? pin : event.currentTarget
+    const capture = pin && tool !== 'eraser' && gesture.current.kind !== 'pan' ? pin : event.currentTarget
     capture.setPointerCapture(event.pointerId)
   }
 
@@ -462,12 +576,14 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
     const p = position(event)
     setPoint(g || event.target === surface.current ? p : undefined)
     if (!g) return
+    if (g.kind === 'erase') sweep(g, p)
     if (g.kind === 'building') setPlacing(makeStamp(g.building, g.size, g.anchor, p))
     if (g.kind === 'paint' && (!g.from || Math.hypot(event.clientX - g.start.x, event.clientY - g.start.y) > 3)) {
       if (g.from) setSelected('')
       paint(g.stroke, p)
     }
     if (g.kind === 'drag') setDragged(moveFeature(map, g.feature, p.x - g.anchor.x, p.y - g.anchor.y))
+    if (g.kind === 'knot') setDragged({ ...g.feature, reshaped: true, points: setPathPoint(g.points, g.index, p, g.insert) })
     if (g.kind === 'pan') center(g.left + (g.start.x - event.clientX) / w, g.top + (g.start.y - event.clientY) / h)
     if (g.kind === 'move') setMoving({ ...g.place, ...p })
     if (g.kind === 'label') setMovingLabel(moveLabel(g, p))
@@ -477,6 +593,18 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
     const g = gesture.current
     if (!g || (event && event.pointerId !== g.pointer)) return
     gesture.current = null
+    if (g.kind === 'unpin' && event && Math.hypot(event.clientX - g.start.x, event.clientY - g.start.y) <= 5) {
+      save(appendEdit(map, g.edit))
+    }
+    if (g.kind === 'erase') {
+      if (event) {
+        sweep(g, position(event))
+        const targets = [...g.targets]
+        if (targets.length) save(appendEdit(map, targets.length === 1
+          ? { kind: 'erase', target: targets[0] } : { kind: 'eraseGroup', targets }))
+      }
+      preview.current!.getContext('2d')!.clearRect(0, 0, width, height)
+    }
     if (g.kind === 'building') {
       setPlacing(undefined)
       if (event && save(appendEdit(map, makeStamp(g.building, g.size, g.anchor, position(event))))) {
@@ -493,6 +621,9 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
         } else save(appendEdit(map, g.stroke))
       }
       preview.current!.getContext('2d')!.clearRect(0, 0, width, height)
+    }
+    if (g.kind === 'knot' && event && (g.insert || Math.hypot(event.clientX - g.start.x, event.clientY - g.start.y) > 2)) {
+      changeContour(g.feature, setPathPoint(g.points, g.index, position(event), g.insert), g.index)
     }
     if (g.kind === 'drag' && event) {
       const p = position(event)
@@ -518,6 +649,21 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
 
   const nameLayers = <NameLayers state={names} current={tool === 'label' ? currentLayer?.key : undefined}
     select={selectLayer} commit={commitName} />
+  const eraserControls = <div className="cartographer-eraser">
+    <label>{t('Что стирать')}
+      <select value={eraser} onChange={event => { setEraser(event.currentTarget.value as EraserMode); setError('') }}>
+        {eraserModes.map(([id, name]) => <option key={id} value={id}>{t(name)}</option>)}
+      </select>
+    </label>
+    <p className="cartographer-tool-hint">{t(eraserHint)}</p>
+  </div>
+  const brushSize = <>
+    <div className="cartographer-options-title">
+      <h3>{sizeTitle}</h3><output>{brush} {t('пкс')}</output>
+    </div>
+    <input type="range" aria-label={sizeTitle} min={minSize} max={maxSize}
+      value={brush} onChange={event => setSizes({ ...sizes, [sizeKey]: event.currentTarget.valueAsNumber })} />
+  </>
   return <section className="cartographer" ref={root} aria-label={t('Картограф')} data-panel={showPanel}
     onKeyDown={event => {
       if (event.code === 'Escape' && palette) { setPalette(false); return }
@@ -527,7 +673,8 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
         history(event.code === 'KeyY' || event.shiftKey ? 1 : -1)
       }
       if (event.code === 'Space' && event.target === viewport.current) { event.preventDefault(); setSpace(true) }
-      if (event.code === 'Delete' && active) { event.preventDefault(); erase() }
+      if (event.code === 'Delete' && active) { event.preventDefault(); if (editing) removePoint(); else erase() }
+      if (event.code === 'Escape' && editing) { finish(); setContour(undefined); return }
       if (event.code === 'Escape') { finish(); setPalette(false); setSelected(''); setFeatureId(undefined); if (narrow) setPanel(false) }
     }} onKeyUp={event => { if (event.code === 'Space') setSpace(false) }} onBlur={() => setSpace(false)}>
     <div className="cartographer-bar">
@@ -554,6 +701,10 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
         onClick={() => download({ width, height })}
         disabled={exporting} aria-busy={exporting}>
         {exporting ? <StudyIcon name="hourglass" /> : <Icon name="download" />}<span>PNG</span>
+      </button>
+      <button type="button" className="cartographer-svg" aria-label={t('Скачать SVG')}
+        title={t('Скачать SVG')} disabled={exporting} onClick={() => download({ width, height }, 'svg')}>
+        SVG
       </button>
       <button type="button" aria-expanded={showPanel} aria-label={t('Настройки карты')} title={t('Настройки карты')}
         onClick={() => { setPalette(false); setPanel(!showPanel) }}><Icon name="layers" /></button>
@@ -592,9 +743,14 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
         }}>
         <div className="cartographer-sheet" style={{ left, top, width: w, height: h }}>
           <canvas ref={surface} />
-          <canvas ref={symbols} width={texture.width} height={texture.height} className="cartographer-symbols" />
+          <svg viewBox={'0 0 ' + width + ' ' + height} className="cartographer-symbols"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {map.layers.grid && <MapGrid width={width} height={height} />}
+            <MapObjects map={map} features={features} dragged={dragged} metrics={metrics} />
+            <g ref={lettering} data-layer="labels" />
+          </svg>
           <canvas ref={preview} width={texture.width} height={texture.height} className="cartographer-preview" />
-          {bounds && <i className="cartographer-selection" style={{
+          {bounds && !nodes && <i className="cartographer-selection" style={{
             left: bounds.left * scale - margin, top: bounds.top * scale - margin,
             width: (bounds.right - bounds.left) * scale + margin * 2,
             height: (bounds.bottom - bounds.top) * scale + margin * 2,
@@ -607,9 +763,9 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
           <WikiCardPreview previews={cards}>
             {map.layers.places && places.map(place => {
               const p = moving?.key === place.key ? moving : place
-              return <button key={p.key} type="button" data-place={p.key} data-card-preview={p.key}
+              return <button key={p.key} type="button" data-place={p.key} data-card-preview={tool === 'eraser' ? undefined : p.key}
                 aria-pressed={selected === p.key} style={{ left: p.x * scale, top: p.y * scale }}
-                onDoubleClick={() => { if (cards.has(p.key)) onOpen(p.key) }}
+                onDoubleClick={() => { if (tool !== 'eraser' && cards.has(p.key)) onOpen(p.key) }}
                 onClick={event => { if (!event.detail) { setFeatureId(undefined); setSelected(p.key) } }}>
                 <StudyIcon name="pin" />
                 <span style={{
@@ -620,19 +776,54 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
               </button>
             })}
           </WikiCardPreview>
+          {nodes && contour && active && guide && <>
+            <svg className="cartographer-path" viewBox={'0 0 ' + width + ' ' + height} aria-hidden="true">
+              <path d={guide.d} fill="none" stroke="#16352a" strokeWidth={3 / scale} />
+              <path d={guide.d} fill="none" stroke="#ffdf93" strokeWidth={1.5 / scale} strokeDasharray={5 / scale} />
+            </svg>
+            {nodes.map((x, i) => {
+              if (i % 2) return null
+              const y = nodes[i + 1], mid = guide.midpoints[i / 2]
+              return <span key={i}>
+                <button type="button" data-knot={i} aria-pressed={contour.index === i}
+                  aria-label={t('Точка контура') + ' ' + (i / 2 + 1)}
+                  style={{ left: x * scale, top: y * scale }}
+                  onFocus={() => setContour({ id: active.id, index: i })}
+                  onClick={e => { if (!e.detail) setContour({ id: active.id, index: i }) }}
+                  onKeyDown={e => {
+                    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
+                    e.preventDefault()
+                    const step = e.shiftKey ? 10 : 1
+                    changeContour(active, setPathPoint(nodes, i, {
+                      x: clamp(x + (e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0), 0, width),
+                      y: clamp(y + (e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0), 0, height),
+                    }), i)
+                  }} />
+                {mid && Math.hypot(nodes[i + 2] - x, nodes[i + 3] - y) * scale >= 48 && <button type="button" data-knot={i + 2} data-insert=""
+                  aria-label={t('Добавить точку') + ' ' + (i / 2 + 2)} title={t('Добавить точку')}
+                  style={{ left: mid.x * scale, top: mid.y * scale }}
+                  onClick={e => {
+                    if (!e.detail) changeContour(active, setPathPoint(nodes, i + 2,
+                      { x: Math.round(mid.x), y: Math.round(mid.y) }, true), i + 2)
+                  }}>+</button>}
+              </span>
+            })}
+          </>}
           {ghost && isStamp(ghost.kind) && <i className="cartographer-ghost" style={{
             left: ghost.points[0] * scale, top: ghost.points[1] * scale, width: ghost.size * scale, height: ghost.size * scale,
             transform: 'translate(-50%, -50%) rotate(' + (ghost.angle ?? 0) + 'deg)',
           }}><StampIcon kind={ghost.kind} theme={map.style} stamp={ghost.stamp} assets={map.assets} /></i>}
-          {point && !blocked && !pan && !moving && tool !== 'select' && tool !== 'label' && !isStamp(tool) && !palette && <i className="cartographer-brush"
+          {point && !blocked && !pan && !moving && tool !== 'select' && tool !== 'label' && !isStamp(tool) && !palette &&
+            !(tool === 'eraser' && eraserClick) && <i className="cartographer-brush" data-eraser={tool === 'eraser' || undefined}
             style={{ left: point.x * scale, top: point.y * scale,
               width: tool === 'territory' && outline ? 6 : brush * scale, height: tool === 'territory' && outline ? 6 : brush * scale }} />}
         </div>
       </div>
       <div className="cartographer-tools" role="group" aria-label={t('Инструменты карты')}>
         {tools.map(([id, title]) => isStamp(id) || id === 'biome' || id === 'territory' ? null : <button key={id} type="button" title={t(title)} aria-label={t(title)}
-          aria-expanded={(id === 'mountain' || id === 'label') && !showPanel ? palette === id : undefined}
-          aria-pressed={tool === id} onClick={() => (id === 'mountain' || id === 'label') && !showPanel ? togglePalette(id) : chooseTool(id)}>
+          aria-expanded={(id === 'mountain' || id === 'label' || id === 'eraser') && !showPanel ? palette === id : undefined}
+          aria-pressed={tool === id} onClick={() => id === 'eraser' ? chooseEraser()
+            : (id === 'mountain' || id === 'label') && !showPanel ? togglePalette(id) : chooseTool(id)}>
           {id === 'hand' ? <StudyIcon name="hand" /> : <Icon name={id} />}
         </button>)}
         <button type="button" title={t('Постройки')} aria-label={t('Постройки')} aria-expanded={palette === 'buildings'}
@@ -646,6 +837,11 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
       {palette && palette !== 'buildings' && <section className={'map-picker map-picker-' + palette} aria-label={toolName(palette)}>
         <header><Icon name={palette} /><strong>{toolName(palette)}</strong>
           <button type="button" aria-label={t('Закрыть')} onClick={() => setPalette(false)}>×</button></header>
+        {palette === 'eraser' && <>
+          {eraserControls}
+          {!eraserClick && brushSize}
+          <button type="button" className="map-wide" onClick={() => chooseTool('eraser')}>{t('Применить')}</button>
+        </>}
         {palette === 'label' && <>
           <p>{t('Выберите слой и нажмите на карту, чтобы добавить название.')}</p>
           {nameLayers}
@@ -675,7 +871,14 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
           title={kind === 'bridge' ? t(bridgeHint) : undefined}
           onClick={() => chooseTool(kind)}><StampIcon kind={kind} theme={map.style} />{t(label)}</button>)}
       </div>}
-      {active && <div className="cartographer-picked" role="group" aria-label={t('Выбранный объект')}>
+      {nodes && <div className="cartographer-picked cartographer-node-actions">
+        <span>{t('Перетаскивайте точки. Нажмите + для добавления.')}</span>
+        <button type="button" disabled={nodes.length <= 4} onClick={removePoint} title={t('Удалить точку')} aria-label={t('Удалить точку')}>
+          <StudyIcon name="trash" />
+        </button>
+        <button type="button" onClick={() => setContour(undefined)}><Icon name="check" />{t('Готово')}</button>
+      </div>}
+      {active && !nodes && <div className="cartographer-picked" role="group" aria-label={t('Выбранный объект')}>
         <Icon name={active.kind} />
         {active.kind === 'mountain'
           ? <select aria-label={t('Вид гор')} value={active.mountain ?? 'snow'}
@@ -689,6 +892,10 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
         <output>{active.size} {t('пкс')}</output>
         <button type="button" aria-label={t('Увеличить объект')} title={t('Увеличить объект')}
           disabled={active.size >= 1024} onClick={() => adjust(active, Math.min(1024, Math.ceil(active.size * 1.2)))}>+</button>
+        {!isStamp(active.kind) && active.points.length >= 4 && <button type="button"
+          aria-label={t('Изменить контур')} title={t('Изменить контур')} onClick={() => setContour({ id: active.id, index: 0 })}>
+          <Icon name="nodes" /><output>{t('Контур')}</output>
+        </button>}
         {isStamp(active.kind) && <button type="button" aria-label={t(active.kind === 'bridge' ? 'Повернуть мост' : 'Повернуть объект')}
           title={t(active.kind === 'bridge' ? 'Повернуть мост' : 'Повернуть объект')}
           onClick={() => adjust(active, active.size, ((active.angle ?? 0) + 15) % 360)}>
@@ -729,23 +936,23 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
         <div className="cartographer-options-title"><h3>{t('Вид гор')}</h3></div>
         <MountainPicker value={mountain} theme={map.style} select={setMountain} />
       </>}
+      {tool === 'mountain' && <p className="cartographer-tool-hint">{t('Нажмите для одной вершины или проведите линию хребта. Форму можно изменить через «Выбор» → «Контур».')}</p>}
       {(tool === 'biome' || tool === 'territory' || tool === 'stamp') &&
         <button type="button" className="map-current" onClick={() => togglePalette(tool)}>
           {tool === 'stamp' ? <StampIcon kind="stamp" stamp={stamp} assets={map.assets} theme={map.style} />
             : <i style={{ backgroundColor: tool === 'biome' ? biomeColor(biome) : currentRegion?.color }} />}
           <span>{toolLabel}</span>⌄
         </button>}
-      {tool === 'label' ? <p>{t('Нажмите на карту, чтобы добавить название. Перетащите подпись или нажмите на неё для правки.')}</p>
+      {tool === 'eraser' && showPanel && eraserControls}
+      {tool === 'eraser' && eraserClick ? null
+        : tool === 'label' ? <p>{t('Нажмите на карту, чтобы добавить название. Перетащите подпись или нажмите на неё для правки.')}</p>
         : tool === 'territory' && outline ? <p>{t('Обведите территорию. При отпускании контур замкнётся.')}</p>
+        : editing ? <p>{t('Двигайте точки мышью или стрелками. Нажмите «+» между точками, чтобы добавить изгиб. Delete удаляет выбранную точку.')}</p>
         : tool === 'select' || tool === 'hand'
         ? <p>{t(tool === 'select' ? 'Выберите объект на карте и перетащите его. Клавиша Delete удаляет выделение.'
           : 'Перетащите карту для перемещения. Колесо мыши меняет масштаб.')}</p>
         : <>
-          <div className="cartographer-options-title">
-            <h3>{sizeTitle}</h3><output>{brush} {t('пкс')}</output>
-          </div>
-          <input type="range" aria-label={sizeTitle} min={minSize} max={maxSize}
-            value={brush} onChange={event => setSizes({ ...sizes, [sizeKey]: event.currentTarget.valueAsNumber })} />
+          {brushSize}
           {isStamp(tool) && <p className="cartographer-tool-hint">{t(tool === 'bridge' ? bridgeHint
             : 'Нажмите на карту, чтобы поставить объект. Для перемещения выберите стрелку.')}</p>}
         </>}
@@ -759,7 +966,7 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
       </div>
       {mapLayers.map(([id, title]) => <button type="button" key={id} className="cartographer-layer"
         aria-pressed={map.layers[id]} onClick={() => {
-          if (active && featureLayer(active.kind) === id) setFeatureId(undefined)
+          if (active && featureLayer(active.kind) === id) { setFeatureId(undefined); setContour(undefined) }
           save({ ...map, layers: { ...map.layers, [id]: !map.layers[id] } })
         }}>
         <VisibilityIcon visible={map.layers[id]} />
@@ -772,13 +979,18 @@ export default function Cartographer({ map, locations, dragType, onSave, onOpen 
         {exporting ? <StudyIcon name="hourglass" /> : <Icon name="download" />}
         <span>{t('Скачать PNG')} 8K<small>{large.width} × {large.height}</small></span>
       </button>}
-      {!isStamp(tool) && tool !== 'label' && <p>{t(tool === 'road' ? 'Ведите дорогу от метки до метки или нарисуйте свободный маршрут.'
-        : tool === 'mountain' || tool === 'forest' ? 'Нажмите для одного объекта или проведите кистью. Стрелка позволяет перемещать объекты.'
+      <button type="button" className="cartographer-export" disabled={exporting}
+        onClick={() => download({ width, height }, 'overlay')}>
+        <Icon name="download" />{t('Скачать SVG без фона')}
+      </button>
+      {!isStamp(tool) && tool !== 'label' && tool !== 'eraser' && tool !== 'mountain' && <p>{t(tool === 'road' ? 'Ведите дорогу от метки до метки или нарисуйте свободный маршрут.'
+        : tool === 'forest' ? 'Нажмите для одного объекта или проведите кистью. Стрелка позволяет перемещать объекты.'
           : 'Перетащите локацию из дерева объектов на карту.')}</p>}
     </aside>
     <div className="cartographer-footer">
       <span>{point ? 'X ' + point.x + '   Y ' + point.y : width + ' × ' + height}</span>
       <span>{pan ? t('Перемещение') : tool === 'select' ? t('Выбор')
+        : tool === 'eraser' ? toolLabel + ' · ' + (blocked ? t(eraserHint) : eraserName)
         : isFeatureTool(tool) || tool === 'territory' || tool === 'biome' || tool === 'label' ? toolLabel + (blocked ? ' · ' + t('Слой скрыт') : '')
         : t(map.locked ? 'Рельеф заблокирован' : !map.layers.land ? 'Слой суши скрыт'
           : tool === 'land' ? 'Кисть суши' : 'Кисть воды')}</span>

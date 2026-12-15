@@ -1,6 +1,6 @@
 import { clamp, type MapPoint, type MapSize } from '../domain/cartographer.ts'
 import type { MapLabel } from '../domain/mapLabels.ts'
-import type { Context } from './mapArt.ts'
+import { inkText, shape, type ArtContext } from './mapArt.ts'
 
 const lettering = {
   plain:    ['bold',        '#382b1c', '#fff1cc'],
@@ -14,7 +14,8 @@ const lettering = {
 export type LabelBox = MapPoint & { label: MapLabel; angle: number; width: number; height: number }
 
 // Use the same rotated bounds for edge fitting, hit testing and full-resolution export.
-export function drawMapLabels(ctx: Context, map: MapSize, labels: MapLabel[], selected?: string) {
+export function drawMapLabels(pen: ArtContext, map: MapSize, labels: MapLabel[], selected?: string) {
+  const ctx = 'metrics' in pen ? pen.metrics : pen
   const boxes: LabelBox[] = []
   ctx.save()
   ctx.lineJoin = 'round'
@@ -43,15 +44,12 @@ export function drawMapLabels(ctx: Context, map: MapSize, labels: MapLabel[], se
     ctx.lineWidth = size * .17
     ctx.strokeStyle = outline
     ctx.fillStyle = color
-    ctx.strokeText(text, 0, 0)
-    ctx.fillText(text, 0, 0)
+    inkText(pen, text, 0, 0)
     if (label.key === selected) {
-      ctx.lineWidth = size * .06
-      ctx.strokeStyle = '#372613'
-      ctx.strokeRect(-width / 2, -height / 2, width, height)
+      const rect = 'M' + (-width / 2) + ' ' + (-height / 2) + 'h' + width + 'v' + height + 'h' + (-width) + 'Z'
+      shape(pen, rect, '', '#372613', size * .06)
       ctx.setLineDash([size * .22, size * .15])
-      ctx.strokeStyle = '#ffe6a4'
-      ctx.strokeRect(-width / 2, -height / 2, width, height)
+      shape(pen, rect, '', '#ffe6a4', size * .06)
     }
     ctx.restore()
   }
