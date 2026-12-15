@@ -28,6 +28,6 @@ const paths = {
 
 export type StudyIconName = keyof typeof paths
 
-export function StudyIcon({ name }: { name: StudyIconName }) {
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
+export function StudyIcon({ name, viewBox = '0 0 24 24' }: { name: StudyIconName; viewBox?: string }) {
+  return <svg viewBox={viewBox} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
 }

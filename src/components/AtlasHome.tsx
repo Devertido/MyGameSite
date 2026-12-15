@@ -91,7 +91,7 @@ export function AtlasHome() {
           aria-label={t(treeOpen ? 'Свернуть дерево объектов' : 'Развернуть дерево объектов')}
           title={t(treeOpen ? 'Свернуть дерево объектов' : 'Развернуть дерево объектов')}
           aria-expanded={treeOpen} aria-controls="atlas-home-object-tree" onClick={() => setTreeOpen(open => !open)}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg viewBox="2 2 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="4.5" width="18" height="15" rx="2" />
             <path d="M9 5v14" />
             <path className="atlas-home-tree-arrow" d="m13 9 3 3-3 3" />
@@ -112,10 +112,10 @@ export function AtlasHome() {
       <div className="atlas-home-rail-panel" role="group" aria-label={t('Инструменты')}>
         <button type="button" popoverTarget="atlas-home-new-folder" aria-label={t('Создать папку')} title={t('Создать папку')}
           onClick={() => setFolderError('')}>
-          <StudyIcon name="folderPlus" />
+          <StudyIcon name="folderPlus" viewBox="2 3 20 20" />
         </button>
         <button type="button" popoverTarget="atlas-home-card-types" aria-label={t('Карточка')} title={t('Создать карточку')}>
-          <StudyIcon name="book" />
+          <StudyIcon name="book" viewBox="1 1 22 22" />
         </button>
       </div>
     </aside>
