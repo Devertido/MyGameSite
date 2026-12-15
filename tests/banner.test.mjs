@@ -81,14 +81,15 @@ test('Каждый силуэт, узор и символ меняет рису�
   assert.doesNotMatch(bannerSvg({ ...flag, symbol: 'none' }, png), /<image/)
 })
 
-test('Все 106 символов доступны в виде прозрачных PNG, случайный выбор сохраняет набор', () => {
+test('Все 206 символов доступны в виде прозрачных PNG, случайный выбор сохраняет набор', () => {
   const ids = Object.values(symbolsByCollection).flat()
-  assert.equal(ids.length, 106)
-  assert.equal(ids.filter(id => symbolFinish(id) === 'thread').length, 24)
+  assert.equal(ids.length, 206)
+  assert.equal(ids.filter(id => symbolFinish(id) === 'thread').length, 124)
+  assert.equal(Object.keys(embroideryCollections).length, 14)
   assert.deepEqual(ids.sort(), Object.keys(bannerSymbols).filter(id => id !== 'none').sort())
   assert.equal(Object.keys(symbolOrigins).length, 18)
   for (const key of Object.keys(symbolCollections)) {
-    assert.equal(symbolsByCollection[key].length, key === 'classic' ? 40 : 6)
+    assert.ok(symbolsByCollection[key].length >= 6)
     for (const symbol of symbolsByCollection[key]) {
       assert.equal(collectionFor(symbol), key)
       const finish = Object.hasOwn(embroideryCollections, key) ? 'thread' : key === 'classic' ? 'flat' : 'relief'
@@ -102,6 +103,14 @@ test('Все 106 символов доступны в виде прозрачн�
       assert.ok([4, 6].includes(file[25]))
     }
   }
+})
+
+test('Генератор использует только результаты поиска, включая единственное совпадение', () => {
+  const current = { ...defaultBanner, symbol: 'bison' }
+  assert.equal(randomBanner(current, ['bison', 'lynx']).symbol, 'lynx')
+  assert.equal(randomBanner(current, ['lynx']).symbol, 'lynx')
+  assert.equal(randomBanner(current, ['bison']).symbol, 'bison')
+  assert.equal(randomBanner(current, []).symbol, 'bison')
 })
 
 test('Перекраска сохраняет альфа-канал, тени и блики, классические маски остаются однотонными', () => {

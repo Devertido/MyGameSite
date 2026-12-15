@@ -62,7 +62,8 @@ const threads = {
   '#fff0d2': 'Лён', '#efba51': 'Охра', '#d54448': 'Кармин', '#99ba75': 'Шалфей',
   '#62bcca': 'Бирюза', '#41558e': 'Индиго', '#a56292': 'Вереск',
 }
-const isStitchSet = (key: Collection) => Object.hasOwn(embroideryCollections, key)
+const isStitchSet = (key: Collection | 'all') => key === 'all' || Object.hasOwn(embroideryCollections, key)
+const normalizeSearch = (text: string) => text.trim().toLowerCase().replaceAll('ё', 'е')
 const sample: Banner = {
   ...defaultBanner, field: '#245044', accent: '#cfab68', third: '#9a5040', fourth: '#83a797',
   trim: 'none', fabric: false, symbol: 'none',
@@ -74,14 +75,21 @@ const icons = {
   symbol: symbolUrl,
 }
 const keys = <T extends object>(obj: T) => Object.keys(obj) as Array<keyof T>
+const stitches = keys(embroideryCollections).flatMap(key => symbolsByCollection[key])
 
 export default function BannerStudio({ initial, name, organizations, inForm, onApply, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const selectedStitch = useRef<HTMLButtonElement>(null)
   const [owner, setOwner] = useState('faction')
   const [art, setArt] = useState<Banner>(() => editable(initial ?? defaultBanner))
   const [symbols, setSymbols] = useState(false)
-  const [collection, setCollection] = useState<Collection>(() => collectionFor(art.symbol))
+  const [collection, setCollection] = useState<Collection | 'all'>(() => collectionFor(art.symbol))
+  const [query, setQuery] = useState('')
   const embroidery = isStitchSet(collection)
+  const search = embroidery ? normalizeSearch(query) : ''
+  const results = search
+    ? stitches.filter(id => normalizeSearch(t(bannerSymbols[id])).includes(search))
+    : collection === 'all' ? stitches : symbolsByCollection[collection]
   const stitched = symbolFinish(art.symbol) === 'thread'
   const shades: Record<string, string> = stitched ? threads : metals
   const [undo, setUndo] = useState<Banner[]>([])
@@ -101,16 +109,29 @@ export default function BannerStudio({ initial, name, organizations, inForm, onA
     return () => element.close()
   }, [])
 
+  useLayoutEffect(() => {
+    const item = selectedStitch.current
+    const gallery = item?.parentElement
+    if (!item || !gallery || gallery.scrollHeight <= gallery.clientHeight) return
+    const top = item.getBoundingClientRect().top - gallery.getBoundingClientRect().top
+    const bottom = top + item.offsetHeight - gallery.clientHeight
+    if (top < 0 || bottom > 0) gallery.scrollTop += top < 0 ? top : bottom
+  }, [art.symbol, collection, search, symbols])
+
   function showBanner(next: Banner) {
-    if (next.symbol !== 'none') setCollection(collectionFor(next.symbol))
+    if (next.symbol !== 'none' && !results.includes(next.symbol)) {
+      setQuery('')
+      setCollection(collectionFor(next.symbol))
+    }
     setArt(next)
   }
 
   function browseSymbols(showStitches: boolean) {
     setSymbols(true)
     if (embroidery === showStitches) return
+    setQuery('')
     if (art.symbol !== 'none' && stitched === showStitches) setCollection(collectionFor(art.symbol))
-    else setCollection(showStitches ? 'wildlife' : 'bronze')
+    else setCollection(showStitches ? 'beasts' : 'bronze')
   }
 
   function change(patch: Partial<Banner>) {
@@ -179,7 +200,7 @@ export default function BannerStudio({ initial, name, organizations, inForm, onA
         <div className="banner-generate">
           <button type="button" disabled={!undo.length} title={t('Отменить изменение')} aria-label={t('Отменить изменение')}
             onClick={() => { showBanner(undo[undo.length - 1]); setUndo(undo.slice(0, -1)) }}>↶</button>
-          <button type="button" onClick={() => change(randomBanner(art, symbols ? collection : undefined))}>
+          <button type="button" disabled={symbols && !results.length} onClick={() => change(randomBanner(art, symbols ? results : undefined))}>
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
               <rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" strokeWidth="1.6" />
               {[7,17].flatMap(x => [7,17].map(y => <circle key={x+'-'+y} cx={x} cy={y} r="1.6" />))}
@@ -216,23 +237,37 @@ export default function BannerStudio({ initial, name, organizations, inForm, onA
         </div>
         {symbols ? <>
           <div className="banner-choices" data-group="symbol" data-collection={collection} data-embroidery={embroidery} role="group" aria-label={t('Символ')}>
-            <div className="banner-collections" role="group" aria-label={t('Наборы символов')}>
-              {keys(symbolCollections).filter(key => isStitchSet(key) === embroidery).map(key => <button type="button" key={key}
+            {embroidery ? <div className="banner-stitch-filters">
+              <select aria-label={t('Набор вышивки')} value={search ? 'all' : collection}
+                onChange={event => { setQuery(''); setCollection(event.target.value as keyof typeof embroideryCollections | 'all') }}>
+                <option value="all">{t('Все наборы')} · {stitches.length}</option>
+                {keys(embroideryCollections).map(key => <option key={key} value={key}>
+                  {t(embroideryCollections[key])} · {symbolsByCollection[key].length}
+                </option>)}
+              </select>
+              <input type="search" aria-label={t('Поиск по всем вышивкам')} placeholder={t('Поиск по всем вышивкам')}
+                value={query} onChange={event => setQuery(event.target.value)} />
+            </div> : <div className="banner-collections" role="group" aria-label={t('Наборы символов')}>
+              {keys(symbolCollections).filter(key => !isStitchSet(key)).map(key => <button type="button" key={key}
                 aria-pressed={collection === key} onClick={() => setCollection(key)}>{t(symbolCollections[key])}</button>)}
-            </div>
+            </div>}
             <div className="banner-label">{t('Символ')}<span>{t(bannerSymbols[art.symbol])}</span>
               <button type="button" className="banner-no-symbol" aria-pressed={art.symbol === 'none'}
                 onClick={() => change({ symbol: 'none' })}>{t('Без символа')}</button>
             </div>
-            <div>{symbolsByCollection[collection].map(id => {
-              const label = t(bannerSymbols[id])
-              const region = symbolOrigins[id]
-              return <button key={id} type="button" title={label} aria-label={label} aria-pressed={art.symbol === id}
-                onClick={() => change({ symbol: id })}>
-                <img src={icons.symbol(id)} alt="" />
-                {collection !== 'classic' && <span>{label}{region && <small>{t(region)}</small>}</span>}
-              </button>
-            })}</div>
+            <div key={collection + ':' + search} data-wide-grid={embroidery && (results.length > 6 || !!search)}>
+              {!results.length && <span className="banner-no-matches" role="status">{t('Вышивки не найдены')}</span>}
+              {results.map(id => {
+                const label = t(bannerSymbols[id])
+                const region = symbolOrigins[id]
+                return <button key={id} type="button" title={label} aria-label={label} aria-pressed={art.symbol === id}
+                  ref={embroidery && art.symbol === id ? selectedStitch : null}
+                  onClick={() => change({ symbol: id })}>
+                  <img src={icons.symbol(id)} loading={embroidery ? 'lazy' : 'eager'} alt="" />
+                  {collection !== 'classic' && <span>{label}{region && <small>{t(region)}</small>}</span>}
+                </button>
+              })}
+            </div>
           </div>
           <label className="banner-size">{t('Размер символа')}
             <input type="range" min="30" max="82" value={art.scale} disabled={art.symbol === 'none'}

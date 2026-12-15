@@ -1,13 +1,14 @@
 {
   "name": "mygamesite",
   "private": true,
-  "version": "0.1.237",
+  "version": "0.1.239",
   "type": "module",
   "scripts": {
     "predev": "node scripts/class-icon-catalog.mjs",
     "prebuild": "node scripts/class-icon-catalog.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "desktop": "npm run build && node scripts/desktop.mjs --install",
     "lint": "oxlint",
     "preview": "vite preview"
   },

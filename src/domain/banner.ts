@@ -1,3 +1,7 @@
+import { embroideryCollections, stitchedSymbols, stitchGroups } from './embroidery.ts'
+
+export { embroideryCollections }
+
 export const bannerShapes = {
   pointed: 'Остроконечное', forked: 'Ласточкин хвост', straight: 'Прямое', shield: 'Щит',
   rounded: 'Полукруг', keel: 'Килевидное', steps: 'Ступени', bevel: 'Скошенные углы',
@@ -39,19 +43,6 @@ const reliefSymbols = {
   skull: 'Клыкастый череп', warg: 'Варг', boar: 'Вепрь',
   claw: 'Медвежья лапа', totem: 'Костяной тотем', pyre: 'Племенной огонь',
 }
-const stitchedSymbols = {
-  rampant: 'Восставший лев', hare: 'Звёздный заяц', heron: 'Цапля',
-  leapingStag: 'Прыжок оленя', salmon: 'Два лосося', keyRaven: 'Ворон с ключом',
-  thistle: 'Чертополох', oakBoughs: 'Ветви дуба', rosette: 'Розетка',
-  sheaf: 'Сноп', iris: 'Ирис', pomegranate: 'Гранат',
-  wyvern: 'Виверна', pegasus: 'Пегас', hippocampus: 'Морской конь',
-  twinSerpents: 'Две змеи', moonWolf: 'Лунный волк', doubleEagle: 'Двуглавый орёл',
-  radiant: 'Лик солнца', starMoon: 'Месяц и звезда', compass: 'Роза ветров',
-  knot: 'Вечный узел', wingedTorch: 'Крылатый факел', highlands: 'Горы и волны',
-}
-export const embroideryCollections = {
-  wildlife: 'Животные', botanicals: 'Растения', legends: 'Легенды', ornaments: 'Знаки',
-}
 export const symbolCollections = {
   bronze: 'Бронзовый век', ancient: 'Античность', medieval: 'Средневековье', fantasy: 'Фэнтези',
   elves: 'Эльфы', dwarves: 'Дворфы', orcs: 'Орки', classic: 'Классика',
@@ -76,10 +67,7 @@ export const symbolsByCollection: Record<Collection, Banner['symbol'][]> = {
   dwarves: ['thane', 'anvil', 'deepgate', 'ram', 'quartz', 'gear'],
   orcs: ['skull', 'warg', 'boar', 'claw', 'totem', 'pyre'],
   classic: Object.keys(classicSymbols) as Array<keyof typeof classicSymbols>,
-  wildlife: ['rampant', 'hare', 'heron', 'leapingStag', 'salmon', 'keyRaven'],
-  botanicals: ['thistle', 'oakBoughs', 'rosette', 'sheaf', 'iris', 'pomegranate'],
-  legends: ['wyvern', 'pegasus', 'hippocampus', 'twinSerpents', 'moonWolf', 'doubleEagle'],
-  ornaments: ['radiant', 'starMoon', 'compass', 'knot', 'wingedTorch', 'highlands'],
+  ...stitchGroups,
 }
 
 export function collectionFor(symbol: Banner['symbol']): Collection {
@@ -149,12 +137,13 @@ function pick<T>(options: T[]) {
   return options[Math.floor(Math.random() * options.length)]
 }
 
-export function randomBanner(current: Banner, collection?: Collection): Banner {
+export function randomBanner(current: Banner, collection?: Collection | readonly Banner['symbol'][]): Banner {
   const keys = <T extends object>(obj: T) => Object.keys(obj) as Array<keyof T>
-  const pool = collection ? symbolsByCollection[collection] : keys(bannerSymbols)
+  const pool = typeof collection === 'string' ? symbolsByCollection[collection] : collection ?? keys(bannerSymbols)
+  const alternatives = pool.filter(id => id !== 'none' && id !== current.symbol)
   return {
     shape: pick(keys(bannerShapes)), pattern: pick(keys(bannerPatterns)),
-    symbol: pick(pool.filter(id => id !== 'none' && id !== current.symbol)),
+    symbol: alternatives.length ? pick(alternatives) : current.symbol,
     trim: pick(keys(bannerTrims)), ...pick(bannerPalettes), scale: pick([54, 62, 68, 74]), fabric: current.fabric,
   }
 }

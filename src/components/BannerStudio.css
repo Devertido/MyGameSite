@@ -184,6 +184,49 @@ dialog.banner-studio {
   height: 74px;
   filter: sepia(.35);
 }
+.banner-stitch-filters {
+  display: grid;
+  grid-template-columns: 42% minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.banner-stitch-filters input {
+  min-width: 0;
+  width: 100%;
+  cursor: text;
+  color: var(--pine);
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  padding: 6px 9px;
+  font: inherit;
+}
+.banner-studio .banner-choices[data-embroidery=true] > div[data-wide-grid=true] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: 224px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #93a89c transparent;
+  align-content: start;
+}
+.banner-studio .banner-choices[data-group=symbol][data-embroidery=true] > div[data-wide-grid=true] button {
+  height: 109px;
+  padding: 6px 4px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.banner-studio .banner-choices[data-group=symbol][data-embroidery=true] > div[data-wide-grid=true] img { height: 64px; }
+.banner-no-matches { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 36px 0; }
+@media (max-width: 500px), (min-width: 741px) and (max-width: 900px) {
+  .banner-studio .banner-choices[data-embroidery=true] > div[data-wide-grid=true] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .banner-stitch-filters { grid-template-columns: 47% minmax(0, 1fr); }
+  .banner-studio .banner-stitch-filters :is(input,select) { font-size: 12px; padding-inline: 4px; }
+}
+@media (max-width: 360px) {
+  .banner-stitch-filters { grid-template-columns: 100%; }
+}
 .banner-size { margin-top: -4px; color: var(--muted); font-size: 13px; }
 .banner-size input { min-width: 0; flex: 1; }
 .banner-size output { font-variant-numeric: tabular-nums; }
