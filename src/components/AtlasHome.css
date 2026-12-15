@@ -1,5 +1,6 @@
 .atlas-home {
   --home-gap: clamp(10px, 2.4vw, 24px);
+  --rail-width: 28px;
   --home-ink: #223a30;
   --home-edge: #315c442b;
   --home-panel: #ffffffb8;
@@ -123,6 +124,21 @@
 .atlas-home-theme-entry { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 8px; }
 .atlas-home-theme-options button:hover, .atlas-home-theme-entry:hover { background: var(--home-hover); }
 #atlas-home-versions small { color: var(--home-muted); }
+.atlas-home-popover-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.atlas-home .atlas-home-popover-header .atlas-home-popover-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--home-edge);
+  border-radius: 6px;
+  background: var(--home-field);
+  color: inherit;
+  font: 1.25rem/1 system-ui, sans-serif;
+}
+.atlas-home .atlas-home-popover-header .atlas-home-popover-close:hover { background: var(--home-hover); }
 #atlas-home-versions ul { margin: 6px 0 0; padding: 0; list-style: none; }
 #atlas-home-versions a {
   display: flex;
@@ -137,7 +153,6 @@
 #atlas-home-versions a small { margin-inline-start: auto; white-space: nowrap; }
 .atlas-home-settings:hover, #atlas-home-versions a:hover { background: var(--home-hover); }
 .atlas-home-rail {
-  --rail-width: 56px;
   position: absolute;
   inset: calc(var(--home-gap) + 74px) auto max(var(--home-gap), 16%) var(--home-gap);
   width: var(--rail-width);
@@ -186,7 +201,7 @@
 .atlas-home-tree-toggle[aria-expanded=true] .atlas-home-tree-arrow { transform: rotate(180deg); }
 #atlas-home-object-tree, #atlas-home-new-folder {
   box-sizing: border-box;
-  width: min(17rem, calc(100vw - 76px - 2 * var(--home-gap)));
+  width: min(17rem, calc(100vw - var(--rail-width) - 20px - 2 * var(--home-gap)));
   padding: 12px;
   border: 1px solid var(--home-edge);
   border-radius: 11px;
@@ -257,7 +272,7 @@
     to { opacity: 1; transform: translateX(0); }
   }
 }
-#atlas-home-new-folder { inset: calc(var(--home-gap) + 74px) auto auto calc(var(--home-gap) + 65px); margin: 0; }
+#atlas-home-new-folder { inset: calc(var(--home-gap) + 74px) auto auto calc(var(--home-gap) + var(--rail-width) + 9px); margin: 0; }
 #atlas-home-new-folder:popover-open, #atlas-home-new-folder label { display: grid; gap: 8px; }
 #atlas-home-new-folder :is(input, button) {
   font: inherit;

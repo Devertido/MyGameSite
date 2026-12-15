@@ -149,7 +149,11 @@ export function AtlasHome() {
       onSave={folder => setFolders(updateHomeFolders(current => saveHomeFolder(current, folder)))}
       onDelete={() => setFolders(updateHomeFolders(current => deleteHomeFolder(current, folderSettings.id)))} />}
     <section id="atlas-home-card-types" popover="auto" aria-labelledby="atlas-home-card-types-heading">
-      <h2 id="atlas-home-card-types-heading">{t('Создать карточку')}</h2>
+      <header className="atlas-home-popover-header">
+        <h2 id="atlas-home-card-types-heading">{t('Создать карточку')}</h2>
+        <button type="button" className="atlas-home-popover-close" popoverTarget="atlas-home-card-types"
+          popoverTargetAction="hide" aria-label={t('Закрыть')}>×</button>
+      </header>
       <ul>{atlasCardTypes.map(([type, label]) => <li key={type}>
         <button type="button" onClick={event => {
           event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
@@ -183,12 +187,17 @@ export function AtlasHome() {
     }}>
       <label>{t('Название папки')}<input name="name" required maxLength={120} autoFocus /></label>
       <button type="submit">{t('Создать папку')}</button>
+      <button type="button" popoverTarget="atlas-home-new-folder" popoverTargetAction="hide">{t('Отмена')}</button>
       {folderError && <p role="alert">{t(folderError)}</p>}
     </form>
     <nav id="atlas-home-versions" popover="auto" aria-labelledby="atlas-home-versions-heading">
-      <header>
-        <h2 id="atlas-home-versions-heading">{t(themesOpen ? 'Темы' : 'Настройки')}</h2>
-        <small>{t('Текущая версия')} {version}</small>
+      <header className="atlas-home-popover-header">
+        <div>
+          <h2 id="atlas-home-versions-heading">{t(themesOpen ? 'Темы' : 'Настройки')}</h2>
+          <small>{t('Текущая версия')} {version}</small>
+        </div>
+        <button type="button" className="atlas-home-popover-close" popoverTarget="atlas-home-versions"
+          popoverTargetAction="hide" aria-label={t('Закрыть')}>×</button>
       </header>
       {themesOpen ? <div className="atlas-home-theme-options">
         <label>{t('Фон')}<select value={appearance.background} onChange={event => {
