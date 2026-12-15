@@ -54,7 +54,7 @@ function entryName(entry: string | { name: string } | { title: string }) {
   return typeof entry === 'string' ? entry : 'title' in entry ? entry.title : entry.name
 }
 
-export function LorePage({ timeline, save, initialSection, initialEntry, archive, saveCharacters, initialCreate, navigate, onSelectEntry }: { timeline: Timeline; save: (lore: WorldLore, rename?: LoreRename) => void; initialSection?: string; initialEntry?: string; archive: ReactNode; saveCharacters: (characters: NonNullable<Timeline['characters']>) => void; initialCreate?: boolean; navigate?: (hash: string) => void; onSelectEntry?: (id: string) => void }) {
+export function LorePage({ timeline, save, initialSection, initialEntry, archive, saveCharacters, initialCreate, navigate }: { timeline: Timeline; save: (lore: WorldLore, rename?: LoreRename) => void; initialSection?: string; initialEntry?: string; archive: ReactNode; saveCharacters: (characters: NonNullable<Timeline['characters']>) => void; initialCreate?: boolean; navigate?: (hash: string) => void }) {
   const lore = { ...emptyLore, ...timeline.lore, bestiary: timeline.lore?.bestiary ?? [], classes: timeline.lore?.classes ?? [], spells: timeline.lore?.spells ?? [], abilities: timeline.lore?.abilities ?? [] }
   const section = sections.find(([key]) => key === initialSection)?.[0] ?? 'surnames'
   const [selectedId, setSelectedId] = useState<string | null>(() =>
@@ -382,7 +382,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
                   return <tr key={entryId(entry)} data-selected={entry === selected}>
                     <td><button className={spellSection ? 'directory-select directory-select-link' : 'directory-select'} type="button" aria-pressed={entry === selected}
                       title={spellSection ? shortWikiDescription(glossaryDescription(lore, abilitySection ? 'abilities' : 'spells', name)) : undefined}
-                      onClick={() => (onSelectEntry ?? setSelectedId)(entryId(entry))}>{spellSection && <span className="magic-catalog-icon" aria-hidden="true">{spell?.image ? <img src={spell.image} alt="" /> : '✧'}</span>}{section === 'classes' ? <ClassName name={name} lore={lore} /> : spellSection ? <span className="magic-catalog-name">{name}</span> : name}</button></td>
+                      onClick={() => setSelectedId(entryId(entry))}>{spellSection && <span className="magic-catalog-icon" aria-hidden="true">{spell?.image ? <img src={spell.image} alt="" /> : '✧'}</span>}{section === 'classes' ? <ClassName name={name} lore={lore} /> : spellSection ? <span className="magic-catalog-name">{name}</span> : name}</button></td>
                     {spellSection && <>
                       <td className="magic-catalog-school" data-school={spell?.school?.toLocaleLowerCase()}>{spell?.school || '—'}</td>
                       <td><MagicCost mana={spell?.mana} stamina={spell?.stamina} ability={abilitySection} /></td>

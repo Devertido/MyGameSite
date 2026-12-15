@@ -5,6 +5,7 @@ import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
 import { atlasCardTypes, readAtlasCards, saveAtlasCard, type AtlasCard, type AtlasCardType } from '../domain/atlasCards'
 import { AtlasCardPage } from './AtlasCardPage'
+import { AtlasHomeCatalog } from './AtlasHomeCatalog'
 import type { WallSettingsProps } from './WallSettings'
 import { createWallProject, deleteWallProject, listWallProjects } from '../data/wallProjects'
 import { readWallVaults, saveWallVaults } from '../data/wallVaults'
@@ -96,7 +97,8 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   })
   const [layout, setLayout] = useState<PaneLayout>(() => makePane('main'))
   const [activePane, setActivePane] = useState('main')
-  const [catalogType, setCatalogType] = useState<AtlasCardType>('spell')
+  const [catalogType, setCatalogType] = useState<AtlasCardType | ''>('')
+  const [catalogQuery, setCatalogQuery] = useState('')
   const [timelines, setTimelines] = useState(readHomeTimelines)
   useEffect(() => {
     function refresh() { setTimelines(readHomeTimelines()) }
@@ -122,18 +124,18 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     updatePane(paneId, pane => openPaneItem(pane, item, tabId, addTab && Boolean(currentPaneItem(pane))))
   }
 
-  function openCard(id: string, paneId = activePane) {
+  function openCard(id: string, paneId = activePane, addTab = false) {
     const record = records.find(item => item.id === id)
-    if (record) openReference({ type: record.type, id: record.entryId }, paneId)
-    else openDocument({ kind: 'page', id }, paneId)
+    if (record) openReference({ type: record.type, id: record.entryId }, paneId, addTab)
+    else openDocument({ kind: 'page', id }, paneId, addTab)
   }
 
-  function openCharacter(id: string, paneId = activePane) {
-    openDocument({ kind: 'page', id: 'character:' + id }, paneId)
+  function openCharacter(id: string, paneId = activePane, addTab = false) {
+    openDocument({ kind: 'page', id: 'character:' + id }, paneId, addTab)
   }
 
-  function openReference(view: ReferenceView, paneId = activePane) {
-    openDocument({ kind: 'lore', id: JSON.stringify(view) }, paneId)
+  function openReference(view: ReferenceView, paneId = activePane, addTab = false) {
+    openDocument({ kind: 'lore', id: JSON.stringify(view) }, paneId, addTab)
   }
 
   function split(id: string, direction: PaneDirection, tab?: string, source?: string) {
@@ -143,16 +145,16 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     setActivePane(next)
   }
 
-  function navigateReference(hash: string, paneId: string, addTab = false) {
+  function navigateReference(hash: string, paneId: string) {
     const route = parseAtlasRoute(hash)
     if (route.section === 'characters' && route.characterId) {
-      openDocument({ kind: 'page', id: 'character:' + route.characterId }, paneId, addTab)
+      openCharacter(route.characterId, paneId)
       return true
     }
     const type = atlasCardTypes.map(([type]) => type).find(type => type !== 'character' && cardSections[type] === route.section)
     if (!type || type === 'character') return false
     const view = { type, id: route.entryId ?? route.eventId ?? route.organizationId }
-    openDocument({ kind: 'lore', id: JSON.stringify(view) }, paneId, addTab)
+    openReference(view, paneId)
     return true
   }
 
@@ -320,8 +322,8 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
           setTreeOpen(true)
         }} onClose={close} />
     } else if (item.id === catalogDocument.id) {
-      content = <HomeReference type={catalogType} onCatalogType={setCatalogType} onSave={setReference}
-        onNavigate={hash => navigateReference(hash, pane.id, true)} />
+      content = <AtlasHomeCatalog cards={[...cards, ...characterCards, ...records]} type={catalogType} query={catalogQuery}
+        onType={setCatalogType} onQuery={setCatalogQuery} onOpen={id => openCard(id, pane.id, true)} />
     } else if (item.kind === 'lore') {
       const view = JSON.parse(item.id) as ReferenceView
       content = <HomeReference type={view.type} id={view.id} create={Boolean(view.createKey)}
@@ -401,8 +403,9 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       <ul>{atlasCardTypes.map(([type, label]) => <li key={type}>
         <button type="button" disabled={!reference} onClick={event => {
           event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
-          if (type === 'character') openCharacter('new')
-          else openReference({ type, createKey: crypto.randomUUID() })
+          const addTab = activeItem?.id === catalogDocument.id
+          if (type === 'character') openCharacter('new', activePane, addTab)
+          else openReference({ type, createKey: crypto.randomUUID() }, activePane, addTab)
         }}>{t(label)}</button>
       </li>)}</ul>
       {!reference && <p role="alert">{t('Не удалось прочитать справочник.')}</p>}

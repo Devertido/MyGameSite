@@ -32,6 +32,31 @@
   border: 0;
   border-radius: 0;
 }
+.atlas-home-workspace .workspace-pane-body > .atlas-home-catalog {
+  padding: clamp(10px, 2vw, 22px);
+}
+.atlas-home-catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+.atlas-home-catalog-controls label { display: grid; gap: 4px; font-size: .875rem; }
+.atlas-home-catalog-list { list-style: none; margin: 16px 0 0; padding: 0; }
+.atlas-home-catalog-list li { border-bottom: 1px solid var(--home-edge); }
+.atlas-home-catalog-list button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+.atlas-home-catalog-list button span { overflow-wrap: anywhere; }
 .atlas-home-workspace .creation-dialog:has(> form) {
   position: fixed;
   inset: 0;

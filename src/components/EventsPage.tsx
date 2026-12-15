@@ -14,13 +14,12 @@ import { toCalendarYear } from '../domain/calendarYear'
 import type { Timeline, TimelineCalendar, TimelineCharacter, TimelineEvent } from '../domain/timeline'
 import { calendarDay, eventDays, eventTypes, validateEvent, type EventType, type EventDays, type EventEndpoint } from '../domain/timeline'
 
-export function EventsPage({ timeline, calendar, save, yearFilter, eventId, initialCreate, onSelectEntry }: {
+export function EventsPage({ timeline, calendar, save, yearFilter, eventId, initialCreate }: {
   timeline: Timeline
   calendar: TimelineCalendar
   yearFilter?: number
   eventId?: string
   initialCreate?: boolean
-  onSelectEntry?: (id: string) => void
   save: (events: TimelineEvent[]) => void
 }) {
   const characterDialog = useRef<HTMLDialogElement>(null)
@@ -239,7 +238,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, init
                 return (
                 <tr key={entry.id} data-selected={entry.id === selected?.id}>
                   <td><button className="directory-select" type="button" aria-pressed={entry.id === selected?.id}
-                    onClick={() => (onSelectEntry ?? setSelectedId)(entry.id)}><span className="event-directory-title">{entry.gallery?.[0] ? <img className="event-table-image" src={entry.gallery[0].image} alt="" loading="lazy" /> : <span className="event-type-icon" role="img" aria-label={t(type.label)} title={t(type.label)}><EventTypeMark battle={entry.type === 'battle'} /></span>}<span>{entry.title}</span></span></button></td>
+                    onClick={() => setSelectedId(entry.id)}><span className="event-directory-title">{entry.gallery?.[0] ? <img className="event-table-image" src={entry.gallery[0].image} alt="" loading="lazy" /> : <span className="event-type-icon" role="img" aria-label={t(type.label)} title={t(type.label)}><EventTypeMark battle={entry.type === 'battle'} /></span>}<span>{entry.title}</span></span></button></td>
                   <td>{entry.year}{entry.end && ' — ' + entry.end.year}</td>
                 </tr>
               )})}</tbody>

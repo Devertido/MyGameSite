@@ -25,7 +25,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
   page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'
   loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string
   chronicle?: boolean; worldId?: string; onWorldChange?: (id: string) => void
-  embeddedReference?: { create?: boolean; catalog?: boolean; navigate: (hash: string) => void; onSave: (timeline: Timeline) => void }
+  embeddedReference?: { create?: boolean; navigate: (hash: string) => void; onSave: (timeline: Timeline) => void }
   embeddedTimeline?: { create: boolean; onClose: () => void }
 }) {
   const [deleteError, setDeleteError] = useState('')
@@ -316,8 +316,6 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
         const kind = loreSection === 'items' || loreSection === 'locations' ? loreSection : undefined
         return <LorePage key={JSON.stringify([selected.id, loreSection, entryId ?? null])} initialSection={loreSection} initialEntry={entryId} saveCharacters={saveCharacters}
           initialCreate={embeddedReference?.create} navigate={embeddedReference?.navigate}
-          onSelectEntry={embeddedReference?.catalog && loreSection ? id =>
-            embeddedReference.navigate('#lore?section=' + loreSection + '&entry=' + encodeURIComponent(id)) : undefined}
           archive={kind && <ArchivePage embedded timeline={selected.timeline} kind={kind} entryId={entryId}
             initialCreate={embeddedReference?.create} navigate={embeddedReference?.navigate}
             entries={selected.timeline[kind] ?? []}
@@ -388,7 +386,6 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
           yearFilter={eventYear}
           eventId={eventId}
           initialCreate={embeddedReference?.create}
-          onSelectEntry={embeddedReference?.catalog ? id => embeddedReference.navigate('#events?event=' + encodeURIComponent(id)) : undefined}
           timeline={selected.timeline}
           calendar={selected.timeline.calendars[calendarIndex] ?? selected.timeline.calendars[0]}
           save={(events: TimelineEvent[]) => {
