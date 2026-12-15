@@ -9,6 +9,7 @@
 }
 .atlas-home-workspace .workspace-panes { inset: 0; }
 .atlas-home-workspace .workspace-pane { background: var(--home-paper); }
+.atlas-home-workspace .workspace-pane[data-empty=true] { background: transparent; }
 .atlas-home-workspace .workspace-pane, .atlas-home-workspace .workspace-pane * { box-sizing: border-box; }
 .atlas-home-workspace :is(.workspace-pane-header, .workspace-pane-menu[open] > div) { background: var(--home-panel); }
 .atlas-home-workspace .workspace-pane-header button {

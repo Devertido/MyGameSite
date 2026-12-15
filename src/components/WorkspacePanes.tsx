@@ -43,9 +43,11 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
   function place(node: PaneLayout, area: Area) {
     const { x, y, width, height } = area
     if ('tabs' in node) {
-      const title = label(currentPaneItem(node)) || t('Пустое окно')
+      const item = currentPaneItem(node)
+      const title = label(item) || t('Пустое окно')
       const picked = contextTab?.pane === node.id ? contextTab.tab : undefined
       parts.push(<section key={node.id} className="workspace-pane" aria-label={title} data-active={node.id === active}
+        data-empty={!item}
         data-drop-edge={dropEdge?.pane === node.id ? dropEdge.direction : undefined}
         style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` }}
         onFocus={() => onActivate(node.id)} onPointerDown={() => onActivate(node.id)}
