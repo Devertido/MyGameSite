@@ -57,7 +57,8 @@ function SpellTimeFields({ name, label, duration }: { name: string; label: strin
 export function SpellFields({ spell, ability = false }: { spell?: SpellDetails; ability?: boolean }) {
   const [components, setComponents] = useState(spell?.components ?? [])
   return <>
-    <ImageField name="lore-image" label={t(ability ? 'Изображение способности' : 'Изображение заклинания')} initial={spell?.image} />
+    <ImageField name="lore-image" label={t(ability ? 'Изображение способности' : 'Изображение заклинания')}
+      iconLibrary={ability ? 'ability' : 'spell'} initial={spell?.image} />
     <p><label>{t('Школа магии')} <input name="spell-school" maxLength={120} defaultValue={spell?.school} /></label></p>
     <p><label>{t('Формула урона')} (1d8 + СИЛ + 5) <input name="spell-damage" maxLength={120} defaultValue={spell?.damageFormula} /></label></p>
     {ability && <>

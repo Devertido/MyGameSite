@@ -11,7 +11,8 @@ const artwork = {
 } as const
 
 function cover(card: AtlasCard & MiniCardPreview) {
-  if (card.image) return <img className="catalog-art" src={card.image} alt="" loading="lazy" />
+  if (card.image) return <img className="catalog-art" data-power={card.type === 'ability' || card.type === 'spell'}
+    src={card.image} alt="" loading="lazy" />
   let index: number = artwork[card.type][1]
   if (card.type === 'location' && /лес|чащ|рощ|бор|дубрав/i.test(card.title)) index = 2
   if (card.type === 'item' && /книг|том|свиток|гримуар/i.test(card.title)) index = 4
@@ -58,7 +59,9 @@ export function AtlasHomeCatalog({ cards, type, query, onType, onQuery, onOpen, 
       <thead><tr><th scope="col">{t('Название')}</th><th scope="col">{t('Вид карточки')}</th></tr></thead>
       <tbody>{visible.map(card => <tr key={card.id}><td>
         <button type="button" onClick={() => onOpen(card.id)}>
-          <StudyIcon name={artwork[card.type][0]} /><span>{card.title}</span>
+          {card.image && (card.type === 'ability' || card.type === 'spell')
+            ? <img className="power-list-icon" src={card.image} alt="" />
+            : <StudyIcon name={artwork[card.type][0]} />}<span>{card.title}</span>
         </button>
       </td><td><small>{t(cardTypeName(card.type))}</small></td></tr>)}</tbody>
     </table>}

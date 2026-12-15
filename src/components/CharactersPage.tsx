@@ -159,7 +159,14 @@ export function CharactersPage({ timeline, save, characterId, familyOpen, onOpen
                       ))}
                     </ul>
                   </details>
-                <details className="character-fold character-spells"><summary>{t('Заклинания')}</summary>{spells.length ? <ul>{spells.map(name => <li key={name}><EntryLink href={'#lore?section=spells&entry=' + encodeURIComponent(name)}>{name}</EntryLink></li>)}</ul> : <p>{t('Заклинания пока не указаны.')}</p>}</details>
+                <details className="character-fold character-spells"><summary>{t('Заклинания')}</summary>
+                  {spells.length ? <ul>{spells.map(name => {
+                    const image = timeline.lore?.spellDetails?.find(spell => spell.name === name)?.image
+                    return <li key={name}><EntryLink href={'#lore?section=spells&entry=' + encodeURIComponent(name)}>
+                      {image && <img className="power-list-icon" src={image} alt="" />}{name}
+                    </EntryLink></li>
+                  })}</ul> : <p>{t('Заклинания пока не указаны.')}</p>}
+                </details>
                 <details className="character-fold character-powers" open><summary>{t('Способности')}</summary>{effects.powers.length ? <AppliedAbilities effects={effects} /> : <p>{t('Способности пока не добавлены.')}</p>}</details>
                 <details className="character-fold character-biography"><summary>{t('Биография')}</summary>
                 {character.birth && (

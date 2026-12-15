@@ -4,8 +4,10 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { LocationMapEditor, type MapLocationLink } from './LocationMapEditor'
 import { LocationMapGenerator } from './LocationMapGenerator'
 import { prepareImage } from './prepareImage'
+import { PowerIconPicker } from './PowerIconPicker'
 
-export function ImageField({ name, label, initial, allowGif = false, largeIllustration = false, generateMap = false, initialMapPlan, mapLocations = [] }: {
+export function ImageField({ name, label, initial, iconLibrary, allowGif = false, largeIllustration = false, generateMap = false, initialMapPlan, mapLocations = [] }: {
+  iconLibrary?: 'spell' | 'ability'
   name: string; label: string; initial?: string; allowGif?: boolean; largeIllustration?: boolean; generateMap?: boolean; initialMapPlan?: LocationMapPlan; mapLocations?: MapLocationLink[]
 }) {
   const [image, setImage] = useState(initial ?? '')
@@ -62,6 +64,11 @@ export function ImageField({ name, label, initial, allowGif = false, largeIllust
   return (
     <fieldset className="atlas-image-field">
       <legend>{label}</legend>
+      {iconLibrary && <PowerIconPicker ability={iconLibrary === 'ability'} onSelect={data => {
+        revision.current++
+        setImage(data)
+        setError('')
+      }} />}
       <label>{t("Выбрать файл ")}<input type="file" accept={allowGif ? "image/png,image/jpeg,image/webp,image/gif,.gif" : "image/png,image/jpeg,image/webp"} onChange={choose} /></label>
       {generateMap && <LocationMapGenerator initial={initialMapPlan} onGenerate={(map, plan) => {
         acceptGeneratedMap(map, plan)

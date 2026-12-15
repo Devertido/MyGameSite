@@ -50,7 +50,9 @@ export function AppliedAbilities({ effects, showStats = false }: {
     {!!effects.armorBonus && <p>{t('Бонус к защите')} · +{effects.armorBonus}</p>}
     {showStats && effects.hasStatBonuses && <AbilityDetails scores={effects.scores} />}
     <ul>{effects.powers.map((power) => <li key={power.name}>
-      <EntryLink href={'#lore?section=abilities&entry=' + encodeURIComponent(power.name)}>{power.name}</EntryLink>
+      <EntryLink href={'#lore?section=abilities&entry=' + encodeURIComponent(power.name)}>
+        {power.image && <img className="power-list-icon" src={power.image} alt="" />}{power.name}
+      </EntryLink>
       <AbilityBonuses scores={power.statBonuses} />
       {power.damageFormula && <ItemDamage formula={power.damageFormula} ownerStrength={effects.scores.strength} />}
     </li>)}</ul>

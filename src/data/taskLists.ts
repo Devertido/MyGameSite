@@ -1,6 +1,13 @@
 export type TaskList = { id: string; name: string; tasks: { id: string; text: string; done: boolean }[] }
 export const taskListsKey = 'arena-atlas:home:task-lists:v1'
 
+export function taskProgress(list: TaskList) {
+  const total = list.tasks.length
+  const done = list.tasks.filter(task => task.done).length
+  const percent = !total ? 0 : done === total ? 100 : Math.min(99, Math.round(done * 100 / total))
+  return { done, total, percent }
+}
+
 export function readTaskLists(): TaskList[] {
   return parseTaskLists(localStorage.getItem(taskListsKey) ?? '[]')
 }

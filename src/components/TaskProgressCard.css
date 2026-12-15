@@ -1,0 +1,54 @@
+.wall-layer .task-progress-card {
+  --base: #202a40;
+  --track: #384763;
+  --fill: #8eafff;
+  --subtle: #bfcee8;
+  container-type: size;
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr) auto;
+  grid-template-columns: 100%;
+  justify-items: center;
+  align-items: stretch;
+  background: var(--base);
+  color: #f6f8ff;
+  border: 1.6px solid #819cda;
+  padding: 7px 5px;
+  gap: 4px;
+  font: 14px/1.2 system-ui,sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+[data-color-scheme=light] .wall-layer .task-progress-card {
+  --base: #f9fbff; --track: #dae4fb; --fill: #4169c4; --subtle: #47597b;
+  color: #1a2e4d; border-color: #859bcd;
+}
+.wall-layer .task-progress-card[data-complete=true] { --fill: #57d9ac; border-color: var(--fill); }
+[data-color-scheme=light] .wall-layer .task-progress-card[data-complete=true] { --fill: #178160; }
+.wall-layer .task-progress-card[data-selected=true] { border-color: #ffc668; }
+.wall-layer .task-progress-card > strong {
+  display: block; width: 100%; padding: 0 19px; font-size: clamp(11px,8cqw,21px);
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.task-progress-card > span { color: var(--subtle); font-size: clamp(10px,7cqw,16px); }
+.task-meter { position: relative; display: grid; place-items: center; width: 100%; min-height: 0; }
+.task-ring { position: absolute; height: 100%; max-width: 95%; aspect-ratio: 1; border-radius: 50%; }
+.task-ring::after { content: ''; position: absolute; inset: 10%; border-radius: 50%; background: var(--base); }
+.task-meter b { position: relative; font-size: clamp(11px,min(16cqw,16cqh),36px); }
+.task-progress-card[data-bar=true] .task-meter { grid-template-rows: 1fr auto; gap: 4px; padding-inline: 5%; }
+.task-track { width: 100%; height: clamp(5px,10cqh,15px); border-radius: 10px; overflow: hidden; background: var(--track); order: 1; }
+.task-track div { height: 100%; border-radius: inherit; background: var(--fill); }
+.task-progress-card[data-bar=true] .task-meter b { font-size: clamp(12px,min(16cqw,24cqh),36px); }
+.atlas-wall .task-progress-card .task-progress-toggle {
+  position: absolute; inset: 3px auto auto 4px; display: grid; place-items: center; cursor: pointer;
+  width: 19px; height: 19px; min-width: 0; min-height: 0; border: 0;
+  padding: 1px; background: transparent; color: var(--subtle); border-radius: 4px;
+}
+.atlas-wall .task-progress-card .task-progress-toggle:hover { background: var(--track); }
+.atlas-wall .task-progress-toggle svg { width: 16px; height: 16px; }
+@container (max-width: 116px) {
+  .wall-layer .task-progress-card > strong { font-size: 10px; padding-inline: 15px; }
+  .task-progress-card > span { font-size: 9px; white-space: nowrap; }
+}
+@container (max-width: 88px) {
+  .task-progress-card > span { display: none; }
+  .wall-layer .task-progress-card > strong { margin-top: 13px; padding: 0; }
+}

@@ -4,15 +4,19 @@ import { wallCardWidth, type WallObject } from '../domain/wallObjects'
 import type { TimelineCharacter } from '../domain/timeline'
 import { characterMiniCard, type MiniCardPreview } from '../domain/referenceCards'
 import { MiniCard } from './MiniCard'
+import type { taskProgress } from '../data/taskLists'
+import { TaskProgressCard } from './TaskProgressCard'
 import { t } from '../i18n'
 
 export type Note = Extract<WallObject, { kind: 'note' }>
 export type Ruler = { start: Point; end: Point }
 export type WallCharacterLookup = (worldId: string, id: string) => TimelineCharacter | undefined
-export type WallCardLookup = (key: string) => MiniCardPreview & { linkOnly?: boolean } | undefined
+export type WallCardLookup = (key: string) => MiniCardPreview & { linkOnly?: boolean; progress?: ReturnType<typeof taskProgress> } | undefined
+type ToggleChart = (item: Extract<WallObject, { kind: 'link' }>) => void
 
-const Shape = memo(function Shape({ item, selected, findCharacter, findCard, onRemove }: {
+const Shape = memo(function Shape({ item, selected, findCharacter, findCard, onRemove, onToggleChart }: {
   item: WallObject; selected: boolean; findCharacter?: WallCharacterLookup; findCard?: WallCardLookup; onRemove?: (id: string) => void
+  onToggleChart?: ToggleChart
 }) {
   const placement = 'translate(' + item.x + ' ' + -item.y + ')'
   const remove = onRemove && (item.kind === 'character' || item.kind === 'link') &&
@@ -28,13 +32,22 @@ const Shape = memo(function Shape({ item, selected, findCharacter, findCard, onR
     const width = item.width ?? wallCardWidth
     const character = item.kind === 'character' ? findCharacter?.(item.character.worldId, item.character.id) : undefined
     const linked = item.kind === 'link' ? findCard?.(item.link.key) : undefined
+    const controls = <>{remove}{selected && <i className="wall-card-resize" data-wall-card-resize aria-hidden="true" />}</>
+    if (item.kind === 'link' && linked?.progress) {
+      const bar = item.link.chart === 'bar'
+      const height = Math.max(90, Math.min(235, width * (bar ? .57 : .88)))
+      return <foreignObject data-wall-id={item.id} transform={placement} width={width} height={height}>
+        <TaskProgressCard name={linked.title} progress={linked.progress} bar={bar} selected={selected}
+          onToggle={onToggleChart && (() => onToggleChart(item))} controls={controls} />
+      </foreignObject>
+    }
     const mini = Boolean(character || (linked && !linked.linkOnly))
     const preview = character ? characterMiniCard(character) : linked ?? (item.kind === 'character'
       ? { title: item.character.name } : { title: item.link.name, summary: item.link.summary })
     const height = mini ? Math.max(112, width * 1.4) : item.kind === 'link' ? 96 : Math.max(32, width * 74 / wallCardWidth)
     return <foreignObject data-wall-id={item.id} transform={placement} width={width} height={height}>
       <MiniCard preview={preview} compact={width < 120} selected={selected} variant={mini ? 'mini' : item.kind}
-        controls={<>{remove}{selected && <i className="wall-card-resize" data-wall-card-resize aria-hidden="true" />}</>} />
+        controls={controls} />
     </foreignObject>
   }
 
@@ -61,15 +74,17 @@ type LayerProps = {
   findCharacter?: WallCharacterLookup
   findCard?: WallCardLookup
   onRemove?: (id: string) => void
+  onToggleChart?: ToggleChart
 }
 
-export const WallLayer = memo(function WallLayer({ view, center, objects, draft, selected, ruler, findCharacter, findCard, onRemove }: LayerProps) {
+export const WallLayer = memo(function WallLayer({ view, center, objects, draft, selected, ruler, findCharacter, findCard, onRemove, onToggleChart }: LayerProps) {
   const x = center.x - view.x * view.zoom
   const y = center.y + view.y * view.zoom
   return <svg className="wall-layer" width="100%" height="100%">
     <g transform={'translate(' + x + ' ' + y + ') scale(' + view.zoom + ')'}>
       {objects.map(item => item.id === draft?.id ? null :
-        <Shape key={item.id} item={item} selected={selected === item.id} findCharacter={findCharacter} findCard={findCard} onRemove={onRemove} />)}
+        <Shape key={item.id} item={item} selected={selected === item.id} findCharacter={findCharacter} findCard={findCard}
+          onRemove={onRemove} onToggleChart={onToggleChart} />)}
       {draft && <Shape item={draft} selected findCharacter={findCharacter} findCard={findCard} />}
     </g>
     {ruler && <g className="wall-ruler">

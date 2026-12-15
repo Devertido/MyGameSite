@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { sceneArt, skillIcons } from '../data/skillTrees'
 import { t } from '../i18n'
 import { prepareImage } from './prepareImage'
+import { PowerIconPicker } from './PowerIconPicker'
 import './TreePicture.css'
 
 export function TreePicture({ scene = false, index, image }: { scene?: boolean; index: number; image?: string }) {
@@ -27,6 +28,7 @@ export function PicturePicker({ scene = false, value, onChange }: {
           <TreePicture index={index} scene={scene} />
         </button>)}
     </div>
+    {!scene && <PowerIconPicker ability onSelect={image => { setStatus(''); onChange({ ...value, image }) }} />}
     <input hidden ref={file} type="file" accept="image/png,image/jpeg,image/webp" onChange={async event => {
       const picked = event.target.files?.[0]
       if (!picked) return

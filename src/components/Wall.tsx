@@ -203,6 +203,10 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
       <WallGrid view={view} center={center} grid={grid} axes={axes} />
       <WallLayer view={view} center={center} objects={wall.objects} findCharacter={props.findCharacter}
         findCard={props.objectDrop?.preview} {...layer}
+        onToggleChart={props.readOnly ? undefined : item => {
+          props.activate()
+          wall.put({ ...item, link: { ...item.link, chart: item.link.chart === 'bar' ? 'ring' : 'bar' } })
+        }}
         onRemove={props.readOnly ? undefined : id => {
           props.activate()
           if (!wall.remove(id) && layer.selected === id) select(null)

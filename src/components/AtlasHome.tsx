@@ -10,7 +10,7 @@ import { AtlasSkillTree } from './AtlasSkillTree'
 import { AtlasStoryGraph } from './AtlasStoryGraph'
 import { AtlasTaskList } from './AtlasTaskList'
 import { readSkillTrees, saveSkillTree } from '../data/skillTrees'
-import { readTaskLists, saveTaskList } from '../data/taskLists'
+import { readTaskLists, saveTaskList, taskProgress } from '../data/taskLists'
 import type { WallSettingsProps } from './WallSettings'
 import { createWallProject, deleteWallProject, listWallProjects, renameWallProject } from '../data/wallProjects'
 import { readWallVaults, saveWallVaults } from '../data/wallVaults'
@@ -408,6 +408,10 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
             objectDrop={{
               type: objectDragType,
               preview: key => {
+                if (key.startsWith('tasks:')) {
+                  const list = taskLists.find(item => 'tasks:' + item.id === key)
+                  if (list) return { title: list.name, progress: taskProgress(list) }
+                }
                 const card = findLinkedCard(records, key) ?? cards.find(item => 'card:' + item.id === key)
                 if (card) return { ...card, summary: card.summary || t(cardTypeName(card.type)) }
                 const object = objects.find(item => item.key === key)

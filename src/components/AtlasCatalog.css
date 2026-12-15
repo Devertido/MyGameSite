@@ -29,6 +29,7 @@
 }
 .atlas-home-catalog .catalog-grid button:hover { border-color: var(--home-link); background: var(--home-hover); }
 .catalog-art { display: block; width: 100%; aspect-ratio: 16 / 9.25; object-fit: cover; object-position: center 30%; }
+.catalog-art[data-power=true] { object-fit: contain; background: #101318; }
 span.catalog-art { background-image: url('../assets/atlas/catalog.png'); background-size: 400% 300%; }
 .catalog-info { padding: 12px 14px; align-items: flex-start; gap: 10px; }
 .catalog-info svg { width: 22px; height: 22px; }
