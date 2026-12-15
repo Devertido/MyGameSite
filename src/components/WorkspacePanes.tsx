@@ -82,7 +82,7 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
                   setContextTab({ pane: node.id, tab: tab.id })
                 }}>
                 <button type="button" className="workspace-tab-title" title={accessibleTitle} aria-label={accessibleTitle}
-                  aria-pressed={node.activeTab === tab.id} onClick={() => onSelectTab(node.id, tab.id)}>{tabTitle}</button>
+                  aria-pressed={node.activeTab === tab.id} onClick={() => onSelectTab(node.id, tab.id)}>{accessibleTitle}</button>
                 <button type="button" className="workspace-tab-close" aria-label={`${t('Закрыть вкладку')} «${accessibleTitle}»`}
                   onClick={() => onCloseTab(node.id, tab.id)}>×</button>
               </div>
