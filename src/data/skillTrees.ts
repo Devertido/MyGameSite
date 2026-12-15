@@ -115,7 +115,7 @@ export function parseSkillTrees(raw: string): SkillTree[] {
 export function saveSkillTree(tree: SkillTree, original?: SkillTree) {
   const trees = readSkillTrees()
   const previous = trees.find(item => item.id === tree.id)
-  if (JSON.stringify(previous) !== JSON.stringify(original)) throw new Error('Схема изменилась. Обновите страницу.')
+  if (JSON.stringify(previous) !== JSON.stringify(original)) throw new Error('Схема изменилась. Скопируйте правки и обновите страницу.')
   validateTree(tree)
   const next = previous ? trees.map(item => item.id === tree.id ? tree : item) : [...trees, tree]
   localStorage.setItem(skillTreesKey, JSON.stringify(next))

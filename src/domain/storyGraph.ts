@@ -55,6 +55,35 @@ export function storyLayout(nodes: SkillNode[], arrange = false) {
 
 export type StoryLayout = ReturnType<typeof storyLayout>
 
+export type SceneDraft = { draft: SkillNode; participant?: string; tag?: string }
+
+export function appendEntry(items: string[] | undefined, input?: string) {
+  const value = input?.trim()
+  return value && !items?.includes(value) ? [...(items ?? []), value] : items
+}
+
+export function sceneForSave({ draft, participant, tag }: SceneDraft, layout: StoryLayout): SkillNode {
+  const position = layout.get(draft.id)?.position ?? draft.position ?? placeScene(layout, draft.links ?? [], { x: nodeWidth / 2, y: 0 })
+  return {
+    ...draft, position, name: draft.name.trim(), description: draft.description.trim(),
+    lines: draft.lines?.map(line => line.trim()).filter(Boolean),
+    participants: appendEntry(draft.participants, participant),
+    tags: appendEntry(draft.tags, tag),
+  }
+}
+
+export function storySaveError(issue: unknown) {
+  if (issue instanceof Error) {
+    if (issue.name === 'QuotaExceededError' || issue.name === 'NS_ERROR_DOM_QUOTA_REACHED') {
+      return 'В браузере не хватает места. Выберите встроенную иллюстрацию или освободите место и повторите сохранение.'
+    }
+    if (issue.name === 'SecurityError') return 'Браузер запретил сохранение. Разрешите сайту хранить данные.'
+    if (issue instanceof SyntaxError) return 'Не удалось прочитать сохранённые схемы. Скопируйте правки перед восстановлением из резервной копии.'
+    if (issue.message) return issue.message
+  }
+  return 'Не удалось сохранить схему. Скопируйте правки и повторите попытку.'
+}
+
 export function positionScenes(layout: StoryLayout): SkillNode[] {
   return Array.from(layout.values(), ({ node, position }) => node.position === position ? node : { ...node, position })
 }

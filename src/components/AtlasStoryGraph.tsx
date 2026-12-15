@@ -1,13 +1,14 @@
-import { useId, useMemo, useState, type FormEvent } from 'react'
+import { useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { prerequisiteOptions, type SkillNode, type SkillTree } from '../data/skillTrees'
-import { bridgeScenes, changeWire, nodeWidth, placeScene, positionScenes, sceneTypes, storyLayout, type Camera, type Point, type Wire } from '../domain/storyGraph'
+import { appendEntry, bridgeScenes, changeWire, positionScenes, sceneForSave, sceneTypes, storyLayout, storySaveError,
+  type Camera, type Point, type SceneDraft, type Wire } from '../domain/storyGraph'
 import { t } from '../i18n'
 import { StoryCanvas } from './StoryCanvas'
 import { StudyIcon } from './StudyIcon'
 import { PicturePicker } from './TreePicture'
 import './AtlasStoryGraph.css'
 
-type Editor = { original?: SkillNode; draft: SkillNode }
+type Editor = SceneDraft & { original?: SkillNode; modified?: boolean; saved?: boolean; uploading?: boolean; invalidName?: boolean }
 
 function fields(node: SkillNode | undefined) {
   return node && JSON.stringify(node, (key, value) => key === 'position' ? undefined : value)
@@ -18,18 +19,16 @@ function countLabel(n: number, forms: [string, string, string]) {
   return n + ' ' + t(forms[plural === 'one' ? 0 : plural === 'few' ? 1 : 2])
 }
 
-function SceneEntries({ items, suggestions, onUpdate }: {
+function SceneEntries({ items, suggestions, value, onPending, onUpdate }: {
   items: string[]; suggestions?: string[]; onUpdate: (items: string[]) => void
+  value?: string; onPending: (value?: string) => void
 }) {
   const id = useId()
-  const [adding, setAdding] = useState(false)
-  const [value, setValue] = useState('')
   const addLabel = t(suggestions ? 'Добавить участника' : 'Добавить метку')
   function append() {
-    if (!value.trim()) return
-    if (!items.includes(value.trim())) onUpdate([...items, value.trim()])
-    setValue('')
-    setAdding(false)
+    if (!value?.trim()) return
+    onUpdate(appendEntry(items, value) ?? items)
+    onPending()
   }
   return <div className={suggestions ? 'story-members' : 'story-tags'}>
     <div><StudyIcon name={suggestions ? 'people' : 'tag'} />{t(suggestions ? 'Участники' : 'Метки')}</div>
@@ -37,16 +36,16 @@ function SceneEntries({ items, suggestions, onUpdate }: {
       {suggestions && <StudyIcon name="person" />}{item}
       <button type="button" aria-label={t('Убрать') + ' ' + item} onClick={() => onUpdate(items.filter((_, i) => i !== index))}>×</button>
     </span>)}
-    {adding ? <div>
-      <input autoFocus aria-label={addLabel} list={suggestions && id} value={value} onChange={e => setValue(e.target.value)}
+    {value !== undefined ? <div>
+      <input autoFocus aria-label={addLabel} list={suggestions && id} value={value} onChange={e => onPending(e.target.value)}
         onKeyDown={e => {
           if (e.key === 'Enter') { e.preventDefault(); append() }
-          if (e.key === 'Escape') { e.stopPropagation(); setAdding(false) }
+          if (e.key === 'Escape') { e.stopPropagation(); onPending() }
         }} />
       {suggestions && <datalist id={id}>{suggestions.map((name, i) => <option key={i} value={name} />)}</datalist>}
       <button type="button" aria-label={t('Добавить')} disabled={!value.trim()} onClick={append}>✓</button>
-      <button type="button" aria-label={t('Отмена')} onClick={() => setAdding(false)}>×</button>
-    </div> : <button type="button" onClick={() => setAdding(true)}><StudyIcon name="plus" />{addLabel}</button>}
+      <button type="button" aria-label={t('Отмена')} onClick={() => onPending()}>×</button>
+    </div> : <button type="button" onClick={() => onPending('')}><StudyIcon name="plus" />{addLabel}</button>}
   </div>
 }
 
@@ -59,10 +58,14 @@ export function AtlasStoryGraph({ tree, onSave, characters }: {
   const [camera, setCamera] = useState<Camera | null>(null)
   const [snap, setSnap] = useState(false)
   const [error, setError] = useState('')
+  const nameInput = useRef<HTMLInputElement>(null)
+  const feedbackId = useId()
   const layout = useMemo(() => storyLayout(tree.nodes), [tree.nodes])
   const draft = editor?.draft
   const current = draft && layout.get(draft.id)?.node
   const stale = fields(editor?.original) !== fields(current)
+  const warning = stale ? 'Сцена изменилась в другом окне. Скопируйте правки и выберите сцену заново.'
+    : editor?.invalidName ? 'Введите название сцены.' : error
   const options = draft ? prerequisiteOptions(tree.nodes, draft.id) : []
 
   function save(nodes: SkillNode[]) {
@@ -73,16 +76,16 @@ export function AtlasStoryGraph({ tree, onSave, characters }: {
       } : node)
       onSave({ ...tree, nodes: cleaned })
       setError('')
-      return true
+      return cleaned
     } catch (issue) {
-      setError(issue instanceof Error ? issue.message : t('Не удалось сохранить схему.'))
-      return false
+      setError(storySaveError(issue))
     }
   }
 
   function switchEditor(next?: Editor) {
-    if (editor && fields(editor.draft) !== fields(editor.original) && (editor.original || editor.draft.name || editor.draft.description)
-      && !window.confirm(t('Закрыть сцену без сохранения изменений?'))) return
+    const dirty = editor && (editor.participant?.trim() || editor.tag?.trim() || editor.uploading ||
+      (editor.original ? fields(editor.draft) !== fields(editor.original) : editor.modified))
+    if (dirty && !window.confirm(t('Закрыть сцену без сохранения изменений?'))) return
     setEditor(next)
     setError('')
   }
@@ -91,20 +94,32 @@ export function AtlasStoryGraph({ tree, onSave, characters }: {
     switchEditor({ draft: { id: crypto.randomUUID(), name: '', description: '', scene: 'scene',
       links: parent ? [parent] : [], position, level: 1, cost: 0, parentId: '' } })
   }
+  function updateEditor(change: Partial<Editor>) {
+    setError('')
+    setEditor(prev => prev && { ...prev, saved: false, ...change })
+  }
   function edit(change: Partial<SkillNode>) {
-    setEditor(prev => prev && prev.draft.id === draft?.id ? { ...prev, draft: { ...prev.draft, ...change } } : prev)
+    setError('')
+    setEditor(prev => prev && {
+      ...prev, saved: false, modified: true, invalidName: change.name === undefined && prev.invalidName,
+      draft: { ...prev.draft, ...change },
+    })
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!draft || stale || event.currentTarget.querySelector('fieldset:disabled')) return
-    if (!draft.name.trim()) { setError(t('Введите название сцены.')); return }
-    const position = layout.get(draft.id)?.position ?? draft.position ?? placeScene(layout, draft.links ?? [], { x: nodeWidth / 2, y: 0 })
-    const node = { ...draft, position, name: draft.name.trim(), description: draft.description.trim(),
-      lines: draft.lines?.map(line => line.trim()).filter(Boolean) }
+    if (!editor || stale || editor.uploading) return
+    if (!editor.draft.name.trim()) {
+      updateEditor({ invalidName: true })
+      nameInput.current?.focus()
+      return
+    }
+    const node = sceneForSave(editor, layout)
     const nodes = positionScenes(layout)
-    if (save(current ? nodes.map(item => item.id === node.id ? node : item) : [...nodes, node])) {
-      if (!current && !draft.position) setCamera(null)
-      setEditor({ original: node, draft: node })
+    const saved = save(current ? nodes.map(item => item.id === node.id ? node : item) : [...nodes, node])
+    const stored = saved?.find(item => item.id === node.id)
+    if (stored) {
+      if (!current && !editor.draft.position) setCamera(null)
+      setEditor({ original: stored, draft: stored, saved: true })
     }
   }
   function remove() {
@@ -117,17 +132,17 @@ export function AtlasStoryGraph({ tree, onSave, characters }: {
     try {
       const previous = positionScenes(layout)
       const nodes = changeWire(previous, wire, detach)
-      if (nodes === previous) { setError(t('Эта связь уже существует.')); return }
+      if (nodes === previous) { setError('Эта связь уже существует.'); return }
       if (!save(nodes) || !editor || stale) return
       if (detach && editor.draft.id === wire.from && editor.draft.choices) {
         const choices = editor.draft.choices.filter(choice => choice.target !== wire.to)
-        setEditor({ original: nodes.find(node => node.id === wire.from), draft: { ...editor.draft, choices } })
+        setEditor({ ...editor, original: nodes.find(node => node.id === wire.from), draft: { ...editor.draft, choices } })
       }
       if (editor.draft.id !== wire.to) return
       const links = (editor.draft.links ?? []).filter(id => id !== wire.from)
       if (!detach) links.push(wire.from)
-      setEditor({ original: nodes.find(node => node.id === wire.to), draft: { ...editor.draft, links } })
-    } catch (issue) { setError(issue instanceof Error ? t(issue.message) : t('Не удалось сохранить схему.')) }
+      setEditor({ ...editor, original: nodes.find(node => node.id === wire.to), draft: { ...editor.draft, links } })
+    } catch (issue) { setError(storySaveError(issue)) }
   }
 
   return <section className="atlas-story" aria-label={tree.name}>
@@ -164,12 +179,13 @@ export function AtlasStoryGraph({ tree, onSave, characters }: {
           if (save(nodes)) { setEditor({ original: nodes[0], draft: nodes[0] }); setCamera(null) }
         }}
         onMove={(id, position) => save(positionScenes(layout).map(item => item.id === id ? { ...item, position } : item))} />
-      {draft && <form className="story-editor" onSubmit={submit} key={draft.id}
+      {draft && <form className="story-editor" onSubmit={submit} key={draft.id} noValidate
         onKeyDown={event => { if (event.key === 'Escape') switchEditor() }}>
         <div className="story-editor-heading"><StudyIcon name={draft.scene === 'choice' ? 'branch' : 'film'} />
           <strong>{editor.original ? t(sceneTypes[draft.scene ?? 'scene']) + ': ' + draft.name : t('Новая сцена')}</strong>
           <button type="button" aria-label={t('Закрыть')} onClick={() => switchEditor()}>×</button></div>
-        <label>{t('Название')}<input autoFocus={!current} required maxLength={120} value={draft.name}
+        <label>{t('Название')}<input ref={nameInput} autoFocus={!current} required maxLength={120} value={draft.name}
+          aria-invalid={editor.invalidName} aria-describedby={editor.invalidName ? feedbackId : undefined}
           onChange={e => edit({ name: e.target.value })} /></label>
         <label>{t('Описание')}<textarea rows={4} value={draft.description} onChange={e => edit({ description: e.target.value })} /></label>
         {draft.scene === 'choice' ? <fieldset>
@@ -181,18 +197,21 @@ export function AtlasStoryGraph({ tree, onSave, characters }: {
                   { target: child.id, label: e.target.value }] })} />
             </label>) : <small>{t('Соедините выход с другой сценой, чтобы подписать вариант.')}</small>}
         </fieldset> : <>
-          <SceneEntries items={draft.participants ?? []} suggestions={characters} onUpdate={participants => edit({ participants })} />
+          <SceneEntries items={draft.participants ?? []} suggestions={characters} value={editor.participant}
+            onPending={participant => updateEditor({ participant })} onUpdate={participants => edit({ participants })} />
           <details><summary><StudyIcon name="message" />{t('Реплики')} ({draft.lines?.length ?? 0})</summary>
             <textarea rows={5} aria-label={t('Реплики')} placeholder={t('Каждая реплика с новой строки')}
               value={draft.lines?.join('\n') ?? ''} onChange={e => edit({ lines: e.target.value.split('\n') })} />
           </details>
         </>}
-        <SceneEntries items={draft.tags ?? []} onUpdate={tags => edit({ tags })} />
-        <label>{t('Тип узла')}<select value={draft.scene ?? 'scene'} onChange={e => edit({ scene: e.target.value as SkillNode['scene'] })}>
+        <SceneEntries items={draft.tags ?? []} value={editor.tag} onPending={tag => updateEditor({ tag })}
+          onUpdate={tags => edit({ tags })} />
+        <label>{t('Тип узла')}<select disabled={editor.uploading} value={draft.scene ?? 'scene'} onChange={e => edit({ scene: e.target.value as SkillNode['scene'] })}>
           {Object.entries(sceneTypes).map(([type, name]) => <option key={type} value={type}>{t(name)}</option>)}
         </select></label>
         {draft.scene !== 'choice' && <details><summary>{t('Иллюстрация')}</summary>
           <PicturePicker scene value={{ index: draft.art ?? 3, image: draft.image }}
+            onBusyChange={uploading => updateEditor({ uploading })}
             onChange={({ index, image }) => edit({ art: index, image })} />
         </details>}
         {options.length > 0 && <details><summary>{t('Предыдущие сцены')} ({draft.links?.length ?? 0})</summary>
@@ -201,13 +220,15 @@ export function AtlasStoryGraph({ tree, onSave, characters }: {
               edit({ links: event.target.checked ? [...(draft.links ?? []), node.id] : draft.links?.filter(id => id !== node.id) })} />
             {node.name}</label>)}</fieldset>
         </details>}
-        {stale && <div role="alert">{t('Узел изменён в другом окне. Выберите его заново.')}</div>}
         <div className="story-actions">
-          <button type="submit" className="story-primary" disabled={stale}>{t('Сохранить')}</button>
+          {warning ? <div className="story-feedback" role="alert" id={feedbackId}>{t(warning)}</div>
+            : editor.uploading ? <div className="story-feedback" role="status">{t('Подождите, иллюстрация загружается.')}</div>
+            : editor.saved && <div className="story-feedback story-saved" role="status">{t('Изменения сохранены.')}</div>}
+          <button type="submit" className="story-primary" disabled={stale || editor.uploading}>{t('Сохранить')}</button>
           {current && !stale && <button type="button" className="story-delete" onClick={remove}>{t('Удалить')}</button>}
         </div>
       </form>}
-      {error && <button className="story-error" type="button" onClick={() => setError('')}><span role="alert">{error}</span> ×</button>}
+      {!draft && error && <button className="story-error" type="button" onClick={() => setError('')}><span role="alert">{t(error)}</span> ×</button>}
     </div>
   </section>
 }

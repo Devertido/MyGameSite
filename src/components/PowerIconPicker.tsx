@@ -6,11 +6,19 @@ import elements from '../assets/atlas/powers/elements.png'
 import arcane from '../assets/atlas/powers/arcane.png'
 import craft from '../assets/atlas/powers/craft.png'
 import valor from '../assets/atlas/powers/valor.png'
+import ruin from '../assets/atlas/powers/ruin.png'
+import wards from '../assets/atlas/powers/wards.png'
+import summons from '../assets/atlas/powers/summons.png'
+import hexes from '../assets/atlas/powers/hexes.png'
 import { StudyIcon } from './StudyIcon'
 import './PowerIconPicker.css'
 
-const sheets = { elements, arcane, valor, craft }
-const groups = Object.keys(iconGroups) as PowerIcon['group'][]
+const spells = { ruin, wards, summons, hexes }
+const shared = { elements, arcane }
+const abilities = { valor, craft }
+const sheets = { ...spells, ...shared, ...abilities }
+const spellOrder = Object.keys(sheets) as PowerIcon['group'][]
+const abilityOrder = Object.keys({ ...abilities, ...shared, ...spells }) as PowerIcon['group'][]
 
 // Store just the selected sprite using the same portable image format as file uploads.
 async function renderIcon(icon: PowerIcon) {
@@ -38,7 +46,7 @@ function IconLibrary({ onSelect, onClose, ability }: Props & { onClose: () => vo
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const results = searchPowerIcons(search, group)
-  const order = ability ? [...groups.slice(2), ...groups.slice(0, 2)] : groups
+  const order = ability ? abilityOrder : spellOrder
 
   useLayoutEffect(() => {
     const node = dialog.current!
@@ -84,8 +92,10 @@ function IconLibrary({ onSelect, onClose, ability }: Props & { onClose: () => vo
       {order.flatMap(key => results.filter(icon => icon.group === key).map(icon =>
         <button type="button" title={t(icon.title)} aria-label={t(icon.title)} key={icon.title}
           disabled={busy} onClick={() => select(icon)}>
-          <span style={{ backgroundImage: 'url("' + sheets[icon.group] + '")',
-            backgroundPosition: icon.column * 25 + '% ' + icon.row * 25 + '%' }} />
+          <span>
+            <img src={sheets[icon.group]} alt="" loading="lazy" draggable={false}
+              style={{ left: -icon.column * 100 + '%', top: -icon.row * 100 + '%' }} />
+          </span>
           <small>{t(icon.title)}</small>
         </button>))}
       {!results.length && <p role="status">{t('Иконки не найдены. Измените запрос или раздел.')}</p>}

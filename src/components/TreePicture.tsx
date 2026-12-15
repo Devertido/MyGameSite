@@ -13,8 +13,9 @@ export function TreePicture({ scene = false, index, image }: { scene?: boolean; 
 }
 
 type Choice = { index: number; image?: string }
-export function PicturePicker({ scene = false, value, onChange }: {
+export function PicturePicker({ scene = false, value, onChange, onBusyChange }: {
   scene?: boolean; value: Choice; onChange: (value: Choice) => void
+  onBusyChange?: (busy: boolean) => void
 }) {
   const file = useRef<HTMLInputElement>(null)
   const [status, setStatus] = useState('')
@@ -35,9 +36,16 @@ export function PicturePicker({ scene = false, value, onChange }: {
       event.target.value = ''
       setStatus('')
       setBusy(true)
-      try { onChange({ ...value, image: await prepareImage(picked, scene) }) }
+      onBusyChange?.(true)
+      try {
+        const image = await prepareImage(picked, scene)
+        if (file.current) onChange({ ...value, image })
+      }
       catch (issue) { setStatus(issue instanceof Error ? issue.message : t('Не удалось обработать изображение.')) }
-      finally { setBusy(false) }
+      finally {
+        setBusy(false)
+        if (file.current) onBusyChange?.(false)
+      }
     }} />
     <button className="tree-upload" type="button" onClick={() => file.current?.click()}>
       {value.image && <img alt="" src={value.image} width="32" height="26" />}
