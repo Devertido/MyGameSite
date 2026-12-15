@@ -1,4 +1,19 @@
 export type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
+
+export function drawStroke(ctx: Context, stroke: { size: number; points: number[] }, minStroke = 0) {
+  const { points } = stroke
+  ctx.lineWidth = Math.max(stroke.size, minStroke)
+  ctx.lineCap = ctx.lineJoin = 'round'
+  ctx.beginPath()
+  if (points.length === 2) {
+    ctx.arc(points[0], points[1], ctx.lineWidth / 2, 0, Math.PI * 2)
+    ctx.fill()
+  } else {
+    ctx.moveTo(points[0], points[1])
+    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1])
+    ctx.stroke()
+  }
+}
 export const inks = {
   atlas: {
     roof: '#9d3924', tile: '#e47f46', tileShade: '#6c3025', spire: '#344960', glint: '#7696a6',

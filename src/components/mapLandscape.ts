@@ -1,0 +1,207 @@
+import { biomes, type AreaStroke } from '../domain/mapCatalog.ts'
+import { mapRegions, type MapFeature, type MapSize, type WorldMap } from '../domain/cartographer.ts'
+import { drawStroke, inks, type Context } from './mapArt.ts'
+import type { mapTexture } from './mapSurface.ts'
+import { traceRoute } from './mapSymbols.ts'
+
+type Texture = ReturnType<typeof mapTexture>
+const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+const smooth = (n: number) => n < 0 ? 0 : n > 1 ? 1 : n * n * (3 - 2 * n)
+export const biomeColor = (id: string) => biomes.find(([key]) => key === id)?.[2]
+
+export function areaPath(ctx: Context, stroke: AreaStroke, minStroke: number) {
+  const p = stroke.points
+  if (stroke.kind === 'territory' && stroke.outline && p.length >= 6) {
+    ctx.beginPath()
+    ctx.moveTo(p[0], p[1])
+    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1])
+    ctx.closePath()
+    ctx.fill()
+  } else drawStroke(ctx, stroke, minStroke)
+}
+
+// Search a fan facing away from the last segment. Never snap an upstream point backwards.
+// Extra points are derived at render time so moving a lake also moves the mouth.
+export function joinedRiver(points: number[], size: number, map: MapSize, bounds: MapSize, land: Uint8Array) {
+  const sx = bounds.width / map.width, sy = bounds.height / map.height
+  const short = Math.min(map.width, map.height)
+  const reach = Math.min(short * .05, Math.max(2.2 * size, short * .018))
+  function extend(i: number, step: number) {
+    const x = points[i], y = points[i + 1]
+    let j = i + step
+    while (j + step >= 0 && j + step < points.length &&
+      Math.hypot(x - points[j], y - points[j + 1]) < size * .65) j += step
+    const direction = Math.atan2(y - points[j + 1], x - points[j])
+    const wet = (u: number, v: number) => u >= 0 && u < map.width && v >= 0 && v < map.height &&
+      !land[Math.floor(v * sy) * bounds.width + Math.floor(u * sx)]
+    // Continue a short distance into the water so the fade is not cut off by a round cap.
+    function outlet(dx: number, dy: number, d: number) {
+      const limit = d + short * .012
+      while (d + 1 / sx < limit && wet(x + dx * (d + 1 / sx), y + dy * (d + 1 / sx))) d += 1 / sx
+      return d ? [x + dx * d, y + dy * d] : []
+    }
+    if (wet(x, y)) return outlet(Math.cos(direction), Math.sin(direction), 0)
+    let best = Infinity, extra: number[] = []
+    for (let k = -12; k <= 12; k++) {
+      const rad = direction + k * Math.PI / 24, dx = Math.cos(rad), dy = Math.sin(rad)
+      for (let d = .5 / sx; d <= reach && d < best; d += .8 / sx) {
+        if (!wet(x + d * dx, y + d * dy)) continue
+        const cost = d * (1 + Math.abs(k) / 9)
+        if (cost < best) {
+          best = cost
+          extra = outlet(dx, dy, d)
+        }
+        break
+      }
+    }
+    return extra
+  }
+  return [...extend(0, 2), ...points, ...extend(points.length - 2, -2)]
+}
+
+function scratch(width: number, height: number) {
+  const c = typeof OffscreenCanvas === 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(width, height)
+  c.width = width
+  c.height = height
+  return c.getContext('2d', { willReadFrequently: true }) as Context
+}
+
+export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, rivers: MapFeature[]) {
+  const { width, height, rows, unit, minStroke } = texture
+  const regions = map.political ? mapRegions(map) : []
+  const paints: AreaStroke[] = [], borders: AreaStroke[] = []
+  for (let i = 0; i < map.cursor; i++) {
+    const edit = map.edits[i]
+    if (edit.kind === 'biome' && map.layers.biomes) paints.push(edit)
+    if (edit.kind === 'territory' && regions.length) borders.push(edit)
+  }
+  const routes = rivers.map(f => {
+    // Remove dense pointer samples before fitting the curves. Preserve both endpoints.
+    const p = f.points, path = [p[0], p[1]]
+    const gap = Math.min(f.size * 1.3, Math.min(map.width, map.height) * .019)
+    for (let i = 2; i < p.length - 2; i += 2) {
+      if (Math.hypot(p[i] - path.at(-2)!, p[i + 1] - path.at(-1)!) >= gap) path.push(p[i], p[i + 1])
+    }
+    path.push(p.at(-2)!, p.at(-1)!)
+    return { size: f.size, path: joinedRiver(path, f.size, map, texture, land) }
+  })
+  const ink = inks[map.style], banks = rgb(ink.river), water = rgb(ink.water)
+  const blur = Math.max(.75, unit * 7), border = Math.max(1, Math.round(unit * 1.6))
+  const pad = paints.length ? Math.ceil(blur * 4) : border + 2
+  const enabled = map.layers.land && (paints.length || borders.length || routes.length)
+  const ctx = enabled ? scratch(width, rows + pad * 2) : null
+  const soft = paints.length ? scratch(width, rows) : null
+  const scaleX = width / map.width, scaleY = height / map.height
+  const ids = new Map(regions.map((r, i) => [r.key, i + 1]))
+  const colors = regions.map(r => rgb(r.color))
+  const gridW = Math.min(map.width, 480), gridH = Math.max(1, Math.round(gridW * map.height / map.width))
+  const grid = new Uint16Array(gridW * gridH)
+
+  function prepare(ctx: Context, top: number) {
+    ctx.resetTransform()
+    ctx.clearRect(0, 0, width, rows + 2 * pad)
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, pad - top)
+    ctx.lineCap = ctx.lineJoin = 'round'
+    ctx.globalCompositeOperation = 'source-over'
+  }
+
+  function territories(ctx: Context, top: number) {
+    prepare(ctx, top)
+    const decode = new Map<number, number>()
+    for (const stroke of borders) {
+      if (stroke.kind !== 'territory') continue
+      const id = ids.get(stroke.region)
+      if (stroke.region && !id) continue
+      // Encode IDs rather than colors. Adjacent provinces may use the same paint.
+      const key = ((id || 0) * 0x9e3779) & 0xffffff
+      decode.set(key, id || 0)
+      ctx.fillStyle = ctx.strokeStyle = '#' + key.toString(16).padStart(6, '0')
+      areaPath(ctx, stroke, minStroke)
+    }
+    const data = ctx.getImageData(0, 0, width, rows + 2 * pad).data
+    const area = new Uint16Array(data.length / 4)
+    for (let i = 0; i < area.length; i++) {
+      const k = i * 4
+      if (data[k + 3] < 128 || !land[i + (top - pad) * width]) continue
+      const code = data[k] * 65536 + data[k + 1] * 256 + data[k + 2]
+      area[i] = decode.get(code) ?? area[i - 1] ?? 0
+    }
+    for (let y = 0; y < gridH; y++) {
+      const iy = Math.floor((y + .5) * height / gridH) - top
+      if (iy < 0 || iy >= rows) continue
+      for (let x = 0; x < gridW; x++) {
+        grid[y * gridW + x] = area[(iy + pad) * width + Math.floor((x + .5) * width / gridW)]
+      }
+    }
+    return area
+  }
+
+  function band(top: number) {
+    if (!ctx) return
+    let terrain: Uint8ClampedArray | undefined, channels: Uint8ClampedArray | undefined
+    const area = borders.length ? territories(ctx, top) : null
+    if (soft) {
+      prepare(ctx, top)
+      for (const stroke of paints) {
+        if (stroke.kind !== 'biome') continue
+        ctx.globalCompositeOperation = stroke.biome ? 'source-over' : 'destination-out'
+        ctx.fillStyle = ctx.strokeStyle = biomeColor(stroke.biome) ?? '#000'
+        areaPath(ctx, stroke, minStroke)
+      }
+      soft.clearRect(0, 0, width, rows)
+      soft.filter = 'blur(' + blur + 'px)'
+      soft.drawImage(ctx.canvas, 0, -pad)
+      terrain = soft.getImageData(0, 0, width, rows).data
+    }
+    if (routes.length) {
+      prepare(ctx, top)
+      // Three nested coverages: estuary, banks and channel. All rivers share each pass.
+      for (const [factor, color] of [[2.1, '#400'], [1.85, '#800'], [1.6, '#c00'], [1.35, '#f00'],
+        [1, '#ff0'], [.69, '#fff']] as const) {
+        ctx.strokeStyle = color
+        for (const { size, path } of routes) {
+          traceRoute(ctx, path)
+          ctx.lineWidth = Math.max(size, minStroke) * factor
+          ctx.stroke()
+        }
+      }
+      channels = ctx.getImageData(0, pad, width, rows).data
+    }
+    return (pixels: Uint8ClampedArray, j: number, i: number, d: number, grain: number) => {
+      if (land[i]) {
+        if (terrain && terrain[j + 3]) {
+          const strength = terrain[j + 3] / 255 * smooth((d - 1) / 8) * (map.style === 'paper' ? .72 : .94)
+          for (let c = 0; c < 3; c++) pixels[j + c] += (terrain[j + c] + grain - pixels[j + c]) * strength
+        }
+        if (area) {
+          const at = j / 4 + pad * width, id = area[at]
+          if (id && d > 1) {
+            const r = regions[id - 1]
+            const x = at % width
+            const other = area[at - border * width] !== id || area[at + border * width] !== id ||
+              (x >= border && area[at - border] !== id) || (x + border < width && area[at + border] !== id)
+            const color = colors[id - 1]
+            const strength = other ? .94 : r.parent ? .48 : .59
+            for (let c = 0; c < 3; c++) {
+              const tone = other ? color[c] * .42 : color[c] + grain
+              pixels[j + c] += (tone - pixels[j + c]) * strength
+            }
+          }
+        }
+      }
+      if (channels && channels[j + 3]) {
+        const near = 1 - smooth(d / (land[i] ? 17 : 11))
+        const mask = channels[j + 3] / 255
+        const flare = smooth(near + channels[j] / 255 - 1) * (land[i] ? 1 : near)
+        const main = channels[j + 1] / 255, inner = channels[j + 2] / 255
+        const alpha = mask * (land[i] ? main + flare * (1 - main) : flare)
+        const depth = inner + near * (1 - inner)
+        for (let c = 0; c < 3; c++) {
+          const tone = banks[c] + (water[c] - banks[c]) * depth + grain * .4
+          pixels[j + c] += (tone - pixels[j + c]) * alpha
+        }
+      }
+    }
+  }
+  return { band, labels: borders.length ? { grid, width: gridW, regions } : undefined }
+}

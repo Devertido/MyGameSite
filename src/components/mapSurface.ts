@@ -1,7 +1,12 @@
-import { mapFeatures, type BrushStroke, type MapSize, type MapStyle, type Place, type WorldMap } from '../domain/cartographer.ts'
+import { mapFeatures, type MapSize, type MapStyle, type Place, type WorldMap } from '../domain/cartographer.ts'
 import { drawFeature } from './mapSymbols.ts'
+import { drawStroke, type Context } from './mapArt.ts'
+import { landscape } from './mapLandscape.ts'
+import { drawRegionLabels } from './mapHeraldry.ts'
+import { mapLabels, visibleLabels } from '../domain/mapLabels.ts'
+import { drawMapLabels } from './mapLettering.ts'
+import { loadAssets } from './mapStamps.ts'
 
-type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
 // Ocean, shallow water, ink, sand, grass and engraving.
 export const palettes = {
@@ -68,22 +73,6 @@ export function mapTexture(map: MapSize, output?: MapSize) {
   return { width, height, unit, rows, padding, minStroke, light, dx: field(warp), dy: field(warp) }
 }
 
-export function drawStroke(ctx: Context, stroke: BrushStroke, minStroke = 0) {
-  const { points } = stroke
-  const size = Math.max(stroke.size, minStroke)
-  ctx.lineWidth = size
-  ctx.lineCap = ctx.lineJoin = 'round'
-  ctx.beginPath()
-  if (points.length === 2) {
-    ctx.arc(points[0], points[1], size / 2, 0, Math.PI * 2)
-    ctx.fill()
-  } else {
-    ctx.moveTo(points[0], points[1])
-    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1])
-    ctx.stroke()
-  }
-}
-
 function islands(ctx: Context, w: number, h: number) {
   ctx.save()
   ctx.scale(w / 1000, h / 620)
@@ -142,7 +131,7 @@ function shoreColors(style: MapStyle) {
   })
 }
 
-export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: WorldMap, texture: ReturnType<typeof mapTexture>) {
+export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: WorldMap, texture: ReturnType<typeof mapTexture>, skipRiver?: number) {
   const { width, height, unit, rows, padding } = texture
   canvas.width = width
   canvas.height = height
@@ -201,28 +190,34 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
       }
     }
   }
-  const distance = map.layers.coast && land.includes(1) ? coastDistance(land, width) : null
+  const rivers = mapFeatures(map).filter(f => f.kind === 'river' && f.id !== skipRiver)
+  const distance = (map.layers.coast || rivers.length) && land.includes(1) ? coastDistance(land, width) : null
+  const ground = landscape(map, texture, land, rivers)
   const colors = shoreColors(map.style)
   const distanceScale = 2 / (3 * unit)
   const image = ctx.createImageData(width, rows)
   const pixels = image.data
   for (let top = 0; top < height; top += rows) {
     const count = Math.min(rows, height - top) * width
+    const compose = ground.band(top)
     const light = texture.light(top)
     for (let k = 0; k < count; k++) {
       const i = top * width + k
-      const c = colors[land[i] * 256 + (distance ? Math.min(255, Math.round(distance[i] * distanceScale)) : 255)]
+      const d = distance ? Math.min(255, Math.round(distance[i] * distanceScale)) : 255
+      const c = colors[land[i] * 256 + (map.layers.coast ? d : 255)]
       const grain = light[k] * (land[i] ? 1.3 : .82)
       const j = k * 4
       pixels[j] = c[0] + grain
       pixels[j + 1] = c[1] + grain
       pixels[j + 2] = c[2] + grain * .8
       pixels[j + 3] = land[i] || map.layers.ocean ? 255 : 0
+      if (compose) compose(pixels, j, i, d / 2, grain)
     }
     ctx.putImageData(image, 0, top)
   }
   ctx.scale(width / map.width, height / map.height)
   if (map.layers.grid) drawGrid(ctx, map)
+  return { land, labels: ground.labels }
 }
 
 function drawGrid(ctx: Context, map: WorldMap) {
@@ -236,9 +231,14 @@ function drawGrid(ctx: Context, map: WorldMap) {
 }
 
 export async function mapPng(canvas: HTMLCanvasElement | OffscreenCanvas, map: WorldMap, places: Place[], size: MapSize) {
-  renderTerrain(canvas, map, mapTexture(map, size))
+  const { labels } = renderTerrain(canvas, map, mapTexture(map, size))
   const ctx = canvas.getContext('2d') as Context
-  for (const feature of mapFeatures(map)) drawFeature(ctx, feature, map.style)
+  const assets = await loadAssets(map.assets)
+  try {
+    for (const feature of mapFeatures(map)) if (feature.kind !== 'river') drawFeature(ctx, feature, map.style, assets)
+  } finally { assets.forEach(bitmap => bitmap.close()) }
+  drawRegionLabels(ctx, map, labels)
+  drawMapLabels(ctx, map, visibleLabels(mapLabels(map)))
   if (map.layers.places) {
     const size = Math.max(12, Math.min(map.width, map.height) / 45)
     ctx.font = 'bold ' + size + 'px Georgia, serif'

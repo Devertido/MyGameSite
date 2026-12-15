@@ -1,0 +1,128 @@
+.cartographer .map-picker {
+  position: absolute;
+  left: 65px;
+  top: 14px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: min(315px, calc(100% - 76px));
+  max-height: calc(100% - 28px);
+  overflow: auto;
+  gap: 11px;
+  padding: 12px;
+  background: linear-gradient(150deg, #1b3b31, #102923 65%);
+  border: 1px solid #bc9c62;
+  border-radius: 10px;
+  box-shadow: 0 6px 26px #0019;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.cartographer .map-picker-stamp { width: min(401px, calc(100% - 78px)); }
+.map-picker header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 0 7px;
+  font: 18px Georgia, serif;
+  color: var(--gold);
+  border-bottom: 1px solid var(--border);
+}
+.map-picker header button { margin-left: auto; }
+.map-picker p { color: var(--muted); font-size: 13px; margin: 0; }
+.map-picker :is(.map-find, .map-modes, .map-biomes) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.map-picker .map-find { grid-template-columns: 1.3fr 1fr; }
+.map-picker :is(input:not([type=file]), select) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px;
+  background: #0a201c;
+  color: #fff4d9;
+  font: inherit;
+}
+.map-picker input[type=file] { display: none; }
+.map-picker .map-wide, .map-picker .map-modes button, .map-picker .map-biomes button,
+.cartographer .map-current, .map-picker .map-catalog button, .map-picker .map-crests button {
+  border-color: var(--border);
+  font-size: 13px;
+  line-height: 1.25;
+}
+.map-picker .map-wide { width: 100%; color: var(--gold); min-height: 36px; background: #ffe3a309; flex-shrink: 0; }
+.map-picker .map-biomes button { flex-direction: column; }
+.map-mountains { display: grid; gap: 4px; }
+.cartographer .map-mountains button {
+  justify-content: flex-start;
+  padding: 2px 6px 2px 2px;
+  gap: 10px;
+  font-size: 13px;
+  text-align: left;
+  background: #ffffff06;
+  border-color: #bca3742b;
+}
+.cartographer .map-mountains button[aria-pressed=true] {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: #f5ce8121;
+}
+.map-mountains canvas {
+  width: 48px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: linear-gradient(#f8edce, #d8bf87);
+}
+.map-biomes i {
+  display: block;
+  width: 100%;
+  height: 37px;
+  border-radius: 4px;
+  background-image: radial-gradient(ellipse at 27% 0, #fff4, transparent 65%), linear-gradient(20deg,#421c072f,transparent);
+}
+.map-picker .map-catalog {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: 6px;
+  min-height: 114px;
+  max-height: 480px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 3px;
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+}
+.map-catalog button { flex-direction: column; gap: 5px; min-width: 0; justify-content: flex-start; }
+.map-catalog :is(canvas,img), .map-current :is(canvas,img) {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 4px;
+  background: radial-gradient(ellipse at 37% 33%, #fff2cc, #d8c297);
+}
+.map-catalog span { font-size: 12px; line-height: 1.15; overflow-wrap: anywhere; }
+.map-catalog p { grid-column: 1/-1; }
+.cartographer .map-current { width: 100%; margin-top: 10px; justify-content: start; }
+.map-current :is(canvas,img) { width: 38px; }
+.map-current i { width: 15px; height: 15px; border-radius: 50%; border: 1px solid #ffffe05e; flex-shrink: 0; }
+.map-current span { margin-right: auto; overflow-wrap: anywhere; }
+.map-region-form { display: grid; gap: 9px; }
+.map-region-form label { display: grid; gap: 5px; }
+.map-color, .map-region-list > div { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.map-region-form .map-color input[type=color] { width: 52px; height: 32px; padding: 1px 4px; cursor: pointer; }
+.map-swatches, .map-crests { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.map-swatches button { min-width: 0; min-height: 25px; }
+.map-swatches button[aria-pressed=true] { outline: 2px solid #ffe4a5; outline-offset: 1px; }
+.map-crests { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.map-picker-territory canvas { width: 34px; height: 34px; flex-shrink: 0; }
+.map-region-list { overflow-y: auto; min-height: 62px; scrollbar-width: thin; }
+.map-region-list .map-province { padding-left: 18px; font-size: 13px; border-left: 1px solid var(--border); }
+.map-region-list button:first-child { flex: 1; justify-content: start; text-align: left; overflow-wrap: anywhere; }
+.map-region-list button:last-child { color: var(--gold); font-size: 18px; }
+.map-region-form .map-remove { color: #ffbea4; }
+@container (max-width: 545px) {
+  .cartographer .map-picker { top: 55px; left: 50%; transform: translateX(-50%); width: min(365px, 96%); max-height: calc(100% - 62px); }
+  .map-picker .map-catalog { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

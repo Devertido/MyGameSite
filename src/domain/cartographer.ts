@@ -1,15 +1,24 @@
+import { biomes, emblems, stampById, type AreaStroke, type MapAsset, type Region, type RegionEdit } from './mapCatalog.ts'
+import { applyLabelEdit, emptyLabels, isLabelEdit, type LabelEdit } from './mapLabels.ts'
+
 export const mapStyles = [['atlas', 'Атлас'], ['paper', 'Пергамент'], ['frost', 'Иней']] as const
 export const buildingTools = [
   ['city', 'Город'], ['village', 'Деревня'], ['castle', 'Замок'], ['ruins', 'Руины'], ['bridge', 'Мост'],
 ] as const
-export const featureTools = [
-  ['mountain', 'Горы'], ['forest', 'Лес'], ['road', 'Дорога'], ['river', 'Река'], ...buildingTools,
+export const mountainTypes = [
+  ['snow', 'Снежные пики'], ['crags', 'Острые скалы'], ['green', 'Зелёные горы'],
+  ['mesa', 'Столовые горы'], ['volcano', 'Вулканы'],
 ] as const
-export const featureLayers = { structures: true, bridge: true, road: true, forest: true, mountain: true, river: true }
+export type MountainKind = typeof mountainTypes[number][0]
+
+export const featureTools = [
+  ['mountain', 'Горы'], ['forest', 'Лес'], ['road', 'Дорога'], ['river', 'Река'], ...buildingTools, ['stamp', 'Библиотека объектов'],
+] as const
+export const featureLayers = { stamp: true, biomes: true, structures: true, bridge: true, road: true, forest: true, mountain: true, river: true }
 export const mapLayers = [
-  ['places', 'Локации'], ['structures', 'Строения'], ['bridge', 'Мосты'], ['road', 'Дороги'],
+  ['places', 'Локации'], ['stamp', 'Объекты библиотеки'], ['structures', 'Строения'], ['bridge', 'Мосты'], ['road', 'Дороги'],
   ['forest', 'Леса'], ['mountain', 'Горные хребты'], ['river', 'Реки'],
-  ['grid', 'Сетка'], ['coast', 'Береговая линия'], ['land', 'Суша'], ['ocean', 'Океан'],
+  ['biomes', 'Покрытие биомов'], ['grid', 'Сетка'], ['coast', 'Береговая линия'], ['land', 'Суша'], ['ocean', 'Океан'],
 ] as const
 export const mapSize = { min: 256, max: 8192, width: 1600, height: 1000 }
 export const mapPresets = [
@@ -31,12 +40,12 @@ export type MapPoint = { x: number; y: number }
 export type BrushStroke = { kind: 'land' | 'water'; size: number; points: number[] }
 export type FeatureKind = typeof featureTools[number][0]
 export type BuildingKind = typeof buildingTools[number][0]
-export type FeatureStroke = { kind: FeatureKind; size: number; points: number[]; angle?: number }
+export type FeatureStroke = { kind: FeatureKind; size: number; points: number[]; angle?: number; stamp?: string; mountain?: MountainKind }
 export type MapFeature = FeatureStroke & { id: number }
-type FeatureChange = { kind: 'adjust'; target: number; x: number; y: number; size: number; angle?: number }
+type FeatureChange = { kind: 'adjust'; target: number; x: number; y: number; size: number; angle?: number; mountain?: MountainKind }
   | { kind: 'erase'; target: number }
 export type Place = MapPoint & { kind: 'place'; key: string; name: string }
-export type MapEdit = BrushStroke | FeatureStroke | FeatureChange | Place | { kind: 'remove'; key: string } | { kind: 'islands' }
+export type MapEdit = BrushStroke | FeatureStroke | FeatureChange | AreaStroke | RegionEdit | LabelEdit | Place | { kind: 'remove'; key: string } | { kind: 'islands' }
 export type WorldMap = {
   id: string
   name: string
@@ -45,6 +54,8 @@ export type WorldMap = {
   style: MapStyle
   layers: Record<Layer, boolean>
   locked: boolean
+  political?: boolean
+  assets?: MapAsset[]
   edits: MapEdit[]
   cursor: number
 }
@@ -71,6 +82,23 @@ export function mapPlaces(map: WorldMap) {
   return [...places.values()]
 }
 
+function updateRegions(regions: Map<string, Region>, edit: RegionEdit) {
+  if (edit.kind === 'region') regions.set(edit.key, edit)
+  else {
+    regions.delete(edit.key)
+    for (const region of regions.values()) if (region.parent === edit.key) regions.delete(region.key)
+  }
+}
+
+export function mapRegions(map: WorldMap) {
+  const regions = new Map<string, Region>()
+  for (let i = 0; i < map.cursor; i++) {
+    const edit = map.edits[i]
+    if (edit.kind === 'region' || edit.kind === 'retire') updateRegions(regions, edit)
+  }
+  return [...regions.values()]
+}
+
 export function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
 }
@@ -81,6 +109,10 @@ export function isFeatureTool(kind: string): kind is FeatureKind {
 
 export function isBuilding(kind: string): kind is BuildingKind {
   return buildingTools.some(([id]) => id === kind)
+}
+
+export function isStamp(kind: string): kind is BuildingKind | 'stamp' {
+  return kind === 'stamp' || isBuilding(kind)
 }
 
 export function featureLayer(kind: FeatureKind) {
@@ -130,21 +162,29 @@ export function mapFeatures(map: WorldMap): MapFeature[] {
     const change = changes.get(id)
     if (!('points' in edit) || !isFeatureTool(edit.kind) || !map.layers[featureLayer(edit.kind)] || change?.kind === 'erase') continue
     const feature: MapFeature = { id, kind: edit.kind, points: edit.points, size: change?.size ?? edit.size }
-    if (edit.kind === 'bridge') feature.angle = change?.angle ?? edit.angle ?? 0
+    if ('angle' in edit || change?.angle !== undefined || edit.kind === 'bridge') {
+      feature.angle = change?.angle ?? ('angle' in edit ? edit.angle : undefined) ?? 0
+    }
+    if (edit.kind === 'stamp') feature.stamp = edit.stamp
+    if (edit.kind === 'mountain') {
+      const mountain = change?.mountain ?? edit.mountain
+      if (mountain) feature.mountain = mountain
+    }
     result.push(change ? moveFeature(map, feature, change.x - edit.points[0], change.y - edit.points[1]) : feature)
   }
-  const order = ['river', 'mountain', 'forest', 'road', 'bridge', 'structures']
+  const order = ['river', 'mountain', 'forest', 'road', 'bridge', 'structures', 'stamp']
   return result.sort((a, b) => order.indexOf(featureLayer(a.kind)) - order.indexOf(featureLayer(b.kind)) || a.id - b.id)
 }
 
 export function hitFeature(features: MapFeature[], point: MapPoint, tolerance: number) {
   return features.findLast(({ points, size, kind, angle }) => {
     const radius = size / 2 + tolerance
-    if (kind === 'bridge') {
+    if (isStamp(kind)) {
       const rad = (angle ?? 0) * Math.PI / 180
       const x = point.x - points[0], y = point.y - points[1]
+      const halfHeight = kind === 'bridge' ? size * .21 + tolerance : radius
       return Math.abs(x * Math.cos(rad) + y * Math.sin(rad)) <= radius &&
-        Math.abs(y * Math.cos(rad) - x * Math.sin(rad)) <= size * .21 + tolerance
+        Math.abs(y * Math.cos(rad) - x * Math.sin(rad)) <= halfHeight
     }
     for (let i = 0; i < points.length; i += 2) {
       const x = points[i], y = points[i + 1]
@@ -172,12 +212,40 @@ export function validWorldMap(map: WorldMap) {
     !mapStyles.some(([key]) => map.style === key) || typeof map.locked !== 'boolean' ||
     !mapLayers.every(([key]) => typeof map.layers?.[key] === 'boolean') ||
     !Array.isArray(map.edits) || !integer(map.cursor, 0, map.edits.length)) return false
+  const assets = new Set<string>()
+  if (map.political !== undefined && typeof map.political !== 'boolean') return false
+  if (map.assets !== undefined) {
+    if (!Array.isArray(map.assets)) return false
+    for (const asset of map.assets) {
+      if (!asset || !text(asset.id) || !asset.id.startsWith('custom:') || assets.has(asset.id) ||
+        !text(asset.name) || asset.name.length > 120 || !text(asset.src) ||
+        !/^data:image\/(webp|png|jpeg);base64,[a-zA-Z0-9+/]+=*$/.test(asset.src)) return false
+      assets.add(asset.id)
+    }
+  }
+  const regions = new Map<string, Region>()
+  const labels = emptyLabels()
   return map.edits.every((edit, index) => {
     if (!edit) return false
     if (typeof edit !== 'object') return false
+    if ('mountain' in edit && edit.mountain !== undefined &&
+      (!mountainTypes.some(([id]) => id === edit.mountain) || !(edit.kind === 'mountain' ||
+        (edit.kind === 'adjust' && map.edits[edit.target]?.kind === 'mountain')))) return false
     if ('angle' in edit && edit.angle !== undefined &&
-      (!integer(edit.angle, 0, 359) || !(edit.kind === 'bridge' ||
-        (edit.kind === 'adjust' && map.edits[edit.target]?.kind === 'bridge')))) return false
+      (!integer(edit.angle, 0, 359) || !(isStamp(edit.kind) ||
+        (edit.kind === 'adjust' && isStamp(map.edits[edit.target]?.kind))))) return false
+    if (isLabelEdit(edit)) return applyLabelEdit(labels, edit, map)
+    if (edit.kind === 'region' || edit.kind === 'retire') {
+      if (!text(edit.key)) return false
+      if (edit.kind === 'retire') {
+        if (!regions.has(edit.key)) return false
+      } else if (!text(edit.name) || edit.name.length > 60 || !/^#[\da-f]{6}$/i.test(edit.color) ||
+        !emblems.includes(edit.crest) || typeof edit.parent !== 'string' ||
+        (edit.parent && (edit.parent === edit.key || regions.get(edit.parent)?.parent !== '')) ||
+        (regions.has(edit.key) && Boolean(regions.get(edit.key)?.parent) !== Boolean(edit.parent))) return false
+      updateRegions(regions, edit)
+      return true
+    }
     if (edit.kind === 'islands') return index === 0
     if (edit.kind === 'place' || edit.kind === 'remove') {
       return text(edit.key) && edit.key.startsWith('reference:location:') &&
@@ -188,9 +256,14 @@ export function validWorldMap(map: WorldMap) {
       return edit.kind === 'erase' || (integer(edit.size, 1, 1024) &&
         integer(edit.x, 0, map.width) && integer(edit.y, 0, map.height))
     }
-    const minPoints = edit.kind === 'road' || edit.kind === 'river' ? 4 : 2
-    if (isBuilding(edit.kind) && edit.points?.length !== 2) return false
-    return (edit.kind === 'land' || edit.kind === 'water' || isFeatureTool(edit.kind)) && integer(edit.size, 1, 1024) &&
+    const minPoints = edit.kind === 'territory' && edit.outline ? 6 : edit.kind === 'road' || edit.kind === 'river' ? 4 : 2
+    if (isStamp(edit.kind) && edit.points?.length !== 2) return false
+    if (edit.kind === 'stamp' && (!edit.stamp || !(assets.has(edit.stamp) || stampById.has(edit.stamp)))) return false
+    if (edit.kind === 'biome' && edit.biome !== '' && !biomes.some(([id]) => id === edit.biome)) return false
+    if (edit.kind === 'territory' && ((edit.region !== '' && !regions.has(edit.region)) ||
+      (edit.outline !== undefined && typeof edit.outline !== 'boolean'))) return false
+    return (edit.kind === 'land' || edit.kind === 'water' || edit.kind === 'biome' || edit.kind === 'territory' ||
+      isFeatureTool(edit.kind)) && integer(edit.size, 1, 1024) &&
       Array.isArray(edit.points) && edit.points.length >= minPoints && edit.points.length % 2 === 0 &&
       edit.points.every((n, i) => integer(n, 0, i % 2 === 0 ? map.width : map.height))
   })

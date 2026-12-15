@@ -1,13 +1,39 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { appendEdit, buildingTools, createWorldMap, featureLayers, hitFeature, map8kSize, mapFeatures, mapPoint,
-  mapPlaces, moveFeature, placeBuilding, validWorldMap } from '../src/domain/cartographer.ts'
+  mapPlaces, mountainTypes, moveFeature, placeBuilding, validWorldMap } from '../src/domain/cartographer.ts'
 import { mapTexture } from '../src/components/mapSurface.ts'
 import { parseWorldMaps, readWorldMaps, saveWorldMap } from '../src/data/cartographer.ts'
 
 const paint = { kind: 'land', points: [10, 20, 100, 180], size: 50 }
 const pin = { kind: 'place', key: 'reference:location:1', name: 'Порт', x: 200, y: 90 }
 const ridge = { kind: 'mountain', size: 60, points: [40, 50, 120, 75, 300, 90] }
+
+test('all five mountain styles coexist, survive storage and share the mountain layer', () => {
+  const styles = mountainTypes.map(([id]) => id)
+  assert.equal(new Set(styles).size, 5)
+  const map = styles.reduce((world, mountain) => appendEdit(world, { ...ridge, mountain }),
+    createWorldMap('Хребты', 500, 400))
+  const [restored] = parseWorldMaps(JSON.stringify([map]))
+  assert.deepEqual(mapFeatures(restored).map(feature => feature.mountain), styles)
+  assert.deepEqual(mapFeatures({ ...restored, layers: { ...restored.layers, mountain: false } }), [])
+  assert.equal(validWorldMap(appendEdit(map, { ...ridge, mountain: 'unknown' })), false)
+  assert.equal(validWorldMap(appendEdit(map, { ...ridge, kind: 'forest', mountain: 'green' })), false)
+})
+
+test('a legacy ridge can change style, move, resize and return to its original appearance', () => {
+  const original = appendEdit(createWorldMap('Горы', 500, 400), ridge)
+  const edit = { kind: 'adjust', target: 0, x: 40, y: 50, size: 60, mountain: 'mesa' }
+  const changed = appendEdit(original, edit)
+  const moved = appendEdit(changed, { ...edit, x: 60, y: 80, size: 90 })
+  const [restored] = parseWorldMaps(JSON.stringify([moved]))
+  assert.deepEqual(mapFeatures(restored), [{ id: 0, kind: 'mountain', mountain: 'mesa', size: 90, points: [60, 80, 140, 105, 320, 120] }])
+  assert.deepEqual(mapFeatures({ ...restored, cursor: 2 }), [{ ...ridge, id: 0, mountain: 'mesa' }])
+  assert.deepEqual(mapFeatures({ ...restored, cursor: 1 }), [{ ...ridge, id: 0 }])
+  assert.equal(validWorldMap(appendEdit(original, { ...edit, mountain: 'unknown' })), false)
+  const forest = appendEdit(createWorldMap('Лес', 500, 400), { ...ridge, kind: 'forest' })
+  assert.equal(validWorldMap(appendEdit(forest, edit)), false)
+})
 
 test('older map layers are extended on read without changing the stored map until the first edit', () => {
   const old = createWorldMap('Острова', 780, 480, true)
@@ -78,8 +104,8 @@ test('malformed building coordinates and invalid rotations cannot enter stored m
   const map = appendEdit(createWorldMap('Край', 500, 400), { kind: 'ruins', size: 56, points: [90, 90] })
   for (const edit of [{ kind: 'castle', size: 50, points: [10, 10, 170, 240] },
     { kind: 'bridge', size: 58, points: [25, 120], angle: 360 },
-    { kind: 'village', size: 44, points: [125, 120], angle: 30 },
-    { kind: 'adjust', target: 0, size: 50, x: 100, y: 140, angle: 45 }]) {
+    { kind: 'village', size: 44, points: [125, 120], angle: -30 },
+    { kind: 'adjust', target: 0, size: 50, x: 100, y: 140, angle: 370 }]) {
     assert.equal(validWorldMap(appendEdit(map, edit)), false)
   }
 })

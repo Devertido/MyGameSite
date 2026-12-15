@@ -97,7 +97,17 @@ test('home documents, folders and theme survive full export and restore alongsid
   const forest = appendEdit(createWorldMap('Острова', 8192, 8192, true),
     { kind: 'forest', size: 670, points: [1200, 3500, 1600, 4300] })
   const town = appendEdit(forest, { kind: 'city', size: 512, points: [2400, 3900] })
-  initial.set(cartographerKey, JSON.stringify([appendEdit(town, { kind: 'bridge', size: 420, angle: 32, points: [2600, 4200] })]))
+  const terrain = [
+    { kind: 'bridge', size: 420, angle: 32, points: [2600, 4200] },
+    { kind: 'stamp', stamp: 'house-0', size: 300, points: [3400, 4500] },
+    { kind: 'biome', biome: 'snow', size: 820, points: [2400, 3500] },
+    { kind: 'region', key: 'west', name: 'Запад', color: '#ae5944', crest: 'oak', parent: '' },
+    { kind: 'territory', region: 'west', size: 360, points: [5000, 5600, 4500, 5900] },
+    { kind: 'labelLayer', key: 'water', name: 'Водоёмы', visible: true },
+    { kind: 'label', key: 'sea', layer: 'water', name: 'Лазурное море', style: 'sea', x: 4850, y: 5410, size: 233, rotation: -19 },
+    { kind: 'labelLayer', key: 'water', name: 'Водоёмы', visible: false },
+  ].reduce(appendEdit, { ...town, political: true })
+  initial.set(cartographerKey, JSON.stringify([terrain]))
   initial.set(skillTreesKey, JSON.stringify([
     { id: 'tree', name: 'Навыки', nodes: [skill('root'), skill('next', 'root')] },
     { id: 'story', name: 'Сюжет', kind: 'story', nodes: [scene('start'), scene('left', 'start'), scene('right', 'start'), scene('end', 'left', 'right')] },
