@@ -27,9 +27,10 @@ import type { Timeline, TimelineCharacter } from '../domain/timeline'
 import { cardKey, characterMiniCard, findLinkedCard, homeCardTarget, previousNames, referenceCards, type MiniCardPreview, type ReferenceCardType } from '../domain/referenceCards'
 import { renameCharacter, renameReferenceCard } from '../domain/renameCard'
 import { HomeFolderSettings, TreeDeleteDialog, type TreeDeleteTarget } from './HomeFolderSettings'
+import { HomeTreeRows } from './HomeTreeRows'
 import { deleteHomeObject, homeMapVault, homeWallVault } from '../data/deleteHomeObject'
 import { appearanceKey, backgrounds, panelStyles, readAppearance, themePresets, type Appearance } from '../domain/homeAppearance'
-import { canNestFolder, defaultFolderColor, deleteHomeFolder, moveHomeObject, readHomeFolders, saveHomeFolder, updateHomeFolders, type HomeFolder } from '../domain/homeFolders'
+import { canNestFolder, deleteHomeFolder, moveHomeObject, readHomeFolders, saveHomeFolder, updateHomeFolders, type HomeFolder } from '../domain/homeFolders'
 import { WorkspacePanes } from './WorkspacePanes'
 import { changePane, closeDocumentTabs, closePane, currentPaneItem, findPane, makePane, mapPaneItems, movePaneTab, openPaneItem, removePaneTab, renamePaneTab, splitPaneLayout, type PaneDirection, type PaneItem, type PaneLayout, type WorkspacePane } from '../domain/workspacePanes'
 import './Wall.css'
@@ -182,7 +183,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     if (!target) return
     setLayout(current => replacement ? mapPaneItems(current, item =>
       item.kind === target.kind && item.id === target.id ? replacement.document : item) : closeDocumentTabs(current, target))
-    if (!groupedObjects.has(key)) return
+    if (!folders.some(folder => folder.objects?.includes(key))) return
     try {
       setFolders(updateHomeFolders(current => replacement ? current.map(folder => ({
         ...folder, objects: folder.objects?.map(id => id === key ? replacement.key : id),
@@ -242,8 +243,6 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     ...records.map(item => ({ key: item.id, name: item.title, icon: 'book' as const,
       document: { kind: 'lore', id: item.id } as PaneItem })),
   ]
-  const groupedObjects = new Set(folders.flatMap(folder => folder.objects ?? []))
-
   function previewTreeDrop(event: DragEvent<HTMLElement>) {
     if (!event.dataTransfer.types.some(type => type === folderDragType || type === objectDragType)) return
     const target = dropBranch(event)?.dataset.folderId
@@ -287,12 +286,6 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     setDeleting(undefined)
   }
 
-  function deleteButton(target: TreeDeleteTarget) {
-    const action = t(target.folder ? 'Удалить папку' : 'Удалить объект')
-    return <button type="button" className="atlas-home-object-delete" aria-label={action + ' «' + target.name + '»'}
-      title={action + ' (Delete)'} onClick={() => setDeleting(target)}><StudyIcon name="trash" /></button>
-  }
-
   function moveTreeItem(event: DragEvent<HTMLElement>, parentId?: string) {
     const id = event.dataTransfer.getData(folderDragType)
     const object = event.dataTransfer.getData(objectDragType)
@@ -313,7 +306,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     }
   }
 
-  function startRename(item: typeof objects[number]) {
+  function startRename(item: TreeDeleteTarget) {
     const person = reference?.characters?.find(entry => 'character:' + entry.id === item.key)
     setRenameError('')
     setRenaming({ key: item.key, name: person?.name ?? item.name, surname: person ? person.surname ?? '' : undefined })
@@ -361,64 +354,6 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         updateReference(readReference(), { type: record.type, id: record.entryId }, activePane)
       }
     }
-  }
-
-  function objectRow(item: typeof objects[number]) {
-    const action = t(item.document.kind === 'wall' ? 'Переименовать стену' : 'Переименовать')
-    return <li key={item.key}>
-      <button type="button" className="atlas-home-card-row" aria-current={activeItem?.kind === item.document.kind && activeItem.id === item.document.id || undefined}
-        draggable onDragStart={event => {
-          draggedFolder.current = ''
-          startTreeDrag(event, objectDragType, item.key)
-        }}
-        aria-keyshortcuts="F2 Delete" onKeyDown={event => {
-          if (event.key === 'F2') { event.preventDefault(); startRename(item) }
-          if (event.key === 'Delete') { event.preventDefault(); event.stopPropagation(); setDeleting(item) }
-        }}
-        onDoubleClick={event => {
-          event.preventDefault()
-          openObject(item.key)
-        }}
-        onClick={event => {
-          if (event.detail === 0 || ('pointerType' in event.nativeEvent && event.nativeEvent.pointerType === 'touch')) {
-            openObject(item.key)
-          }
-        }}>
-        <StudyIcon name={item.icon} /><span>{item.name}</span>
-        {(item.icon === 'person' || item.icon === 'book') && <span className="atlas-home-card-mark"><StudyIcon name="card" /></span>}
-      </button>
-      <button type="button" className="atlas-home-object-rename"
-        aria-label={action + ' «' + item.name + '»'} title={action + ' (F2)'}
-        onClick={() => startRename(item)}><StudyIcon name="pencil" /></button>
-      {deleteButton(item)}
-    </li>
-  }
-
-  function folderBranch(folder: HomeFolder) {
-    const children = folders.filter(item => item.parentId === folder.id)
-    const entries = objects.filter(item => folder.objects?.includes(item.key))
-    const target = { key: folder.id, name: folder.name, folder: true }
-    return <li key={folder.id} className="atlas-home-folder-branch" data-folder-id={folder.id}
-      data-drop-target={dropTarget === folder.id || undefined}>
-      <details>
-        <summary draggable aria-keyshortcuts="Delete" onKeyDown={event => {
-          if (event.key === 'Delete') { event.preventDefault(); event.stopPropagation(); setDeleting(target) }
-        }} onDragStart={event => {
-          draggedFolder.current = folder.id
-          startTreeDrag(event, folderDragType, folder.id)
-        }}>
-          <span className="atlas-home-folder-icon" style={{ color: folder.color ?? defaultFolderColor }}><StudyIcon name="folder" /></span>
-          <span>{folder.name}</span>
-        </summary>
-        {children.length + entries.length > 0 && <ul className="atlas-home-tree-list">
-          {children.map(folderBranch)}
-          {entries.map(objectRow)}
-        </ul>}
-      </details>
-      <button className="atlas-home-folder-options" type="button" aria-label={t('Настройки папки') + ' «' + folder.name + '»'}
-        title={t('Настройки папки')} onClick={() => setFolderSettings(folder)}>⋯</button>
-      {deleteButton(target)}
-    </li>
   }
 
   function changeAppearance(next: Appearance) {
@@ -630,7 +565,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         <button type="button" aria-label={t('Открыть справочник')}
           onClick={() => openDocument(catalogDocument, activePane, true)}><StudyIcon name="library" /></button>
       </div>
-      <section id="atlas-home-object-tree" aria-labelledby="atlas-home-tree-heading" hidden={!treeOpen}
+      <section id="atlas-home-object-tree" aria-label={t('Дерево объектов')} hidden={!treeOpen}
         data-drop-root={dropTarget === '' || undefined}
         onDragEnter={previewTreeDrop} onDragOver={previewTreeDrop} onDragEnd={endTreeDrag}
         onDragLeave={event => {
@@ -643,11 +578,16 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
             if (details) details.open = true
           }
         }}>
-        <h2 id="atlas-home-tree-heading">{t('Дерево объектов')}</h2>
-        {folders.length || objects.length ? <ul className="atlas-home-tree-list">
-          {folders.filter(folder => !folder.parentId).map(folderBranch)}
-          {objects.filter(item => !groupedObjects.has(item.key)).map(objectRow)}
-        </ul>
+        {folders.length || objects.length ? <HomeTreeRows folders={folders} objects={objects} active={activeItem}
+          dropTarget={dropTarget} onStartDrag={(event, key, folder) => {
+            draggedFolder.current = folder ? key : ''
+            startTreeDrag(event, folder ? folderDragType : objectDragType, key)
+          }}
+          onOpen={key => {
+            openObject(key)
+            if (window.matchMedia('(width < 760px)').matches) setTreeOpen(false)
+          }}
+          onRename={startRename} onSettings={setFolderSettings} onDelete={setDeleting} />
           : <p>{t('В дереве пока нет объектов.')}</p>}
         {treeError && <p role="alert">{t(treeError)}</p>}
       </section>

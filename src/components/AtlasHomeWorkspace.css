@@ -1,6 +1,7 @@
 .atlas-home .atlas-home-workspace {
   --edge: var(--home-edge);
   --accent: var(--home-link);
+  isolation: isolate;
   position: absolute;
   inset: var(--home-content-top) var(--home-gap) var(--home-gap) calc(var(--home-gap) + var(--rail-width) + 10px);
   background: transparent;

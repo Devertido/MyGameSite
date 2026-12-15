@@ -1,0 +1,142 @@
+#atlas-home-object-tree {
+  --tree-row-height: 27px;
+  --tree-indent: 17px;
+  --tree-gutter: 18px;
+  --tree-button-size: 23px;
+  font: 400 .8125rem/1.35 "Segoe UI", system-ui, sans-serif;
+}
+#atlas-home-object-tree p { margin: 5px 8px; color: var(--home-muted); }
+.atlas-home-tree-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.atlas-home-tree-list .atlas-home-tree-list {
+  margin-inline-start: calc(var(--tree-gutter) / 2);
+  border-inline-start: 1px solid var(--home-edge);
+  padding-inline-start: calc(var(--tree-indent) - var(--tree-gutter) / 2 - 1px);
+}
+.atlas-home-tree-list li {
+  position: relative;
+  padding: 0;
+  margin: 0;
+  min-width: 6em;
+}
+#atlas-home-object-tree [data-tree-row] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  gap: 4px;
+  margin: 0;
+  padding: 0 4px 0 0;
+  width: 100%;
+  height: var(--tree-row-height);
+  border-radius: 4px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  user-select: none;
+}
+.atlas-home-tree-list summary { list-style: none; }
+.atlas-home-tree-list summary::-webkit-details-marker { display: none; }
+.atlas-home-tree-list [data-tree-row] > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.atlas-home-tree-list [data-tree-row] > svg {
+  flex: 0 0 var(--tree-gutter);
+  width: var(--tree-gutter);
+  height: 15px;
+  color: var(--home-muted);
+  pointer-events: none;
+}
+.atlas-home-tree-list summary > svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .8;
+}
+.atlas-home-tree-list details[open] > summary > svg { transform: rotate(90deg); }
+.atlas-home-card-row > svg { opacity: 0; }
+.atlas-home-card-row:is(:hover,:focus-visible) > svg { opacity: 1; }
+#atlas-home-object-tree [data-tree-row]:is(:hover,:focus-visible) {
+  background: color-mix(in srgb, var(--home-hover) 70%, transparent);
+}
+#atlas-home-object-tree [aria-current=true] {
+  background: var(--home-hover);
+  color: var(--home-link);
+}
+#atlas-home-object-tree .atlas-home-row-actions {
+  position: absolute;
+  inset-inline-end: 2px;
+  inset-block-start: calc((var(--tree-row-height) - var(--tree-button-size)) / 2);
+  width: var(--tree-button-size);
+  height: var(--tree-button-size);
+  padding: 0;
+  border-radius: 4px;
+  color: var(--home-muted);
+  font: 600 16px/1 system-ui, sans-serif;
+}
+@media (hover: hover) and (pointer: fine) {
+  #atlas-home-object-tree .atlas-home-row-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* Match only this row. Hovering a descendant must not reveal every ancestor's menu. */
+  #atlas-home-object-tree li:has(> .atlas-home-card-row:is(:hover,:focus-visible),
+    > details > summary:is(:hover,:focus-visible), > .atlas-home-row-actions:is(:hover,:focus-visible,[aria-expanded=true])) > .atlas-home-row-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #atlas-home-object-tree [data-tree-row]:is(:hover,:focus-visible),
+  #atlas-home-object-tree li:has(> .atlas-home-row-actions:is(:hover,:focus-visible,[aria-expanded=true])) > details > summary,
+  #atlas-home-object-tree li:has(> .atlas-home-row-actions:is(:hover,:focus-visible,[aria-expanded=true])) > .atlas-home-card-row {
+    padding-inline-end: calc(var(--tree-button-size) + 6px);
+    background: var(--home-hover);
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  #atlas-home-object-tree { --tree-row-height: 34px; --tree-button-size: 30px; }
+  #atlas-home-object-tree [data-tree-row] { padding-inline-end: calc(var(--tree-button-size) + 6px); }
+}
+#atlas-home-object-tree[data-drop-root],
+#atlas-home-object-tree [data-drop-target] > details > summary {
+  background: color-mix(in srgb, var(--home-link) 18%, var(--home-paper));
+  outline: 2px solid var(--home-link);
+  outline-offset: -2px;
+}
+#atlas-home-object-tree [data-drop-target] > details > ul { border-inline-start-color: var(--home-link); }
+#atlas-home-object-tree .atlas-home-tree-menu {
+  position: fixed;
+  inset: auto;
+  padding: 4px;
+  margin: 0;
+  border: 1px solid var(--home-edge);
+  border-radius: 8px;
+  background: var(--home-paper);
+  color: var(--home-ink);
+  box-shadow: 0 6px 20px #0003;
+  font: inherit;
+}
+#atlas-home-object-tree .atlas-home-tree-menu button {
+  grid-template-columns: 16px 1fr auto;
+  gap: 8px;
+  justify-items: start;
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 5px 8px;
+  font: inherit;
+  text-align: start;
+  border-radius: 4px;
+}
+.atlas-home-tree-menu svg { width: 16px; height: 16px; }
+.atlas-home-tree-menu kbd { font: inherit; color: var(--home-muted); margin-inline-start: 10px; }
+#atlas-home-object-tree .atlas-home-tree-menu button:last-child:is(:hover,:focus-visible) {
+  background: color-mix(in srgb, #f34c48 20%, transparent);
+}

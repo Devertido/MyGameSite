@@ -30,7 +30,6 @@
 .atlas-home[data-background=forest]::before { background: radial-gradient(ellipse at 20% 40%, #205142, transparent 70%); }
 .atlas-home[data-background=frost]::before { background: radial-gradient(ellipse at 40% 20%, #234e70, transparent 70%); }
 .atlas-home[data-background=ember]::before { background: radial-gradient(ellipse at 80% 40%, #673028, transparent 70%); }
-#atlas-home-object-tree li svg { color: var(--home-muted); }
 #atlas-home-versions { max-height: calc(100dvh - var(--home-content-top)); overflow: auto; }
 .atlas-theme-presets { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 .atlas-theme-presets button { display: flex; align-items: center; gap: 7px; font-size: 14px; }

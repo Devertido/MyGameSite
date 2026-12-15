@@ -1,23 +1,4 @@
 .atlas-home-rail-panel[role=group] { flex-direction: column; justify-content: flex-start; align-items: center; }
-#atlas-home-object-tree .atlas-home-card-row {
-  display: flex;
-  width: 100%;
-  height: auto;
-  min-height: 32px;
-  justify-content: start;
-  gap: 7px;
-  padding: 5px;
-  text-align: left;
-}
-#atlas-home-object-tree li:has(.atlas-home-card-row) { padding-block: 0; }
-.atlas-home-card-row[aria-current=true] { background: var(--home-hover); }
-.atlas-home-card-mark { display: inline-flex; flex: none; }
-#atlas-home-object-tree .atlas-home-card-mark svg {
-  width: 12px;
-  height: 12px;
-  margin: 0;
-  color: var(--home-muted);
-}
 #atlas-home-card-types {
   box-sizing: border-box;
   inset: var(--home-content-top) auto auto calc(var(--home-gap) + var(--rail-width) + 9px);

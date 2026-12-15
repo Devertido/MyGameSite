@@ -810,6 +810,8 @@ const english: Readonly<Record<string, string>> = {
   "Светлые панели": "Light panels",
   "Тёмные панели": "Dark panels",
   "Дерево объектов": "Object tree",
+  "Переименовать": "Rename",
+  "Переименовать стену": "Rename wall",
   "Настройки папки": "Folder settings",
   "Цвет папки": "Folder color",
   "Родительская папка": "Parent folder",
