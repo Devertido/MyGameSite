@@ -43,10 +43,44 @@
   position: absolute;
   inset: var(--home-content-top) var(--home-gap) var(--home-gap) calc(var(--home-gap) + var(--rail-width) + 10px);
   max-width: none;
+  padding: 0;
+  overflow: hidden;
   background: var(--home-paper);
   color: var(--home-ink);
 }
+.atlas-home-wall > header {
+  flex-wrap: nowrap;
+  margin: 0;
+  padding: 4px 8px;
+}
+.atlas-home-wall > header h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+}
+.atlas-home-wall > header button {
+  flex: none;
+  min-height: 28px;
+  padding: 3px 8px;
+}
 .atlas-home-wall-canvas { position: relative; min-height: 0; }
+.atlas-home-wall .workspace-wall .wall-surface { border: 0; }
+.atlas-home-wall .workspace-wall .wall-toolbar {
+  --offset: 8px;
+  --tools-left: 8px;
+  --reserve: 60px;
+  position: absolute;
+  max-height: max(0px, calc(100% - var(--offset) - var(--reserve)));
+}
+.atlas-home-wall .workspace-wall[data-narrow=true] .wall-toolbar { --reserve: 108px; }
+.atlas-home-wall .wall-toolbar > :is(#wall-tool-list, .context-actions) {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
 .atlas-card-actions a { color: var(--home-link); }
 @media (min-width: 760px) {
   .atlas-home:has(#atlas-home-object-tree:not([hidden])) .atlas-card-page {

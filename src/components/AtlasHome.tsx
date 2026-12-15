@@ -9,7 +9,7 @@ import type { WallSettingsProps } from './WallSettings'
 import { createWallProject, deleteWallProject, listWallProjects } from '../data/wallProjects'
 import { readWallVaults, saveWallVaults } from '../data/wallVaults'
 import { HomeFolderSettings } from './HomeFolderSettings'
-import { defaultFolderColor, deleteHomeFolder, readHomeFolders, saveHomeFolder, updateHomeFolders, type HomeFolder } from '../domain/homeFolders'
+import { defaultFolderColor, deleteHomeFolder, moveHomeObject, readHomeFolders, saveHomeFolder, updateHomeFolders, type HomeFolder } from '../domain/homeFolders'
 import './AtlasHome.css'
 
 const archives = [
@@ -17,6 +17,7 @@ const archives = [
   { version: '0.1.143', name: 'Кабинет', href: '#cabinet', icon: 'library' },
 ] as const
 const folderDragType = 'application/x-atlas-home-folder'
+const objectDragType = 'application/x-atlas-home-object'
 const homeWallVault = 'atlas-home'
 const HomeWall = lazy(() => import('./Wall').then(module => ({ default: module.WallWorkspace })))
 const appearanceKey = 'arena-atlas:home:appearance:v1'
@@ -35,8 +36,16 @@ function readAppearance(): Appearance {
   } catch { return defaultAppearance }
 }
 
-function allowFolderDrop(event: DragEvent<HTMLElement>) {
-  if (event.dataTransfer.types.includes(folderDragType)) event.preventDefault()
+function allowTreeDrop(event: DragEvent<HTMLElement>) {
+  if (event.dataTransfer.types.some(type => type === folderDragType || type === objectDragType)) {
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+  }
+}
+
+function startTreeDrag(event: DragEvent<HTMLElement>, type: string, id: string) {
+  event.dataTransfer.setData(type, id)
+  event.dataTransfer.effectAllowed = 'move'
 }
 
 export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
@@ -78,14 +87,24 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     setActiveWall(id)
   }
 
-  function moveFolder(event: DragEvent<HTMLElement>, parentId?: string) {
+  const objects = [
+    ...walls.map(item => ({ key: 'wall:' + item.id, name: item.name, icon: 'desk' as const,
+      active: item.id === activeWall, open: () => openWall(item.id) })),
+    ...cards.map(item => ({ key: 'card:' + item.id, name: item.title, icon: 'book' as const,
+      active: item.id === activeCard, open: () => openCard(item.id) })),
+  ]
+  const groupedObjects = new Set(folders.flatMap(folder => folder.objects ?? []))
+
+  function moveTreeItem(event: DragEvent<HTMLElement>, parentId?: string) {
     const id = event.dataTransfer.getData(folderDragType)
-    if (!id) return false
+    const object = event.dataTransfer.getData(objectDragType)
+    if (!id && !objects.some(item => item.key === object)) return false
     event.preventDefault()
     event.stopPropagation()
     setTreeError('')
     try {
       setFolders(updateHomeFolders(current => {
+        if (!id) return moveHomeObject(current, object, parentId)
         const folder = current.find(item => item.id === id)
         return folder ? saveHomeFolder(current, { ...folder, parentId }) : current
       }))
@@ -96,20 +115,30 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     }
   }
 
+  function objectRow(item: typeof objects[number]) {
+    return <li key={item.key}>
+      <button type="button" className="atlas-home-card-row" aria-current={item.active || undefined}
+        draggable onDragStart={event => startTreeDrag(event, objectDragType, item.key)} onClick={item.open}>
+        <StudyIcon name={item.icon} /><span>{item.name}</span>
+      </button>
+    </li>
+  }
+
   function folderBranch(folder: HomeFolder) {
     const children = folders.filter(item => item.parentId === folder.id)
+    const entries = objects.filter(item => folder.objects?.includes(item.key))
     return <li key={folder.id} className="atlas-home-folder-branch">
-      <details onDragOver={allowFolderDrop} onDrop={event => {
-        if (moveFolder(event, folder.id)) event.currentTarget.open = true
+      <details onDragOver={allowTreeDrop} onDrop={event => {
+        if (moveTreeItem(event, folder.id)) event.currentTarget.open = true
       }}>
-        <summary draggable onDragStart={event => {
-          event.dataTransfer.setData(folderDragType, folder.id)
-          event.dataTransfer.effectAllowed = 'move'
-        }}>
+        <summary draggable onDragStart={event => startTreeDrag(event, folderDragType, folder.id)}>
           <span className="atlas-home-folder-icon" style={{ color: folder.color ?? defaultFolderColor }}><StudyIcon name="folder" /></span>
           <span>{folder.name}</span>
         </summary>
-        {children.length > 0 && <ul className="atlas-home-tree-list">{children.map(folderBranch)}</ul>}
+        {children.length + entries.length > 0 && <ul className="atlas-home-tree-list">
+          {children.map(folderBranch)}
+          {entries.map(objectRow)}
+        </ul>}
       </details>
       <button className="atlas-home-folder-options" type="button" aria-label={t('Настройки папки') + ' «' + folder.name + '»'}
         title={t('Настройки папки')} onClick={() => setFolderSettings(folder)}>⋯</button>
@@ -144,18 +173,13 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
             <path className="atlas-home-tree-arrow" d="m13 9 3 3-3 3" />
           </svg>
         </button>
-        <section id="atlas-home-object-tree" aria-labelledby="atlas-home-tree-heading" hidden={!treeOpen}>
-          <h2 id="atlas-home-tree-heading" onDragOver={allowFolderDrop} onDrop={event => moveFolder(event)}>{t('Дерево объектов')}</h2>
-          {folders.length || cards.length || walls.length ? <ul className="atlas-home-tree-list">{folders.filter(folder => !folder.parentId).map(folderBranch)}
-            {walls.map(item => <li key={item.id}>
-              <button type="button" className="atlas-home-card-row" aria-current={item.id === activeWall || undefined}
-                onClick={() => openWall(item.id)}><StudyIcon name="desk" /><span>{item.name}</span></button>
-            </li>)}
-            {cards.map(item => <li key={item.id}>
-            <button type="button" className="atlas-home-card-row" aria-current={item.id === activeCard || undefined} onClick={() => openCard(item.id)}>
-              <StudyIcon name="book" /><span>{item.title}</span>
-            </button>
-          </li>)}</ul>
+        <section id="atlas-home-object-tree" aria-labelledby="atlas-home-tree-heading" hidden={!treeOpen}
+          onDragOver={allowTreeDrop} onDrop={event => moveTreeItem(event)}>
+          <h2 id="atlas-home-tree-heading">{t('Дерево объектов')}</h2>
+          {folders.length || objects.length ? <ul className="atlas-home-tree-list">
+            {folders.filter(folder => !folder.parentId).map(folderBranch)}
+            {objects.filter(item => !groupedObjects.has(item.key)).map(objectRow)}
+          </ul>
             : <p>{t('В дереве пока нет объектов.')}</p>}
           {treeError && <p role="alert">{t(treeError)}</p>}
         </section>
@@ -174,7 +198,9 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     </aside>
     {folderSettings && <HomeFolderSettings folder={folderSettings} folders={folders}
       onClose={() => setFolderSettings(null)}
-      onSave={folder => setFolders(updateHomeFolders(current => saveHomeFolder(current, folder)))}
+      onSave={folder => setFolders(updateHomeFolders(current => saveHomeFolder(current, {
+        ...folder, objects: current.find(item => item.id === folder.id)?.objects,
+      })))}
       onDelete={() => setFolders(updateHomeFolders(current => deleteHomeFolder(current, folderSettings.id)))} />}
     <section id="atlas-home-card-types" popover="auto" aria-labelledby="atlas-home-card-types-heading">
       <header className="atlas-home-popover-header">

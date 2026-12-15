@@ -1,6 +1,6 @@
 const foldersKey = 'arena-atlas:home:folders:v1'
 export const defaultFolderColor = '#527561'
-export type HomeFolder = { id: string; name: string; parentId?: string; color?: string }
+export type HomeFolder = { id: string; name: string; parentId?: string; color?: string; objects?: string[] }
 type FolderStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 export function canNestFolder(folders: HomeFolder[], id: string, destination: string | undefined) {
@@ -18,7 +18,8 @@ export function readHomeFolders(storage: Pick<Storage, 'getItem'> = localStorage
   const folders: unknown = JSON.parse(storage.getItem(foldersKey) ?? '[]')
   if (!Array.isArray(folders) || !folders.every(folder => folder && typeof folder.id === 'string'
     && typeof folder.name === 'string' && (!folder.parentId || typeof folder.parentId === 'string')
-    && (!folder.color || /^#[0-9a-f]{6}$/i.test(folder.color)))
+    && (!folder.color || /^#[0-9a-f]{6}$/i.test(folder.color))
+    && (folder.objects === undefined || Array.isArray(folder.objects) && folder.objects.every((item: unknown) => typeof item === 'string')))
     || new Set(folders.map(folder => folder.id)).size !== folders.length
     || !folders.every(folder => canNestFolder(folders, folder.id, folder.parentId))) throw new Error('Не удалось сохранить папки.')
   return folders
@@ -41,6 +42,20 @@ export function saveHomeFolder(folders: HomeFolder[], folder: HomeFolder) {
 
 export function deleteHomeFolder(folders: HomeFolder[], id: string) {
   const folder = folders.find(item => item.id === id)
+  const objects = folder?.objects ?? []
   return folders.filter(item => item.id !== id).map(item => item.parentId === id
-    ? { ...item, parentId: folder?.parentId } : item)
+    ? { ...item, parentId: folder?.parentId }
+    : item.id === folder?.parentId && objects.length
+      ? { ...item, objects: [...(item.objects ?? []), ...objects] } : item)
+}
+
+export function moveHomeObject(folders: HomeFolder[], object: string, destination?: string) {
+  if (destination && !folders.some(folder => folder.id === destination)) {
+    throw new Error('Папка назначения не найдена.')
+  }
+  return folders.map(folder => {
+    const objects = folder.objects ?? []
+    if (folder.id === destination) return objects.includes(object) ? folder : { ...folder, objects: [...objects, object] }
+    return objects.includes(object) ? { ...folder, objects: objects.filter(item => item !== object) } : folder
+  })
 }
