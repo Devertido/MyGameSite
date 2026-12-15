@@ -10,23 +10,41 @@ export const cardSections = {
 } as const satisfies Record<AtlasCardType, AtlasSection>
 
 export type ReferenceCardType = Exclude<AtlasCardType, 'character'>
-export type ReferenceCard = AtlasCard & { type: ReferenceCardType; entryId: string }
+export type MiniCardPreview = { title: string; image?: string; classIcon?: string; facts?: ReadonlyArray<readonly [string, string | number | null | undefined]>; summary?: string }
+export type ReferenceCard = AtlasCard & MiniCardPreview & { type: ReferenceCardType; entryId: string }
 
 export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
   const lore = timeline?.lore
-  function card(type: ReferenceCardType, entryId: string, title: string, summary = ''): ReferenceCard {
-    return { id: `reference:${type}:${entryId}`, type, entryId, title, summary, body: '', embeds: [], aliases: [] }
+  function card(type: ReferenceCardType, entryId: string, title: string, summary = '',
+    image?: string, facts?: MiniCardPreview['facts']): ReferenceCard {
+    return { id: `reference:${type}:${entryId}`, type, entryId, title, summary, image, facts, body: '', embeds: [], aliases: [] }
   }
   return [
-    ...(timeline?.items ?? []).map(item => card('item', item.id, item.title, item.summary)),
-    ...(timeline?.locations ?? []).map(item => card('location', item.id, item.title, item.summary)),
-    ...(timeline?.events ?? []).map(item => card('event', item.id, item.title, item.description)),
-    ...(timeline?.organizations ?? []).map(item => card('organization', item.id, item.name, item.description)),
-    ...(lore?.bestiary ?? []).map(item => card('creature', item.id, item.name, item.description)),
-    ...(lore?.cultures ?? []).map(item => card('culture', item.id, item.name, item.fields.find(Boolean))),
+    ...(timeline?.items ?? []).map(item => card('item', item.id, item.title, item.summary, item.image || item.gallery?.[0]?.image,
+      [['Тип', item.type], ['Редкость', item.rarity], ['Материал', item.material]])),
+    ...(timeline?.locations ?? []).map(item => card('location', item.id, item.title, item.summary,
+      item.image || item.mapImage || item.gallery?.[0]?.image, [['Тип', item.type]])),
+    ...(timeline?.events ?? []).map(item => card('event', item.id, item.title, item.description, item.gallery?.[0]?.image,
+      [['Год', item.end ? `${item.year}–${item.end.year}` : item.year]])),
+    ...(timeline?.organizations ?? []).map(item => card('organization', item.id, item.name, item.description,
+      item.emblem || item.gallery?.[0]?.image, [['Тип', item.type], ['Год основания', item.startYear], ['Участники', item.memberIds.length]])),
+    ...(lore?.bestiary ?? []).map(item => card('creature', item.id, item.name, item.description, item.image,
+      [['Вид', item.type], ['Уровень', item.combat?.level], ['Опасность', item.combat?.challenge]])),
+    ...(lore?.cultures ?? []).map(item => card('culture', item.id, item.name, item.fields.find(Boolean), undefined,
+      [['Языки', item.fields[0]], ['Обычаи', item.fields[1]]])),
     ...(['ability', 'spell', 'class', 'surname'] as const).flatMap(type => {
       const section = cardSections[type]
-      return (lore?.[section] ?? []).map(name => card(type, name, name, glossaryDescription(lore, section, name)))
+      return (lore?.[section] ?? []).map(name => {
+        const power = (type === 'ability' ? lore?.abilityDetails : type === 'spell' ? lore?.spellDetails : undefined)
+          ?.find(item => item.name === name)
+        const surname = type === 'surname' ? lore?.surnameDetails?.find(item => item.name === name) : undefined
+        const levels = type === 'class' ? lore?.classProgression?.find(item => item.name === name)?.levels : undefined
+        const classIcon = type === 'class' ? lore?.classBadges?.find(item => item.name === name)?.icon : undefined
+        return { ...card(type, name, name, glossaryDescription(lore, section, name) || surname?.usage, power?.image,
+          power ? [['Школа', power.school], ['Мана', power.mana], ['Выносливость', power.stamina], ['Урон', power.damageFormula]]
+            : surname ? [['Происхождение', surname.origin], ['Род', surname.dynasty]]
+            : levels?.length ? [['Уровни', levels.length]] : undefined), classIcon }
+      })
     }),
   ]
 }

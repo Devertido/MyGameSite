@@ -24,6 +24,16 @@
   font: inherit;
 }
 .atlas-home-workspace .workspace-pane-header button:hover { color: var(--home-ink); background: var(--home-hover); }
+.atlas-home-workspace .workspace-pane-menu[open] > div { min-width: 0; background: var(--home-paper); }
+.atlas-home-workspace .workspace-pane-menu .workspace-split-action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+.atlas-home-workspace .workspace-split-action svg { width: 14px; height: 14px; }
 .atlas-home-workspace .workspace-pane-body { container-type: inline-size; }
 .atlas-home-workspace .workspace-pane-body > .atlas-card-page {
   inset: 0;

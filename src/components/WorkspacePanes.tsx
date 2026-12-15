@@ -1,5 +1,6 @@
 import { useState, type DragEvent, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { StudyIcon } from './StudyIcon'
 
 import { currentPaneItem, type PaneDirection, type PaneItem, type PaneLayout, type WorkspacePane } from '../domain/workspacePanes'
 
@@ -97,7 +98,9 @@ export function WorkspacePanes({ layout, active, label, render, onActivate, onSp
                 event.currentTarget.closest('details')!.open = false
                 onSplit(node.id, direction, picked)
                 setContextTab(null)
-              }}>{t(direction === 'right' ? 'Разделить вправо' : 'Разделить вниз')}</button>)}
+              }} className="workspace-split-action"><StudyIcon name={direction === 'right' ? 'splitRight' : 'splitDown'} />
+                {t(direction === 'right' ? 'Разделить вправо' : 'Разделить вниз')}
+              </button>)}
               {node.id !== 'main' && <button type="button" onClick={() => onClose(node.id)}>{t('Закрыть окно')}</button>}
             </div>
           </details>

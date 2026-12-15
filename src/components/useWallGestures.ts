@@ -137,12 +137,14 @@ export function useWallGestures({ active, readOnly, activate, view, setView, lef
     setCursor(null)
     cancelAction()
     // A second finger switches any active tool to a pinch gesture.
-    if (pointers.current.size > 1 || event.button === 1 || tool === 'pan') return
+    if (pointers.current.size > 1 || event.button === 1) return
     const item = hitObject(event, wall.objects)
+    const draggingCard = tool === 'pan' && !readOnly && (item?.kind === 'character' || item?.kind === 'link')
+    if (tool === 'pan' && !draggingCard) return
     select(item?.id ?? null)
     if (tool === 'select' && !item) return
     const start = worldPoint(view, point)
-    const next: Action = { tool, start, item, resizeCard: tool === 'select' && item?.kind === 'character'
+    const next: Action = { tool: draggingCard ? 'select' : tool, start, item, resizeCard: tool === 'select' && (item?.kind === 'character' || item?.kind === 'link')
       && Boolean((event.target as Element).closest('[data-wall-card-resize]')) }
     if (tool === 'pen' || tool === 'arrow' || tool === 'rect') {
       next.draft = { ...start, kind: tool, id: crypto.randomUUID(), points: [{ x: 0, y: 0 }] }
@@ -156,7 +158,7 @@ export function useWallGestures({ active, readOnly, activate, view, setView, lef
     const dy = point.y - start.y
     if (tool === 'measure') {
       setRuler({ start, end: point })
-    } else if (current.resizeCard && item?.kind === 'character') {
+    } else if (current.resizeCard && (item?.kind === 'character' || item?.kind === 'link')) {
       current.draft = { ...item, width: clampWallCardWidth((item.width ?? wallCardWidth) + dx) }
     } else if (tool === 'select' && item) {
       current.draft = { ...item, x: item.x + dx, y: item.y + dy }

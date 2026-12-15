@@ -11,7 +11,7 @@ import { wallModules, type WallModuleId } from '../domain/wallModules'
 import { gridStep, initialView, maxZoom, minZoom, paneOffset, worldPoint, zoomView, type Point, type WallView } from '../domain/wall'
 import { compactWallCardWidth, wallCardWidth, type WallLinkTarget } from '../domain/wallObjects'
 import { t } from '../i18n'
-import { NoteEditor, WallLayer, type Note, type WallCharacterLookup } from './WallLayer'
+import { NoteEditor, WallLayer, type Note, type WallCardLookup, type WallCharacterLookup } from './WallLayer'
 import { WallProjects } from './WallProjects'
 import { WallVaults } from './WallVaults'
 import { WallSettings, type WallSettingsProps } from './WallSettings'
@@ -138,7 +138,7 @@ function Coordinates({ point, center, onJump }: { point: Point; center: Point; o
   </>
 }
 
-type WallObjectDrop = { type: string; resolve: (key: string) => WallLinkTarget | undefined; open: (key: string) => void }
+type WallObjectDrop = { type: string; resolve: (key: string) => WallLinkTarget | undefined; open: (key: string) => void; preview: WallCardLookup }
 
 function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool: (tool: WallTool) => void; onSplit?: () => void
   onOpenCharacter?: (worldId: string, id: string) => boolean
@@ -163,6 +163,8 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
             window.open(referenceHref('characters', { world: worldId, character: id }), '_blank', 'noopener,noreferrer')
           }
         } },
+      ] : []),
+      ...(item.kind === 'character' || item.kind === 'link' ? [
         { icon: 'zoomOut' as const, label: 'Компактная карточка', pressed: item.width === compactWallCardWidth,
           run: () => wall.put({ ...item, width: compactWallCardWidth }) },
         { icon: 'restore' as const, label: 'Обычный размер карточки', pressed: (item.width ?? wallCardWidth) === wallCardWidth,
@@ -198,7 +200,12 @@ function WallViewport(props: PaneProps & { grid: boolean; axes: boolean; onTool:
         if (!wall.put({ ...point, ...target, id: crypto.randomUUID() })) props.activate()
       })}>
       <WallGrid view={view} center={center} grid={grid} axes={axes} />
-      <WallLayer view={view} center={center} objects={wall.objects} findCharacter={props.findCharacter} {...layer} />
+      <WallLayer view={view} center={center} objects={wall.objects} findCharacter={props.findCharacter}
+        findCard={props.objectDrop?.preview} {...layer}
+        onRemove={props.readOnly ? undefined : id => {
+          props.activate()
+          if (!wall.remove(id) && layer.selected === id) select(null)
+        }} />
     </div>
     {active && <>
       <Coordinates center={view} point={coordinates} onJump={target => setView(v => ({ ...target, zoom: v.zoom }))} />

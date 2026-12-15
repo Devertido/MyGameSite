@@ -2,49 +2,58 @@ import { memo, useEffect, useRef, useState } from 'react'
 import type { Point, WallView } from '../domain/wall'
 import { wallCardWidth, type WallObject } from '../domain/wallObjects'
 import type { TimelineCharacter } from '../domain/timeline'
+import type { MiniCardPreview } from '../domain/referenceCards'
+import { ClassIcon } from './ClassIcon'
 import { t } from '../i18n'
 
 export type Note = Extract<WallObject, { kind: 'note' }>
 export type Ruler = { start: Point; end: Point }
 export type WallCharacterLookup = (worldId: string, id: string) => TimelineCharacter | undefined
+export type WallCardLookup = (key: string) => MiniCardPreview | undefined
 
-const Shape = memo(function Shape({ item, selected, findCharacter }: {
-  item: WallObject; selected: boolean; findCharacter?: WallCharacterLookup
+const Shape = memo(function Shape({ item, selected, findCharacter, findCard, onRemove }: {
+  item: WallObject; selected: boolean; findCharacter?: WallCharacterLookup; findCard?: WallCardLookup; onRemove?: (id: string) => void
 }) {
   const placement = 'translate(' + item.x + ' ' + -item.y + ')'
+  const remove = onRemove && (item.kind === 'character' || item.kind === 'link') &&
+    <button className="wall-card-remove" type="button" aria-label={t('Удалить карточку со стены')}
+      title={t('Удалить карточку со стены')} onPointerDown={event => event.stopPropagation()}
+      onClick={() => onRemove(item.id)}>×</button>
   if (item.kind === 'note') {
     return <foreignObject data-wall-id={item.id} transform={placement} width="210" height="142">
       <div className="wall-note" data-selected={selected} title={item.text}>{item.text}</div>
     </foreignObject>
   }
-  if (item.kind === 'link') return <foreignObject data-wall-id={item.id} transform={placement} width={wallCardWidth} height={96}>
-    <div className="wall-character-card wall-link-card" data-selected={selected} title={[item.link.name, item.link.summary].filter(Boolean).join('\n')}>
-      <strong>{item.link.name}</strong>
-      {item.link.summary && <p>{item.link.summary}</p>}
-    </div>
-  </foreignObject>
-  if (item.kind === 'character') {
+  if (item.kind === 'character' || item.kind === 'link') {
     const width = item.width ?? wallCardWidth
-    const character = findCharacter?.(item.character.worldId, item.character.id)
-    const name = character ? [character.name, character.surname].filter(Boolean).join(' ') : item.character.name
-    const facts = character ? [
-      [t('Пол'), character.sex ? t(character.sex) : '—'],
-      [t('Уровень'), character.level?.toString() ?? '—'],
-      [t('Класс'), character.characterClass || '—'],
-      [t('Раса'), character.race || '—'],
-    ] : []
-    const height = character ? Math.max(112, width * 1.4) : Math.max(32, width * 74 / wallCardWidth)
-    const title = [name, ...facts.map(([label, value]) => label + ': ' + value)].join('\n')
+    const character = item.kind === 'character' ? findCharacter?.(item.character.worldId, item.character.id) : undefined
+    const linked = item.kind === 'link' ? findCard?.(item.link.key) : undefined
+    const mini = Boolean(character || linked)
+    const name = character ? [character.name, character.surname].filter(Boolean).join(' ')
+      : item.kind === 'character' ? item.character.name : linked?.title ?? item.link.name
+    const facts: MiniCardPreview['facts'] = character ? [
+      ['Пол', character.sex || '—'], ['Уровень', character.level ?? '—'],
+      ['Класс', character.characterClass || '—'], ['Раса', character.race || '—'],
+    ] : linked?.facts?.filter(([, value]) => value != null && value !== '') ?? []
+    const image = character?.portrait || linked?.image
+    const summary = linked?.summary ?? (item.kind === 'link' ? item.link.summary : '')
+    const height = mini ? Math.max(112, width * 1.4) : item.kind === 'link' ? 96 : Math.max(32, width * 74 / wallCardWidth)
+    const title = [name, ...facts.map(([label, value]) => t(label) + ': ' + (typeof value === 'string' ? t(value) : value)), summary].filter(Boolean).join('\n')
     return <foreignObject data-wall-id={item.id} transform={placement} width={width} height={height}>
-      <div className="wall-character-card" data-selected={selected} data-compact={width < 120} data-facts={facts.length > 0} title={title}>
-        {character && <strong>{name}</strong>}
-        <div className="wall-character-avatar" aria-hidden="true">
-          <span aria-hidden="true">{name[0]?.toLocaleUpperCase()}</span>
-          {character?.portrait && <img key={character.portrait} src={character.portrait} alt="" draggable={false}
+      <div className={`wall-character-card${item.kind === 'link' && !mini ? ' wall-link-card' : ''}`}
+        data-selected={selected} data-compact={width < 120} data-facts={mini} title={title}>
+        {mini && <strong>{name}</strong>}
+        {(mini || item.kind === 'character') && <div className="wall-character-avatar" aria-hidden="true">
+          {linked?.classIcon ? <ClassIcon id={linked.classIcon} /> : <span>{name[0]?.toLocaleUpperCase()}</span>}
+          {image && <img key={image} src={image} alt="" draggable={false}
             onError={event => { event.currentTarget.hidden = true }} />}
-        </div>
-        {!character && <strong>{name}</strong>}
-        {facts.length > 0 && <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+        </div>}
+        {remove}
+        {!mini && <strong>{name}</strong>}
+        {facts.length > 0 && <dl>{facts.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>
+          {typeof value === 'string' ? t(value) : value}
+        </dd></div>)}</dl>}
+        {facts.length === 0 && summary && <p className="wall-card-summary">{summary}</p>}
         {selected && <i className="wall-card-resize" data-wall-card-resize aria-hidden="true" />}
       </div>
     </foreignObject>
@@ -71,16 +80,18 @@ type LayerProps = {
   selected: string | null
   ruler: Ruler | null
   findCharacter?: WallCharacterLookup
+  findCard?: WallCardLookup
+  onRemove?: (id: string) => void
 }
 
-export const WallLayer = memo(function WallLayer({ view, center, objects, draft, selected, ruler, findCharacter }: LayerProps) {
+export const WallLayer = memo(function WallLayer({ view, center, objects, draft, selected, ruler, findCharacter, findCard, onRemove }: LayerProps) {
   const x = center.x - view.x * view.zoom
   const y = center.y + view.y * view.zoom
   return <svg className="wall-layer" width="100%" height="100%">
     <g transform={'translate(' + x + ' ' + y + ') scale(' + view.zoom + ')'}>
       {objects.map(item => item.id === draft?.id ? null :
-        <Shape key={item.id} item={item} selected={selected === item.id} findCharacter={findCharacter} />)}
-      {draft && <Shape item={draft} selected findCharacter={findCharacter} />}
+        <Shape key={item.id} item={item} selected={selected === item.id} findCharacter={findCharacter} findCard={findCard} onRemove={onRemove} />)}
+      {draft && <Shape item={draft} selected findCharacter={findCharacter} findCard={findCard} />}
     </g>
     {ruler && <g className="wall-ruler">
       <line x1={x + ruler.start.x * view.zoom} y1={y - ruler.start.y * view.zoom}

@@ -3,7 +3,7 @@ import { version } from '../../package.json'
 import { archiveWorkspaceHash, parseAtlasRoute } from '../domain/atlasRoute'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
-import { atlasCardTypes, readAtlasCards, saveAtlasCard, type AtlasCard, type AtlasCardType } from '../domain/atlasCards'
+import { atlasCardTypes, cardTypeName, readAtlasCards, saveAtlasCard, type AtlasCard, type AtlasCardType } from '../domain/atlasCards'
 import { AtlasCardPage } from './AtlasCardPage'
 import { AtlasHomeCatalog } from './AtlasHomeCatalog'
 import type { WallSettingsProps } from './WallSettings'
@@ -308,6 +308,10 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
             findCharacter={(worldId, id) => worldId === referenceId ? reference?.characters?.find(item => item.id === id) : undefined}
             objectDrop={{
               type: objectDragType,
+              preview: key => {
+                const card = records.find(item => item.id === key) ?? cards.find(item => 'card:' + item.id === key)
+                if (card) return { ...card, summary: card.summary || t(cardTypeName(card.type)) }
+              },
               resolve: key => {
                 const object = objects.find(item => item.key === key)
                 if (!object) return

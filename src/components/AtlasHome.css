@@ -161,7 +161,8 @@
 .atlas-home-settings:hover, #atlas-home-versions a:hover { background: var(--home-hover); }
 .atlas-home-rail {
   position: absolute;
-  inset: var(--home-content-top) auto max(var(--home-gap), 16%) var(--home-gap);
+  inset: var(--home-content-top) auto var(--home-gap) var(--home-gap);
+  padding-bottom: max(0px, 16dvh - var(--home-gap));
   width: var(--rail-width);
   display: grid;
   grid-template-rows: repeat(2, minmax(0, 1fr));
