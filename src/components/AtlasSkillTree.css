@@ -1,0 +1,48 @@
+.atlas-home-workspace .workspace-pane-body > .atlas-skill-tree,
+.atlas-home-workspace .workspace-pane-body > .atlas-task-list { padding: 12px; }
+.atlas-skill-toolbar { margin-bottom: 10px; }
+.atlas-skill-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
+.atlas-skill-layout:has(.atlas-skill-editor) { grid-template-columns: minmax(0, 1fr) minmax(190px, 25%); }
+.atlas-skill-graph {
+  min-height: 310px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--home-edge);
+  border-radius: 8px;
+  background: radial-gradient(circle, var(--home-edge) 1px, transparent 1.5px) 0 0 / 18px 18px;
+}
+.atlas-skill-graph ul { display: flex; justify-content: center; list-style: none; margin: 0; padding: 0; }
+.atlas-skill-graph > ul { min-width: max-content; }
+.atlas-skill-graph li { position: relative; display: grid; justify-items: center; align-content: start; padding: 18px 6px 0; }
+.atlas-skill-graph li::before, .atlas-skill-graph li::after { content: ''; position: absolute; top: 0; width: 50%; height: 18px; border-top: 1px solid var(--home-link); }
+.atlas-skill-graph li::before { inset-inline-end: 50%; }
+.atlas-skill-graph li::after { inset-inline-start: 50%; border-inline-start: 1px solid var(--home-link); }
+.atlas-skill-graph > ul > li::before, .atlas-skill-graph > ul > li::after { content: none; }
+.atlas-skill-graph li:first-child::before, .atlas-skill-graph li:last-child::after { border-top: 0; }
+.atlas-skill-graph li > ul { margin-top: 16px; }
+.atlas-skill-graph li > ul::before { content: ''; position: absolute; height: 16px; border-inline-start: 1px solid var(--home-link); left: 50%; transform: translateY(-100%); }
+.atlas-skill-graph button { display: grid; justify-items: center; gap: 4px; overflow-wrap: anywhere; }
+.atlas-skill-graph li > button { width: max-content; min-width: 156px; max-width: 232px; }
+.atlas-skill-graph button[aria-pressed=true] { outline: 2px solid var(--home-link); }
+.atlas-skill-editor, .atlas-skill-editor label { display: grid; gap: 5px; min-width: 0; }
+.atlas-skill-editor { gap: 10px; }
+.atlas-skill-values { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.atlas-story-graph { position: relative; }
+.atlas-story-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.atlas-story-graph button { position: absolute; height: 74px; width: 150px; grid-template-columns: minmax(0, 1fr); justify-items: start; align-content: center; gap: 2px; text-align: start; }
+.atlas-story-graph button :is(strong, span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atlas-story-graph button span { font-size: .75rem; color: var(--home-muted); }
+.atlas-story-graph button[data-scene=choice] { border-color: #b96929; }
+.atlas-story-graph button[data-scene=outcome] { border-color: #8b6bb1; }
+.atlas-skill-editor fieldset { max-height: 160px; overflow: auto; min-width: 0; }
+.atlas-skill-editor fieldset label { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.atlas-skill-editor input[type=checkbox], .atlas-task-list input[type=checkbox] { flex: none; }
+.atlas-task-list form { display: flex; flex-wrap: wrap; gap: 8px; }
+.atlas-task-list form input { flex: 1 1 170px; }
+.atlas-task-list ul { list-style: none; padding: 0; }
+.atlas-task-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--home-edge); }
+.atlas-task-list li label { display: flex; align-items: baseline; gap: 8px; overflow-wrap: anywhere; }
+.atlas-task-list input[type=checkbox]:checked + span { text-decoration: line-through; color: var(--home-muted); }
+@container (max-width: 580px) {
+  .atlas-skill-layout:has(.atlas-skill-editor) { grid-template-columns: minmax(0, 1fr); }
+}

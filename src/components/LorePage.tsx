@@ -54,14 +54,14 @@ function entryName(entry: string | { name: string } | { title: string }) {
   return typeof entry === 'string' ? entry : 'title' in entry ? entry.title : entry.name
 }
 
-export function LorePage({ timeline, save, initialSection, initialEntry, archive, saveCharacters, initialCreate, navigate }: { timeline: Timeline; save: (lore: WorldLore, rename?: LoreRename) => void; initialSection?: string; initialEntry?: string; archive: ReactNode; saveCharacters: (characters: NonNullable<Timeline['characters']>) => void; initialCreate?: boolean; navigate?: (hash: string) => void }) {
+export function LorePage({ timeline, save, initialSection, initialEntry, archive, saveCharacters, onCancelCreate, navigate }: { timeline: Timeline; save: (lore: WorldLore, rename?: LoreRename) => void; initialSection?: string; initialEntry?: string; archive: ReactNode; saveCharacters: (characters: NonNullable<Timeline['characters']>) => void; onCancelCreate?: () => void; navigate?: (hash: string) => void }) {
   const lore = { ...emptyLore, ...timeline.lore, bestiary: timeline.lore?.bestiary ?? [], classes: timeline.lore?.classes ?? [], spells: timeline.lore?.spells ?? [], abilities: timeline.lore?.abilities ?? [] }
   const section = sections.find(([key]) => key === initialSection)?.[0] ?? 'surnames'
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     section === 'dynasties' ? lore.dynasties.find((name) => sameHouse(initialEntry, name)) ?? null : initialEntry ?? null)
   const [spellQuery, setSpellQuery] = useState('')
   const [spellSortDescending, setSpellSortDescending] = useState(false)
-  const [editing, setEditing] = useState<string | null>(initialCreate && section !== 'items' && section !== 'locations' ? '' : null)
+  const [editing, setEditing] = useState<string | null>(onCancelCreate && section !== 'items' && section !== 'locations' ? '' : null)
   const [error, setError] = useState('')
   const archiveSection = section === 'items' || section === 'locations'
   const entries = archiveSection ? [] : lore[section]
@@ -95,6 +95,12 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : t('Не удалось сохранить запись.'))
     }
+  }
+
+  function cancelDraft() {
+    setEditing(null)
+    setError('')
+    if (editing === '') onCancelCreate?.()
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -406,7 +412,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
       </div>
       {section === 'dynasties' && typeof selected === 'string' && <HouseTree key={selected} house={selected} timeline={timeline} save={saveCharacters} />}
       {editing !== null && (
-        <CreationDialog onCancel={() => { setEditing(null); setError('') }}>
+        <CreationDialog onCancel={cancelDraft}>
           <h2 id="creation-dialog-title">{label && t(label)}</h2>
           <form onSubmit={submit}>
             <p><label>{t("Название ")}<input name="name" required defaultValue={tradition?.name ?? beast?.name ?? editing} /></label></p>
@@ -478,7 +484,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
             )}
             {error && <p role="alert">{error}</p>}
             <button type="submit">{t("Сохранить")}</button>{' '}
-            <button type="button" onClick={() => { setEditing(null); setError('') }}>{t("Отмена")}</button>
+            <button type="button" onClick={cancelDraft}>{t("Отмена")}</button>
           </form>
         </CreationDialog>
       )}

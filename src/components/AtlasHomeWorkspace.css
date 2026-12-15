@@ -8,6 +8,9 @@
   color-scheme: inherit;
 }
 .atlas-home-workspace .workspace-panes { inset: 0; }
+/* The native dialog opens above the workspace. Keep the embedded directory out of the layout. */
+.atlas-home-draft { position: absolute; width: 0; height: 0; overflow: hidden; }
+.atlas-home-draft, .atlas-home-draft * { box-sizing: border-box; }
 .atlas-home-workspace .workspace-pane { background: var(--home-paper); }
 .atlas-home-workspace .workspace-pane[data-empty=true] > .workspace-pane-body {
   background: color-mix(in srgb, var(--home-paper) 5%, transparent);
@@ -15,6 +18,7 @@
 .atlas-home-workspace .workspace-pane[data-empty=true] { background: transparent; }
 .atlas-home-workspace .workspace-pane, .atlas-home-workspace .workspace-pane * { box-sizing: border-box; }
 .atlas-home-workspace :is(.workspace-pane-header, .workspace-pane-menu[open] > div) { background: var(--home-panel); }
+.atlas-home-workspace .workspace-pane-header { z-index: 1; }
 .atlas-home-workspace .workspace-pane-header button {
   border: 0;
   border-radius: 6px;
@@ -44,7 +48,7 @@
   color: var(--home-ink);
   font: inherit;
 }
-.atlas-home-workspace .workspace-pane-body { container-type: inline-size; }
+.atlas-home-workspace .workspace-pane-body { container-type: inline-size; isolation: isolate; }
 .atlas-home-workspace .workspace-pane-body > .atlas-card-page {
   inset: 0;
   max-width: none;
@@ -52,6 +56,7 @@
   border: 0;
   border-radius: 0;
 }
+.atlas-home-workspace .workspace-pane-body > .atlas-home-character { padding: 0; }
 .atlas-home-workspace .workspace-pane-body > .atlas-home-catalog {
   padding: clamp(10px, 2vw, 22px);
 }

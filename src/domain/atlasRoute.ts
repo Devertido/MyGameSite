@@ -1,6 +1,8 @@
 import type { SavedTimeline } from '../data/timelineStorage.ts'
 
 export const archiveWorkspaceHash = '#archive-workspace'
+export const archiveWorkspaceVersion = '0.1.158'
+export const archiveCabinetVersion = '0.1.143'
 
 export const atlasSections = [
   'timeline', 'characters', 'events', 'organizations', 'chronicles', 'surnames', 'races',

@@ -5,7 +5,7 @@ import { StudyIcon } from './components/StudyIcon'
 import { CabinetLivingBook } from './components/CabinetLivingBook'
 import { PageBoundary } from './components/PageBoundary'
 import { activeWorldKey, loadWorldLibrary, restoreActiveWorld, worldLibraryEvent } from './data/worldLibrary'
-import { archiveWorkspaceHash, parseAtlasRoute, referenceHref, resolveRouteWorld } from './domain/atlasRoute'
+import { archiveCabinetVersion, archiveWorkspaceHash, parseAtlasRoute, referenceHref, resolveRouteWorld } from './domain/atlasRoute'
 import type { useInterfacePreferences } from './data/uiPreferences'
 import { StudyChangedError, writeStudySnapshot } from './data/studyStorage'
 import { t } from './i18n'
@@ -139,7 +139,7 @@ export default function SiteEntry({ preferences, setPreference, error: preferenc
         <a href={archiveWorkspaceHash}><StudyIcon name="archive" /><span>{t('Архивная стена')}</span></a>
       </nav>
       <div className="cabinet-brand"><StudyIcon name="tree" /><h1>{t('Атлас')}</h1><p>{t('— кабинет хранителя мира —')}</p></div>
-      <div className="cabinet-tools"><span>{t('Архив')} · 0.1.143</span>
+      <div className="cabinet-tools"><span>{t('Архив')} · {archiveCabinetVersion}</span>
         <button type="button" aria-label={t('Настройки')} title={t('Настройки')} onClick={() => { setSettingsOpened(true); settings.current?.showModal() }}><StudyIcon name="gear" /></button>
       </div>
     </header>

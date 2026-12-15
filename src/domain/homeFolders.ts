@@ -1,4 +1,4 @@
-const foldersKey = 'arena-atlas:home:folders:v1'
+export const foldersKey = 'arena-atlas:home:folders:v1'
 export const defaultFolderColor = '#527561'
 export type HomeFolder = { id: string; name: string; parentId?: string; color?: string; objects?: string[] }
 type FolderStorage = Pick<Storage, 'getItem' | 'setItem'>
@@ -15,7 +15,11 @@ export function canNestFolder(folders: HomeFolder[], id: string, destination: st
 }
 
 export function readHomeFolders(storage: Pick<Storage, 'getItem'> = localStorage): HomeFolder[] {
-  const folders: unknown = JSON.parse(storage.getItem(foldersKey) ?? '[]')
+  return parseHomeFolders(storage.getItem(foldersKey) ?? '[]')
+}
+
+export function parseHomeFolders(raw: string): HomeFolder[] {
+  const folders: unknown = JSON.parse(raw)
   if (!Array.isArray(folders) || !folders.every(folder => folder && typeof folder.id === 'string'
     && typeof folder.name === 'string' && (!folder.parentId || typeof folder.parentId === 'string')
     && (!folder.color || /^#[0-9a-f]{6}$/i.test(folder.color))

@@ -42,7 +42,7 @@ const Shape = memo(function Shape({ item, selected, findCharacter, findCard, onR
   const path = item.kind === 'rect'
     ? 'M' + a.x + ' ' + -a.y + 'H' + b.x + 'V' + -b.y + 'H' + a.x + 'Z'
     : 'M' + item.points.map(point => point.x + ' ' + -point.y).join(' ') + (b ? '' : 'l0 0')
-  return <g data-wall-id={item.id} transform={placement} stroke={selected ? '#ffdb90' : '#a5b8ff'}
+  return <g data-wall-id={item.id} transform={placement} stroke={selected ? '#ffdb90' : 'var(--wall-stroke, #a5b8ff)'}
     strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" fill="none">
     <path d={path} stroke="transparent" vectorEffect="non-scaling-stroke" strokeWidth="14" />
     <path d={path} fill={item.kind === 'rect' ? '#a5b8ff12' : 'none'} />

@@ -114,6 +114,17 @@ export function createWallProject(name: string, objects: WallObject[] = [], stor
   } catch { throw new Error('Не удалось сохранить проект.') }
 }
 
+export function renameWallProject(id: string, name: string, storage: ProjectStorage = localStorage): WallProject {
+  if (!validName(name)) throw new Error('Введите название стены.')
+  if (id === defaultProject.id) throw new Error('Не удалось переименовать стену.')
+  const { project, objects } = readStoredWall(id, storage)
+  const title = name.trim()
+  if (title === project.name) return project
+  const updatedAt = new Date().toISOString()
+  storage.setItem(wallProjectKey(id), encodeWallProject(title, objects, updatedAt))
+  return { ...project, name: title, updatedAt }
+}
+
 export function importWallProject(json: string, fallbackName: string, storage?: ProjectStorage): WallProject {
   const raw = json.replace(/^\uFEFF/u, '')
   let contents

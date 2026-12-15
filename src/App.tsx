@@ -25,7 +25,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
   page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'
   loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string
   chronicle?: boolean; worldId?: string; onWorldChange?: (id: string) => void
-  embeddedReference?: { create?: boolean; navigate: (hash: string) => void; onSave: (timeline: Timeline) => void }
+  embeddedReference?: { timeline: Timeline | null; onCancelCreate?: () => void; navigate: (hash: string) => void; onSave: (timeline: Timeline) => void }
   embeddedTimeline?: { create: boolean; onClose: () => void }
 }) {
   const [deleteError, setDeleteError] = useState('')
@@ -55,7 +55,9 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
     return worldId !== undefined ? { id: worldId, calendarIndex: saved.id === worldId ? saved.calendarIndex : 0 } : saved
   })
   const { id: selectedId, calendarIndex } = selection
-  const selected = library.entries.find(({ id }) => id === selectedId)
+  const selected = embeddedReference?.timeline
+    ? { id: referenceId, timeline: embeddedReference.timeline }
+    : library.entries.find(({ id }) => id === selectedId)
   const [message, setMessage] = useState('')
   const [editing, setEditing] = useState<typeof selected>(undefined)
   const [formVersion, setFormVersion] = useState(0)
@@ -315,9 +317,9 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
       if (page === 'lore') {
         const kind = loreSection === 'items' || loreSection === 'locations' ? loreSection : undefined
         return <LorePage key={JSON.stringify([selected.id, loreSection, entryId ?? null])} initialSection={loreSection} initialEntry={entryId} saveCharacters={saveCharacters}
-          initialCreate={embeddedReference?.create} navigate={embeddedReference?.navigate}
+          onCancelCreate={embeddedReference?.onCancelCreate} navigate={embeddedReference?.navigate}
           archive={kind && <ArchivePage embedded timeline={selected.timeline} kind={kind} entryId={entryId}
-            initialCreate={embeddedReference?.create} navigate={embeddedReference?.navigate}
+            onCancelCreate={embeddedReference?.onCancelCreate} navigate={embeddedReference?.navigate}
             entries={selected.timeline[kind] ?? []}
             save={(entries) => {
               const ids = new Set(entries.map(({ id }) => id))
@@ -358,7 +360,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
 
       if (page === 'organizations') {
         return <OrganizationsPage key={JSON.stringify([selected.id, organizationId])} organizationId={organizationId} timeline={selected.timeline}
-          initialCreate={embeddedReference?.create} navigate={embeddedReference?.navigate}
+          onCancelCreate={embeddedReference?.onCancelCreate} navigate={embeddedReference?.navigate}
           save={(organizations) => {
             const remaining = new Set(organizations.map(({ id }) => id))
             saveSelectedContent((timeline) => ({
@@ -385,7 +387,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
           key={JSON.stringify([selected.id, eventYear, eventId])}
           yearFilter={eventYear}
           eventId={eventId}
-          initialCreate={embeddedReference?.create}
+          onCancelCreate={embeddedReference?.onCancelCreate}
           timeline={selected.timeline}
           calendar={selected.timeline.calendars[calendarIndex] ?? selected.timeline.calendars[0]}
           save={(events: TimelineEvent[]) => {

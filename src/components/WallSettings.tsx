@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { version } from '../../package.json'
+import { archiveWorkspaceVersion } from '../domain/atlasRoute'
 import type { useInterfacePreferences } from '../data/uiPreferences'
 import { wallModules, type WallModuleId } from '../domain/wallModules'
 import { interfaceThemes, isInterfaceTheme } from '../domain/interfaceThemes'
@@ -25,7 +25,7 @@ export function WallSettings({ preferences, setPreference, error, onProjects, on
 
   return <>
     <div className="wall-panel wall-tools">
-      <small className="wall-build-version">{version}</small>
+      <small className="wall-build-version">{archiveWorkspaceVersion}</small>
       <button aria-label={t('Точечная сетка')} title={t('Точечная сетка')} aria-pressed={preferences.wallGrid}
         onClick={() => setPreference('wallGrid', !preferences.wallGrid)}>
         <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -41,7 +41,7 @@ export function WallSettings({ preferences, setPreference, error, onProjects, on
     </div>
 
     <nav ref={menu} id="wall-menu" popover="auto" aria-label={t('Настройки')}>
-      <header><strong>{t('Настройки')}</strong><small>{version}</small></header>
+      <header><strong>{t('Настройки')}</strong><small>{archiveWorkspaceVersion}</small></header>
       <button onClick={() => { menu.current?.hidePopover(); onProjects() }} aria-haspopup="dialog">
         <StudyIcon name="library" />
         {t('Мои проекты')}

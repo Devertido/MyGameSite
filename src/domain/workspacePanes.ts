@@ -52,6 +52,14 @@ export function removePaneTab(pane: WorkspacePane, id: string): WorkspacePane {
   return { ...pane, tabs, activeTab: pane.activeTab === id ? tabs[Math.min(index, tabs.length - 1)].id : pane.activeTab }
 }
 
+export function closeDocumentTabs(layout: PaneLayout, target: PaneItem): PaneLayout {
+  if ('tabs' in layout) {
+    return layout.tabs.reduce((pane, tab) => tab.item?.kind === target.kind && tab.item.id === target.id
+      ? removePaneTab(pane, tab.id) : pane, layout)
+  }
+  return { ...layout, first: closeDocumentTabs(layout.first, target), second: closeDocumentTabs(layout.second, target) }
+}
+
 export function mapPaneItems(layout: PaneLayout, map: (item: PaneItem) => PaneItem | null): PaneLayout {
   if ('tabs' in layout) return { ...layout, tabs: layout.tabs.map(tab => ({ ...tab, item: tab.item && map(tab.item) })) }
   return { ...layout, first: mapPaneItems(layout.first, map), second: mapPaneItems(layout.second, map) }

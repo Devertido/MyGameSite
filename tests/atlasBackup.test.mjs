@@ -4,6 +4,11 @@ import { AtlasBackupRestoreError, exportFullAtlasBackup, fullAtlasBackupByteLimi
   previewFullAtlasBackup, restoreFullAtlasBackup } from '../src/data/atlasBackup.ts'
 import { standardYear } from '../src/domain/calendar.ts'
 import { emptyLore } from '../src/domain/lore.ts'
+import { appearanceKey } from '../src/domain/homeAppearance.ts'
+import { foldersKey } from '../src/domain/homeFolders.ts'
+import { atlasCardsKey } from '../src/domain/atlasCards.ts'
+import { taskListsKey } from '../src/data/taskLists.ts'
+import { graphDepths, prerequisiteOptions, skillTreesKey } from '../src/data/skillTrees.ts'
 import { wallObjectsKey } from '../src/domain/wallObjects.ts'
 import { activateWallProject, activeWallProject, activeWallProjectKey, createWallProject, wallProjectKey } from '../src/data/wallProjects.ts'
 import { checkedModulesKey, wallModules } from '../src/domain/wallModules.ts'
@@ -77,6 +82,51 @@ async function fixtureJson() {
   return exportFullAtlasBackup({ storage: memoryStorage(values()), music: memoryMusic(track()) })
 }
 function edit(json, mutation) { const value = JSON.parse(json); mutation(value); return JSON.stringify(value) }
+
+const skill = (id, parentId = '') => ({ id, name: id, parentId, description: '', level: 1, cost: 0 })
+const scene = (id, ...links) => ({ ...skill(id), scene: 'scene', links })
+
+test('home documents, folders and theme survive full export and restore alongside older data', async () => {
+  const initial = values()
+  initial.set(appearanceKey, JSON.stringify({ background: 'dark', panels: 'glass', wallTheme: 'dark' }))
+  initial.set(foldersKey, JSON.stringify([{ id: 'f', name: 'Планы', objects: ['skills:story', 'tasks:list'] }]))
+  initial.set(atlasCardsKey, JSON.stringify([{ id: 'card', type: 'item', title: 'Кольцо', summary: '', body: '', aliases: [], embeds: [] }]))
+  initial.set(taskListsKey, JSON.stringify([{ id: 'list', name: 'План', tasks: [{ id: 'task', text: 'Готово', done: true }] }]))
+  initial.set(skillTreesKey, JSON.stringify([
+    { id: 'tree', name: 'Навыки', nodes: [skill('root'), skill('next', 'root')] },
+    { id: 'story', name: 'Сюжет', kind: 'story', nodes: [scene('start'), scene('left', 'start'), scene('right', 'start'), scene('end', 'left', 'right')] },
+  ]))
+  const json = await exportFullAtlasBackup({ storage: memoryStorage(initial), music: memoryMusic() })
+  const preview = previewFullAtlasBackup(json)
+  // The catalog combines the character, event and class from the reference with the older item.
+  assert.deepEqual([preview.folders, preview.homeCards, preview.taskLists, preview.skills, preview.stories], [1, 4, 1, 1, 1])
+  const storage = memoryStorage()
+  await restoreFullAtlasBackup(json, { storage, music: memoryMusic() })
+  assert.deepEqual(storage.data, initial)
+})
+
+test('invalid links, cycles and duplicate tasks stop restore before any writes', async () => {
+  const json = await fixtureJson()
+  for (const [key, value] of [
+    [skillTreesKey, [{ id: 't', name: 'Tree', nodes: [skill('a', 'b'), skill('b', 'a')] }]],
+    [skillTreesKey, [{ id: 't', name: 'Story', kind: 'story', nodes: [scene('a', 'missing')] }]],
+    [skillTreesKey, [{ id: 't', name: 'Story', kind: 'story', nodes: [scene('a', 'b'), scene('b', 'a')] }]],
+    [taskListsKey, [{ id: 'l', name: 'List', tasks: Array(2).fill({ id: 'task', text: 'A', done: false }) }]],
+  ]) {
+    const invalid = edit(json, backup => backup.storage.push({ key, value: JSON.stringify(value) }))
+    const storage = memoryStorage(values()), music = memoryMusic()
+    await assert.rejects(restoreFullAtlasBackup(invalid, { storage, music }))
+    assert.equal(music.writes, 0)
+    assert.deepEqual(storage.writes, [])
+  }
+})
+
+test('merged scenes follow the longest branch and cannot depend on their descendants', () => {
+  const nodes = [scene('end', 'left', 'right'), scene('left', 'start'), scene('right', 'middle'), scene('middle', 'start'), scene('start')]
+  assert.equal(graphDepths(nodes).get('end'), 3)
+  assert.deepEqual(prerequisiteOptions(nodes, 'middle').map(node => node.id), ['left', 'start'])
+  assert.deepEqual(prerequisiteOptions(nodes, 'start'), [])
+})
 
 test('full export retains every Atlas raw value and music byte and ignores foreign storage', async () => {
   const initial = values()

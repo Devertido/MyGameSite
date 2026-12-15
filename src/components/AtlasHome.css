@@ -78,7 +78,7 @@
   margin: 0;
   font: 600 clamp(1.15rem, 2.3vw, 1.5rem)/1.2 Georgia, serif;
 }
-.atlas-home svg:not(.wall-grid, .wall-layer) { width: 20px; height: 20px; flex: none; }
+.atlas-home :where(svg:not(.wall-grid, .wall-layer)) { width: 20px; height: 20px; flex: none; }
 .atlas-home-star { display: grid; place-items: center; }
 .atlas-home-star svg { animation: atlas-home-star-turn 1s linear infinite; }
 @keyframes atlas-home-star-turn { to { transform: rotate(360deg); } }
@@ -165,7 +165,7 @@
   padding-bottom: max(0px, 16dvh - var(--home-gap));
   width: var(--rail-width);
   display: grid;
-  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-rows: max-content minmax(0, 1fr);
   gap: 10px;
 }
 .atlas-home-rail-panel {
@@ -178,6 +178,7 @@
   border-radius: 11px;
   background: var(--home-panel);
 }
+.atlas-home-rail-panel:first-child { padding-bottom: 5px; }
 .atlas-home-rail button {
   display: grid;
   place-items: center;
@@ -258,6 +259,13 @@
 #atlas-home-object-tree li { display: flex; gap: 7px; padding: 5px 2px; align-items: start; font-size: .875rem; }
 #atlas-home-object-tree li svg { width: 16px; height: 16px; margin-top: 2px; color: #526c5e; }
 #atlas-home-object-tree li span { min-width: 0; overflow-wrap: anywhere; }
+.atlas-home-rail .atlas-home-wall-rename {
+  align-self: center;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
 #atlas-home-object-tree .atlas-home-folder-branch { display: block; position: relative; }
 .atlas-home-folder-branch summary {
   display: list-item;

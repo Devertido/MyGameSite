@@ -12,20 +12,26 @@ import { displayOrganizationType, organizationTypes as types, defaultOrganizatio
 import '../Organizations.css'
 
 
-export function OrganizationsPage({ timeline, save, organizationId, initialCreate, navigate }: {
+export function OrganizationsPage({ timeline, save, organizationId, onCancelCreate, navigate }: {
   timeline: Timeline
   organizationId?: string
-  initialCreate?: boolean
+  onCancelCreate?: () => void
   navigate?: (hash: string) => void
   save: (organizations: Organization[]) => void
 }) {
   const organizations = timeline.organizations ?? []
   const matchesStatus = useStatusMatch()
   const selected = organizationId === undefined ? organizations.find(matchesStatus) : organizations.find(({ id }) => id === organizationId)
-  const [draft, setDraft] = useState<Organization | 'new' | null>(initialCreate ? 'new' : null)
+  const [draft, setDraft] = useState<Organization | 'new' | null>(onCancelCreate ? 'new' : null)
   const [deleting, setDeleting] = useState<Organization | null>(null)
   const [error, setError] = useState('')
   const original = draft === 'new' ? null : draft
+
+  function cancelDraft() {
+    setDraft(null)
+    setError('')
+    if (draft === 'new') onCancelCreate?.()
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -67,7 +73,7 @@ export function OrganizationsPage({ timeline, save, organizationId, initialCreat
       <h1>{t("Фракции и организации")}</h1>
       <p>{timeline.name}</p>
       {draft !== null && (
-        <CreationDialog onCancel={() => { setDraft(null); setError('') }}>
+        <CreationDialog onCancel={cancelDraft}>
           <form onSubmit={submit} onInput={() => setError('')}>
             <h2 id="creation-dialog-title">{original ? t('Редактировать организацию') : t('Новая организация')}</h2>
             <ImageField name="emblem" label={t("Эмблема")} initial={original?.emblem} />
@@ -102,7 +108,7 @@ export function OrganizationsPage({ timeline, save, organizationId, initialCreat
             <EntryFields entry={original} />
             {error && <p role="alert">{error}</p>}
             <button type="submit">{t("Сохранить")}</button>{' '}
-            <button type="button" onClick={() => { setDraft(null); setError('') }}>{t("Отмена")}</button>
+            <button type="button" onClick={cancelDraft}>{t("Отмена")}</button>
           </form>
         </CreationDialog>
       )}
@@ -195,8 +201,7 @@ export function OrganizationsPage({ timeline, save, organizationId, initialCreat
             try {
               save(organizations.filter(({ id }) => id !== deleting.id))
               setDeleting(null)
-              if (navigate) navigate('#organizations')
-              else window.location.hash = 'organizations'
+              if (!navigate) window.location.hash = 'organizations'
             } catch (error) {
               setError(error instanceof Error ? error.message : t('Не удалось удалить запись.'))
             }

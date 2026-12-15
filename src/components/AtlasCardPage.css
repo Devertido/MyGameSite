@@ -81,6 +81,8 @@
 }
 .atlas-home-wall > [role=alert] { position: absolute; z-index: 4; inset: 42px 8px auto; margin: 0; }
 .atlas-home-wall-canvas { position: relative; min-height: 0; }
+.atlas-home .atlas-map-canvas { grid-template-rows: minmax(0, 1fr); }
+.atlas-map-canvas[data-color-scheme=light] { --wall-stroke: #385875; }
 .atlas-home-wall .workspace-wall .wall-surface { border: 0; }
 .atlas-home-wall .workspace-wall .wall-toolbar {
   --toolbar-width: 56px;

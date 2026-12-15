@@ -20,6 +20,7 @@ type WallToolbarProps = {
   tool: WallTool
   onTool: (next: WallTool) => void
   onSplit?: () => void
+  drawingOnly?: boolean
   undo: () => void
   redo: () => void
   canUndo: boolean
@@ -90,7 +91,7 @@ export function ContextTools({ title, actions }: { title: string; actions: Conte
   </div>
 }
 
-export function WallToolbar({ tool, onTool, onSplit, undo, redo, canUndo, canRedo, modules }: WallToolbarProps) {
+export function WallToolbar({ tool, onTool, onSplit, drawingOnly, undo, redo, canUndo, canRedo, modules }: WallToolbarProps) {
   const [expanded, setExpanded] = useState(false)
   const toggleLabel = t(expanded ? 'Свернуть инструменты' : 'Раскрыть инструменты')
   const splitLabel = t('Разделить вправо')
@@ -108,7 +109,7 @@ export function WallToolbar({ tool, onTool, onSplit, undo, redo, canUndo, canRed
         {expanded && splitLabel}
       </button>
       <hr /></>}
-      {tools.map(([name, label]) => (
+      {tools.filter(([name]) => !drawingOnly || name !== 'note').map(([name, label]) => (
         <button key={name} aria-pressed={tool === name} aria-label={t(label)} title={t(label)} onClick={() => onTool(name)}>
           <Icon name={name} />
           {expanded && t(label)}

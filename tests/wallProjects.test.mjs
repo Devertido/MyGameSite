@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { wallObjectsKey } from '../src/domain/wallObjects.ts'
 import { changeWallState, readWallState } from '../src/data/useWallObjects.ts'
 import { activateWallProject, activeWallProject, activeWallProjectKey, createWallProject,
-  defaultProject, exportWallProject, importWallProject, listWallProjects, wallProjectKey } from '../src/data/wallProjects.ts'
+  defaultProject, exportWallProject, importWallProject, listWallProjects, renameWallProject, wallProjectKey } from '../src/data/wallProjects.ts'
 
 const note = { id: 'a', kind: 'note', text: 'Замысел', x: -10, y: 6 }
 const legacy = JSON.stringify({ version: 1, objects: [note] })
@@ -15,6 +15,22 @@ function memory() {
     getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value),
   }
 }
+
+test('an open wall keeps its new name after drawing and undo, but rejects conflicting object edits', () => {
+  const storage = memory()
+  const project = createWallProject('Стена', [note], storage)
+  const opened = readWallState(storage, project)
+  renameWallProject(project.id, 'Город', storage)
+  const drawn = changeWallState(opened, { put: { ...note, x: 50 } }, storage)
+  assert.equal(drawn.error, '')
+  assert.equal(drawn.project.name, 'Город')
+  assert.match(changeWallState(opened, { remove: note.id }, storage).error, /вкладке/)
+  const undone = changeWallState(drawn, 'undo', storage)
+  assert.equal(undone.error, '')
+  const latest = readWallState(storage, project)
+  assert.equal(latest.project.name, 'Город')
+  assert.deepEqual(latest.objects, [note])
+})
 
 test('first run does not write anything, empty default exports and stays available after switching', () => {
   const storage = memory()

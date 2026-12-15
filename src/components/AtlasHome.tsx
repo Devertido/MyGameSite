@@ -1,13 +1,17 @@
 import { lazy, Suspense, useEffect, useState, type DragEvent } from 'react'
 import { version } from '../../package.json'
-import { archiveWorkspaceHash, parseAtlasRoute } from '../domain/atlasRoute'
+import { archiveCabinetVersion, archiveWorkspaceHash, archiveWorkspaceVersion, parseAtlasRoute } from '../domain/atlasRoute'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
 import { atlasCardTypes, cardTypeName, readAtlasCards, saveAtlasCard, type AtlasCard, type AtlasCardType } from '../domain/atlasCards'
 import { AtlasCardPage } from './AtlasCardPage'
 import { AtlasHomeCatalog } from './AtlasHomeCatalog'
+import { AtlasSkillTree } from './AtlasSkillTree'
+import { AtlasTaskList } from './AtlasTaskList'
+import { readSkillTrees, saveSkillTree } from '../data/skillTrees'
+import { readTaskLists, saveTaskList } from '../data/taskLists'
 import type { WallSettingsProps } from './WallSettings'
-import { createWallProject, deleteWallProject, listWallProjects } from '../data/wallProjects'
+import { createWallProject, deleteWallProject, listWallProjects, renameWallProject } from '../data/wallProjects'
 import { readWallVaults, saveWallVaults } from '../data/wallVaults'
 import { readReference, referenceId, writeReference } from '../data/referenceStorage'
 import { loadTimelines } from '../data/timelineStorage'
@@ -16,48 +20,47 @@ import { withTimelineCharacters } from '../domain/timelineCharacters'
 import type { Timeline, TimelineCharacter } from '../domain/timeline'
 import { cardSections, characterMiniCard, referenceCards, type MiniCardPreview, type ReferenceCardType } from '../domain/referenceCards'
 import { HomeFolderSettings } from './HomeFolderSettings'
+import { appearanceKey, backgrounds, panelStyles, readAppearance, type Appearance } from '../domain/homeAppearance'
 import { defaultFolderColor, deleteHomeFolder, moveHomeObject, readHomeFolders, saveHomeFolder, updateHomeFolders, type HomeFolder } from '../domain/homeFolders'
 import { WorkspacePanes } from './WorkspacePanes'
-import { changePane, closePane, currentPaneItem, findPane, makePane, movePaneTab, openPaneItem, removePaneTab, renamePaneTab, splitPaneLayout, type PaneDirection, type PaneItem, type PaneLayout, type WorkspacePane } from '../domain/workspacePanes'
+import { changePane, closeDocumentTabs, closePane, currentPaneItem, findPane, makePane, mapPaneItems, movePaneTab, openPaneItem, removePaneTab, renamePaneTab, splitPaneLayout, type PaneDirection, type PaneItem, type PaneLayout, type WorkspacePane } from '../domain/workspacePanes'
 import './Wall.css'
 import './AtlasHome.css'
 import './AtlasHomeWorkspace.css'
 
 const archives = [
-  { version: '0.1.158', name: 'Архивная стена', href: archiveWorkspaceHash, icon: 'desk' },
-  { version: '0.1.143', name: 'Кабинет', href: '#cabinet', icon: 'library' },
+  { version: archiveWorkspaceVersion, name: 'Архивная стена', href: archiveWorkspaceHash, icon: 'desk' },
+  { version: archiveCabinetVersion, name: 'Кабинет', href: '#cabinet', icon: 'library' },
 ] as const
 const folderDragType = 'application/x-atlas-home-folder'
 const objectDragType = 'application/x-atlas-home-object'
 const homeWallVault = 'atlas-home'
+const homeMapVault = 'atlas-home-maps'
+const documentOptions = [
+  { id: 'wall', button: 'Создать стену', name: 'Название стены', icon: 'desk' },
+  { id: 'map', button: 'Создать карту', name: 'Название карты', icon: 'map' },
+  { id: 'skills', button: 'Создать дерево навыков', name: 'Название дерева навыков', icon: 'skills' },
+  { id: 'tasks', button: 'Создать список задач', name: 'Название списка задач', icon: 'archive' },
+  { id: 'story', button: 'Создать ветки сюжета', name: 'Название сюжета', icon: 'tree' },
+] as const
 const HomeWall = lazy(() => import('./Wall').then(module => ({ default: module.WallWorkspace })))
 const HomeCharacter = lazy(() => import('./AtlasHomeCharacter').then(module => ({ default: module.AtlasHomeCharacter })))
 const HomeReference = lazy(() => import('./AtlasHomeReference').then(module => ({ default: module.AtlasHomeReference })))
 const HomeTimeline = lazy(() => import('./AtlasHomeTimeline').then(module => ({ default: module.AtlasHomeTimeline })))
-type ReferenceView = { type: ReferenceCardType; id?: string; createKey?: string }
+type ReferenceView = { type: ReferenceCardType; id?: string }
 const catalogDocument: PaneItem = { kind: 'page', id: 'atlas-catalog' }
 const timelinePrefix = 'timeline:'
 const newTimeline: PaneItem = { kind: 'page', id: timelinePrefix + 'new' }
-const appearanceKey = 'arena-atlas:home:appearance:v1'
-const backgrounds = [['light', 'Светлый градиент'], ['dark', 'Тёмный градиент'], ['plain', 'Однотонный фон']] as const
-const panelStyles = [['glass', 'Полупрозрачные панели'], ['light', 'Светлые панели'], ['dark', 'Тёмные панели']] as const
-type Appearance = { background: typeof backgrounds[number][0]; panels: typeof panelStyles[number][0]; wallTheme: 'light' | 'dark' }
-const defaultAppearance: Appearance = { background: 'light', panels: 'glass', wallTheme: 'light' }
-
-function readAppearance(): Appearance {
-  try {
-    const saved = JSON.parse(localStorage.getItem(appearanceKey) ?? '{}')
-    const panels = panelStyles.find(([id]) => id === saved?.panels)?.[0] ?? defaultAppearance.panels
-    return {
-      background: backgrounds.find(([id]) => id === saved?.background)?.[0] ?? defaultAppearance.background,
-      panels,
-      wallTheme: saved?.wallTheme === 'dark' || saved?.wallTheme === 'light' ? saved.wallTheme : panels === 'dark' ? 'dark' : 'light',
-    }
-  } catch { return defaultAppearance }
-}
 
 function readHomeTimelines() {
   try { return loadTimelines().entries } catch { return [] }
+}
+
+function readCanvases(vaultId: string) {
+  try {
+    const ids = readWallVaults().vaults.find(vault => vault.id === vaultId)?.wallIds
+    return ids ? listWallProjects().filter(wall => ids.includes(wall.id)) : []
+  } catch { return [] }
 }
 
 function allowTreeDrop(event: DragEvent<HTMLElement>) {
@@ -69,7 +72,7 @@ function allowTreeDrop(event: DragEvent<HTMLElement>) {
 
 function startTreeDrag(event: DragEvent<HTMLElement>, type: string, id: string) {
   event.dataTransfer.setData(type, id)
-  event.dataTransfer.effectAllowed = type === objectDragType ? 'copyMove' : 'move'
+  event.dataTransfer.effectAllowed = 'copyMove'
 }
 
 export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
@@ -89,14 +92,13 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   const [reference, setReference] = useState(() => {
     try { return readReference() } catch { return null }
   })
-  const [walls, setWalls] = useState(() => {
-    try {
-      const ids = readWallVaults().vaults.find(vault => vault.id === homeWallVault)?.wallIds
-      return ids ? listWallProjects().filter(wall => ids.includes(wall.id)) : []
-    } catch { return [] }
-  })
+  const [walls, setWalls] = useState(() => readCanvases(homeWallVault))
+  const [maps, setMaps] = useState(() => readCanvases(homeMapVault))
+  const [skillTrees, setSkillTrees] = useState(() => { try { return readSkillTrees() } catch { return [] } })
+  const [taskLists, setTaskLists] = useState(() => { try { return readTaskLists() } catch { return [] } })
   const [layout, setLayout] = useState<PaneLayout>(() => makePane('main'))
   const [activePane, setActivePane] = useState('main')
+  const [creating, setCreating] = useState<AtlasCardType | null>(null)
   const [catalogType, setCatalogType] = useState<AtlasCardType | ''>('')
   const [catalogQuery, setCatalogQuery] = useState('')
   const [timelines, setTimelines] = useState(readHomeTimelines)
@@ -106,7 +108,9 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     return () => window.removeEventListener(worldLibraryEvent, refresh)
   }, [])
   const activeItem = currentPaneItem(findPane(layout, activePane))
-  const [wallError, setWallError] = useState('')
+  const [documentError, setDocumentError] = useState('')
+  const [wallToRename, setWallToRename] = useState<{ id: string; name: string; formKey: string } | null>(null)
+  const [renameWallError, setRenameWallError] = useState('')
   const records = referenceCards(reference)
   const characterCards: (AtlasCard & MiniCardPreview)[] = (reference?.characters ?? []).map(item => ({
     ...characterMiniCard(item),
@@ -158,29 +162,37 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     return true
   }
 
-  function updateReference(next: Timeline, referenceView: ReferenceView, paneId: string) {
+  function updateCardLinks(key: string, replacement?: { key: string; document: PaneItem }) {
+    const target = objects.find(object => object.key === key)?.document
+    if (!target) return
+    setLayout(current => replacement ? mapPaneItems(current, item =>
+      item.kind === target.kind && item.id === target.id ? replacement.document : item) : closeDocumentTabs(current, target))
+    if (!groupedObjects.has(key)) return
+    try {
+      setFolders(updateHomeFolders(current => replacement ? current.map(folder => ({
+        ...folder, objects: folder.objects?.map(id => id === key ? replacement.key : id),
+      })) : moveHomeObject(current, key)))
+    } catch { setTreeError('Не удалось обновить папку карточки.') }
+  }
+
+  function updateReference(next: Timeline, referenceView: ReferenceView, paneId: string, create = false) {
     setReference(next)
+    if (create) setCreating(null)
     const nextRecords = referenceCards(next).filter(item => item.type === referenceView.type)
     const added = nextRecords.filter(item => !records.some(previous => previous.id === item.id))
-    if (added.length !== 1) return
-    const [entry] = added
+    const entry = added.length === 1 ? added[0] : undefined
     if (referenceView.id && !nextRecords.some(item => item.entryId === referenceView.id)) {
-      const previous = records.find(item => item.type === entry.type && item.entryId === referenceView.id)
-      if (previous && groupedObjects.has(previous.id)) {
-        try {
-          setFolders(updateHomeFolders(current => current.map(folder => ({
-            ...folder, objects: folder.objects?.map(id => id === previous.id ? entry.id : id),
-          }))))
-        } catch { setTreeError('Не удалось обновить папку карточки.') }
-      }
-    }
-    if (referenceView.createKey || referenceView.id && !nextRecords.some(item => item.entryId === referenceView.id)) {
-      openReference({ type: entry.type, id: entry.entryId }, paneId)
+      const previous = records.find(item => item.type === referenceView.type && item.entryId === referenceView.id)
+      if (previous) updateCardLinks(previous.id, entry && {
+        key: entry.id, document: { kind: 'lore', id: JSON.stringify({ type: entry.type, id: entry.entryId }) },
+      })
+    } else if (create && entry) {
+      openReference({ type: entry.type, id: entry.entryId }, paneId, true)
       setTreeOpen(true)
     }
   }
 
-  function saveCharacters(characters: TimelineCharacter[], characterId: string, pane: WorkspacePane) {
+  function saveCharacters(characters: TimelineCharacter[], characterId: string, paneId: string) {
     const latest = readReference()
     if (JSON.stringify(latest.characters ?? []) !== JSON.stringify(reference?.characters ?? [])) {
       throw new Error(t('Список персонажей изменился. Заново откройте Атлас перед сохранением.'))
@@ -189,15 +201,22 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     writeReference(next)
     setReference(next)
     if (characterId === 'new') {
+      setCreating(null)
       const created = characters.at(-1)
-      if (created) openCharacter(created.id, pane.id)
+      if (created) openCharacter(created.id, paneId, true)
       setTreeOpen(true)
-    } else if (!characters.some(item => item.id === characterId)) updatePane(pane.id, current => removePaneTab(current, pane.activeTab))
+    } else if (!characters.some(item => item.id === characterId)) updateCardLinks('character:' + characterId)
   }
 
   const objects = [
     ...walls.map(item => ({ key: 'wall:' + item.id, name: item.name, icon: 'desk' as const,
       document: { kind: 'wall', id: item.id } as PaneItem })),
+    ...maps.map(item => ({ key: 'map:' + item.id, name: item.name, icon: 'map' as const,
+      document: { kind: 'page', id: 'map:' + item.id } as PaneItem })),
+    ...skillTrees.map(item => ({ key: 'skills:' + item.id, name: item.name, icon: item.kind === 'story' ? 'tree' as const : 'skills' as const,
+      document: { kind: 'page', id: 'skills:' + item.id } as PaneItem })),
+    ...taskLists.map(item => ({ key: 'tasks:' + item.id, name: item.name, icon: 'archive' as const,
+      document: { kind: 'page', id: 'tasks:' + item.id } as PaneItem })),
     ...timelines.map(({ id, timeline }) => ({ key: timelinePrefix + id, name: timeline.name, icon: 'hourglass' as const,
       document: { kind: 'page', id: timelinePrefix + id } as PaneItem })),
     ...[...cards, ...characterCards].map(item => ({ key: item.id.startsWith('character:') ? item.id : 'card:' + item.id,
@@ -239,18 +258,22 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
           }
         }}>
         <StudyIcon name={item.icon} /><span>{item.name}</span>
-        {item.document.kind !== 'wall' && item.icon !== 'hourglass' && <span className="atlas-home-card-mark"><StudyIcon name="card" /></span>}
+        {(item.icon === 'person' || item.icon === 'book') && <span className="atlas-home-card-mark"><StudyIcon name="card" /></span>}
       </button>
+      {item.document.kind === 'wall' && <button type="button" className="atlas-home-wall-rename"
+        popoverTarget="atlas-home-rename-wall" aria-label={t('Переименовать стену') + ' «' + item.name + '»'} title={t('Переименовать стену')}
+        onClick={() => {
+          setWallToRename({ id: item.document.id, name: item.name, formKey: crypto.randomUUID() })
+          setRenameWallError('')
+        }}><StudyIcon name="pencil" /></button>}
     </li>
   }
 
   function folderBranch(folder: HomeFolder) {
     const children = folders.filter(item => item.parentId === folder.id)
     const entries = objects.filter(item => folder.objects?.includes(item.key))
-    return <li key={folder.id} className="atlas-home-folder-branch">
-      <details onDragOver={allowTreeDrop} onDrop={event => {
-        if (moveTreeItem(event, folder.id)) event.currentTarget.open = true
-      }}>
+    return <li key={folder.id} className="atlas-home-folder-branch" data-folder-id={folder.id}>
+      <details>
         <summary draggable onDragStart={event => startTreeDrag(event, folderDragType, folder.id)}>
           <span className="atlas-home-folder-icon" style={{ color: folder.color ?? defaultFolderColor }}><StudyIcon name="folder" /></span>
           <span>{folder.name}</span>
@@ -282,7 +305,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       const view = JSON.parse(item.id) as ReferenceView
       return t(atlasCardTypes.find(([type]) => type === view.type)?.[1] ?? 'Карточка')
     }
-    return item.id === 'character:new' ? t('Новый персонаж') : ''
+    return ''
   }
 
   function renderPane(pane: WorkspacePane) {
@@ -291,7 +314,24 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     const close = () => updatePane(pane.id, current => currentPaneItem(current)?.id === item.id
       ? removePaneTab(current, pane.activeTab) : current)
     let content
-    if (item.kind === 'wall') {
+    if (item.id.startsWith('map:')) {
+      const map = maps.find(map => 'map:' + map.id === item.id)
+      if (!map) return null
+      content = <section className="atlas-card-page atlas-wall atlas-home-wall atlas-map-canvas" data-color-scheme={appearance.wallTheme}>
+        <div className="atlas-home-wall-canvas">
+          <HomeWall settings={settings} project={map} active={activePane === pane.id} readOnly={false} mapCanvas showModules={false}
+            onActivate={() => setActivePane(pane.id)} onSplit={() => split(pane.id, 'right')} />
+        </div>
+      </section>
+    } else if (item.id.startsWith('skills:')) {
+      const tree = skillTrees.find(tree => 'skills:' + tree.id === item.id)
+      if (!tree) return null
+      content = <AtlasSkillTree tree={tree} onSave={next => setSkillTrees(saveSkillTree(next, tree))} />
+    } else if (item.id.startsWith('tasks:')) {
+      const list = taskLists.find(list => 'tasks:' + list.id === item.id)
+      if (!list) return null
+      content = <AtlasTaskList list={list} onSave={next => setTaskLists(saveTaskList(next, list))} />
+    } else if (item.kind === 'wall') {
       const wall = walls.find(wall => wall.id === item.id)
       if (!wall) return null
       content = <section className="atlas-card-page atlas-wall atlas-home-wall" data-color-scheme={appearance.wallTheme}>
@@ -347,11 +387,11 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         onType={setCatalogType} onQuery={setCatalogQuery} onOpen={id => openCard(id, pane.id, true)} />
     } else if (item.kind === 'lore') {
       const view = JSON.parse(item.id) as ReferenceView
-      content = <HomeReference type={view.type} id={view.id} create={Boolean(view.createKey)}
+      content = <HomeReference type={view.type} id={view.id} timeline={reference}
         onSave={next => updateReference(next, view, pane.id)} onNavigate={hash => navigateReference(hash, pane.id)} />
     } else if (item.id.startsWith('character:') && reference) {
       const id = item.id.slice('character:'.length)
-      content = <HomeCharacter timeline={reference} id={id} onSave={characters => saveCharacters(characters, id, pane)}
+      content = <HomeCharacter timeline={reference} id={id} onSave={characters => saveCharacters(characters, id, pane.id)}
         onOpen={id => openCharacter(id, pane.id)} onClose={close} />
     } else {
       const card = cards.find(card => card.id === item.id)
@@ -360,6 +400,44 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         onOpen={id => openCard(id, pane.id)} onSave={next => setCards(saveAtlasCard(next))} />
     }
     return <Suspense key={pane.activeTab + '/' + item.id} fallback={<p role="status">{t('Открываю страницу…')}</p>}>{content}</Suspense>
+  }
+
+  function createDocument(form: HTMLFormElement, type: typeof documentOptions[number]['id']) {
+    const name = String(new FormData(form).get('name') ?? '').trim()
+    if (!name) {
+      setDocumentError('Введите название.')
+      return
+    }
+    try {
+      let document: PaneItem
+      if (type === 'wall' || type === 'map') {
+        const vaultId = type === 'map' ? homeMapVault : homeWallVault
+        const created = createWallProject(name)
+        try {
+          saveWallVaults(catalog => {
+            const vault = catalog.vaults.find(item => item.id === vaultId)
+            const updated = vault ? { ...vault, wallIds: [...vault.wallIds, created.id] }
+              : { id: vaultId, name: type === 'map' ? 'Карты Атласа' : 'Атлас', wallIds: [created.id], folders: [] }
+            return { ...catalog, vaults: [...catalog.vaults.filter(item => item.id !== vaultId), updated] }
+          })
+        } catch (issue) {
+          deleteWallProject(created)
+          throw issue
+        }
+        if (type === 'map') setMaps(current => [...current, created])
+        else setWalls(current => [...current, created])
+        document = type === 'map' ? { kind: 'page', id: 'map:' + created.id } : { kind: 'wall', id: created.id }
+      } else {
+        const id = crypto.randomUUID()
+        if (type === 'tasks') setTaskLists(saveTaskList({ id, name, tasks: [] }))
+        else setSkillTrees(saveSkillTree({ id, name, nodes: [], kind: type === 'story' ? 'story' : undefined }))
+        document = { kind: 'page', id: (type === 'tasks' ? 'tasks:' : 'skills:') + id }
+      }
+      setTreeOpen(true)
+      openDocument(document, activePane, true)
+      form.reset()
+      form.hidePopover()
+    } catch { setDocumentError('Не удалось сохранить элемент.') }
   }
 
   return <main className="atlas-home" data-background={appearance.background} data-panel-style={appearance.panels}>
@@ -391,15 +469,21 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         <button type="button" popoverTarget="atlas-home-card-types" aria-label={t('Создать карточку')}>
           <StudyIcon name="book" viewBox="1 1 22 22" />
         </button>
-        <button type="button" popoverTarget="atlas-home-new-wall" aria-label={t('Создать стену')}
-          onClick={() => setWallError('')}><StudyIcon name="desk" /></button>
+        {documentOptions.map(option => <button key={option.id} type="button" popoverTarget={`atlas-home-new-${option.id}`}
+          aria-label={t(option.button)} onClick={() => setDocumentError('')}><StudyIcon name={option.icon} /></button>)}
         <button type="button" aria-label={t('Создать таймлайн')}
           onClick={() => openDocument(newTimeline, activePane, true)}><StudyIcon name="hourglass" /></button>
         <button type="button" aria-label={t('Открыть справочник')}
           onClick={() => openDocument(catalogDocument, activePane, true)}><StudyIcon name="library" /></button>
       </div>
       <section id="atlas-home-object-tree" aria-labelledby="atlas-home-tree-heading" hidden={!treeOpen}
-        onDragOver={allowTreeDrop} onDrop={event => moveTreeItem(event)}>
+        onDragEnter={allowTreeDrop} onDragOver={allowTreeDrop} onDrop={event => {
+          const branch = (event.target as Element).closest<HTMLElement>('[data-folder-id]')
+          if (moveTreeItem(event, branch?.dataset.folderId)) {
+            const details = branch?.querySelector('details')
+            if (details) details.open = true
+          }
+        }}>
         <h2 id="atlas-home-tree-heading">{t('Дерево объектов')}</h2>
         {folders.length || objects.length ? <ul className="atlas-home-tree-list">
           {folders.filter(folder => !folder.parentId).map(folderBranch)}
@@ -424,14 +508,21 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       <ul>{atlasCardTypes.map(([type, label]) => <li key={type}>
         <button type="button" disabled={!reference} onClick={event => {
           event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
-          const addTab = activeItem?.id === catalogDocument.id
-          if (type === 'character') openCharacter('new', activePane, addTab)
-          else openReference({ type, createKey: crypto.randomUUID() }, activePane, addTab)
+          setCreating(type)
         }}>{t(label)}</button>
       </li>)}</ul>
       {!reference && <p role="alert">{t('Не удалось прочитать справочник.')}</p>}
     </section>
     <section className="atlas-home-workspace" aria-label={t('Рабочая область')}>
+      {creating && reference && <Suspense fallback={<p role="status">{t('Открываю страницу…')}</p>}>
+        <div className="atlas-home-draft">
+          {creating === 'character'
+            ? <HomeCharacter timeline={reference} id="new" onSave={characters => saveCharacters(characters, 'new', activePane)}
+              onOpen={id => openCharacter(id)} onClose={() => setCreating(null)} />
+            : <HomeReference type={creating} timeline={reference} onCancelCreate={() => setCreating(null)}
+              onSave={next => updateReference(next, { type: creating }, activePane, true)} onNavigate={() => true} />}
+        </div>
+      </Suspense>}
       <WorkspacePanes layout={layout} active={activePane} label={documentLabel} render={renderPane} hideEmptyTabs
         onActivate={setActivePane} onSplit={split}
         onClose={id => {
@@ -465,35 +556,39 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
           openDocument(object.document, id)
         }} />
     </section>
-    <form id="atlas-home-new-wall" className="atlas-home-create-form" popover="auto" onSubmit={event => {
+    <form id="atlas-home-rename-wall" className="atlas-home-create-form" popover="auto" onSubmit={event => {
       event.preventDefault()
+      if (!wallToRename) return
       const form = event.currentTarget
       const name = String(new FormData(form).get('name') ?? '').trim()
+      if (!name) {
+        setRenameWallError('Введите название стены.')
+        return
+      }
       try {
-        const created = createWallProject(name)
-        try {
-          saveWallVaults(catalog => {
-            const vault = catalog.vaults.find(item => item.id === homeWallVault)
-            const updated = vault ? { ...vault, wallIds: [...vault.wallIds, created.id] }
-              : { id: homeWallVault, name: 'Атлас', wallIds: [created.id], folders: [] }
-            return { ...catalog, vaults: [...catalog.vaults.filter(item => item.id !== homeWallVault), updated] }
-          })
-        } catch (issue) {
-          deleteWallProject(created)
-          throw issue
-        }
-        setWalls(current => [...current, created])
-        setTreeOpen(true)
-        openDocument({ kind: 'wall', id: created.id })
-        form.reset()
+        const updated = renameWallProject(wallToRename.id, name)
+        setWalls(current => current.map(item => item.id === updated.id ? updated : item))
         form.hidePopover()
-      } catch { setWallError(name ? 'Не удалось сохранить стену.' : 'Введите название стены.') }
+      } catch { setRenameWallError('Не удалось переименовать стену.') }
     }}>
-      <label>{t('Название стены')}<input name="name" required maxLength={120} autoFocus /></label>
-      <button type="submit">{t('Создать стену')}</button>
-      <button type="button" popoverTarget="atlas-home-new-wall" popoverTargetAction="hide">{t('Отмена')}</button>
-      {wallError && <p role="alert">{t(wallError)}</p>}
+      <label>{t('Название стены')}<input name="name" key={wallToRename?.formKey} defaultValue={wallToRename?.name} required maxLength={120}
+        autoFocus onFocus={event => event.currentTarget.select()} /></label>
+      <button type="submit">{t('Сохранить')}</button>
+      <button type="button" popoverTarget="atlas-home-rename-wall" popoverTargetAction="hide">{t('Отмена')}</button>
+      {renameWallError && <p role="alert">{t(renameWallError)}</p>}
     </form>
+    {documentOptions.map(option => {
+      const id = 'atlas-home-new-' + option.id
+      return <form key={id} id={id} className="atlas-home-create-form" popover="auto" onSubmit={event => {
+        event.preventDefault()
+        createDocument(event.currentTarget, option.id)
+      }}>
+        <label>{t(option.name)}<input name="name" required maxLength={120} autoFocus /></label>
+        <button type="submit">{t(option.button)}</button>
+        <button type="button" popoverTarget={id} popoverTargetAction="hide">{t('Отмена')}</button>
+        {documentError && <p role="alert">{t(documentError)}</p>}
+      </form>
+    })}
     <form id="atlas-home-new-folder" className="atlas-home-create-form" popover="auto" onSubmit={event => {
       event.preventDefault()
       const form = event.currentTarget

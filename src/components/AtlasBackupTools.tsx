@@ -132,6 +132,11 @@ export function AtlasBackupTools({ initialBackup, onCancel, onLockChange, onRest
       <p>{t('Дата копии')}: {new Date(preview.createdAt).toLocaleString()}</p>
       <dl>
         <div><dt>{t('Проектов в копии')}</dt><dd>{preview.projects}</dd></div>
+        <div><dt>{t('Папки')}</dt><dd>{preview.folders}</dd></div>
+        {preview.homeCards > 0 && <div><dt>{t('Карточки Атласа')}</dt><dd>{preview.homeCards}</dd></div>}
+        <div><dt>{t('Деревья навыков')}</dt><dd>{preview.skills}</dd></div>
+        <div><dt>{t('Ветки сюжета')}</dt><dd>{preview.stories}</dd></div>
+        <div><dt>{t('Списки задач')}</dt><dd>{preview.taskLists}</dd></div>
         <div><dt>{t('Миров в копии')}</dt><dd>{preview.worlds.length}</dd></div>
         <div><dt>{t('Независимый справочник')}</dt><dd>{preview.referenceName ?? t('Нет сохранённых записей')}</dd></div>
         <div><dt>{t('Книги')}</dt><dd>{preview.books}</dd></div>
@@ -147,7 +152,7 @@ export function AtlasBackupTools({ initialBackup, onCancel, onLockChange, onRest
       {preview.worlds.length > 20 && <p>{t('Показаны первые 20 миров. Будут восстановлены все миры из копии.')}</p>}
       <p className="atlas-backup-replace-warning">
         {t('Полное восстановление заменит текущие миры, справочник, книги, стол, базу имён, настройки и музыку данными из копии. Отсутствующие в копии данные будут удалены из Атласа.')}{' '}
-        {t('Проекты также будут заменены данными из копии.')}
+        {t('Проекты, папки, карточки, схемы и списки задач также будут заменены данными из копии.')}
       </p>
       <label className="atlas-backup-confirm"><input type="checkbox" checked={confirmed} disabled={disabled} onChange={event => setConfirmed(event.currentTarget.checked)} />
         <span>{t('Понимаю, что текущие данные Атласа будут полностью заменены этой копией.')}</span>

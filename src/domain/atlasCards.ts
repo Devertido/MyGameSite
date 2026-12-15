@@ -24,11 +24,16 @@ const normalized = (value: string) => value.trim().normalize('NFC').toLocaleLowe
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string')
 
 export function readAtlasCards(storage: Pick<Storage, 'getItem'> = localStorage): AtlasCard[] {
-  const cards: unknown = JSON.parse(storage.getItem(atlasCardsKey) ?? '[]')
+  return parseAtlasCards(storage.getItem(atlasCardsKey) ?? '[]')
+}
+
+export function parseAtlasCards(raw: string): AtlasCard[] {
+  const cards: unknown = JSON.parse(raw)
   if (!Array.isArray(cards) || !cards.every(card => card && typeof card.id === 'string'
     && isAtlasCardType(card.type) && typeof card.title === 'string' && card.title.trim()
     && typeof card.summary === 'string' && typeof card.body === 'string'
-    && strings(card.embeds) && strings(card.aliases))) throw new Error('Не удалось прочитать карточки.')
+    && strings(card.embeds) && strings(card.aliases))
+    || new Set(cards.map(card => card.id)).size !== cards.length) throw new Error('Не удалось прочитать карточки.')
   return cards
 }
 

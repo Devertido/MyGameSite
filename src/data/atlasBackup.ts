@@ -5,6 +5,12 @@ import { parseWallObjects, wallObjectsKey } from '../domain/wallObjects.ts'
 import { markdownPagesKey, parseMarkdownPages } from './markdownPages.ts'
 import { parseWallFolders, wallFoldersKey } from './wallFolders.ts'
 import { parseWallVaults, wallVaultsKey } from './wallVaults.ts'
+import { appearanceKey, parseAppearance } from '../domain/homeAppearance.ts'
+import { foldersKey, parseHomeFolders } from '../domain/homeFolders.ts'
+import { referenceCards } from '../domain/referenceCards.ts'
+import { atlasCardsKey, parseAtlasCards } from '../domain/atlasCards.ts'
+import { parseSkillTrees, skillTreesKey } from './skillTrees.ts'
+import { parseTaskLists, taskListsKey } from './taskLists.ts'
 import { activeWallProjectKey, isWallProjectKey, parseWallProject, wallProjectKey } from './wallProjects.ts'
 import { checkedModulesKey, moduleNamesKey, parseCheckedModules, parseModuleNames } from '../domain/wallModules.ts'
 import { interfaceThemeKey, isInterfaceTheme } from '../domain/interfaceThemes.ts'
@@ -22,6 +28,7 @@ const toggleKeys = new Set([
   'arena-atlas:ui:wall-grid', 'arena-atlas:ui:wall-axes',
 ])
 const fixedKeys = new Set([
+  appearanceKey, foldersKey, atlasCardsKey, skillTreesKey, taskListsKey,
   referenceKey, studyStorageKey, wallObjectsKey, activeWallProjectKey, namesKey, activeKey, selectionKey, cabinetLandscapeStorageKey, markdownPagesKey,
   'arena-atlas:ui:language', checkedModulesKey, moduleNamesKey, interfaceThemeKey, wallFoldersKey, wallVaultsKey, ...toggleKeys,
   'arena-atlas:music-volume', 'arena-atlas:ui:music-volume',
@@ -42,6 +49,7 @@ export type FullAtlasBackupPreview = {
   worlds: { id: string; name: string; calendars: number; characters: number; events: number }[]
   referenceName: string | null
   books: number; cards: number; links: number; names: number; projects: number; settings: number
+  folders: number; homeCards: number; skills: number; stories: number; taskLists: number
   music: { name: string; size: number } | null
 }
 export type AtlasBackupStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'length' | 'key'>
@@ -101,6 +109,7 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
   let selectedProjectKey: string | undefined
   let reference: Timeline | null = null
   let books = 0, cards = 0, links = 0, names = 0, projects = 0, settings = 0
+  let folders = 0, homeCards = 0, skills = 0, stories = 0, taskLists = 0
   for (const entry of entries) {
     if (!record(entry)) throw new Error(t('Некорректная запись хранилища.'))
     requireKeys(entry, ['key', 'value'])
@@ -117,6 +126,14 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
       else if (entry.key === markdownPagesKey) parseMarkdownPages(entry.value)
       else if (entry.key === wallFoldersKey) parseWallFolders(entry.value)
       else if (entry.key === wallVaultsKey) parseWallVaults(entry.value)
+      else if (entry.key === foldersKey) folders = parseHomeFolders(entry.value).length
+      else if (entry.key === atlasCardsKey) homeCards = parseAtlasCards(entry.value).length
+      else if (entry.key === taskListsKey) taskLists = parseTaskLists(entry.value).length
+      else if (entry.key === skillTreesKey) {
+        const trees = parseSkillTrees(entry.value)
+        stories = trees.filter(tree => tree.kind === 'story').length
+        skills = trees.length - stories
+      }
       else if (isWallProjectKey(entry.key)) { parseWallProject(entry.value); projects++ }
       else if (entry.key === studyStorageKey) {
         const study = parseStudy(entry.value)
@@ -135,6 +152,7 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
         names = library.entries.length
       } else {
         settings++
+        if (entry.key === appearanceKey) parseAppearance(entry.value)
         if (entry.key === activeWallProjectKey) selectedProjectKey = wallProjectKey(entry.value)
         if (entry.key === 'arena-atlas:ui:language' && !['ru', 'en'].includes(entry.value)) throw new Error(t('Некорректный язык.'))
         if (entry.key === checkedModulesKey && parseCheckedModules(entry.value) === null) throw new Error(t('Некорректная настройка интерфейса.'))
@@ -172,6 +190,8 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
     createdAt: '', worlds: [...worlds].map(([id, world]) => ({ id, name: world.name, calendars: world.calendars.length,
       characters: world.characters?.length ?? 0, events: world.events?.length ?? 0 })),
     referenceName: reference?.name ?? null, books, cards, links, names, projects, settings, music: null,
+    folders, homeCards: homeCards + (reference?.characters?.length ?? 0) + referenceCards(reference).length,
+    skills, stories, taskLists,
   }
 }
 

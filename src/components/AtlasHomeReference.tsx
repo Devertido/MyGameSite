@@ -11,8 +11,8 @@ import '../AtlasMaps.css'
 import '../Study.css'
 import './AtlasHomeCharacter.css'
 
-export function AtlasHomeReference({ type, id, create, onSave, onNavigate }: {
-  type: ReferenceCardType; id?: string; create?: boolean
+export function AtlasHomeReference({ type, id, timeline, onCancelCreate, onSave, onNavigate }: {
+  type: ReferenceCardType; id?: string; timeline: Timeline | null; onCancelCreate?: () => void
   onSave: (timeline: Timeline) => void; onNavigate: (hash: string) => boolean
 }) {
   const section = cardSections[type]
@@ -28,7 +28,7 @@ export function AtlasHomeReference({ type, id, create, onSave, onNavigate }: {
     <div className={`atlas-reference-open reference-section-${section}`}>
       <App key={section} page={page} worldId={referenceId} loreSection={section} entryId={page === 'lore' ? id : undefined}
         eventId={page === 'events' ? id : undefined} organizationId={page === 'organizations' ? id : undefined}
-        embeddedReference={{ create, navigate, onSave }} />
+        embeddedReference={{ timeline, onCancelCreate, navigate, onSave }} />
     </div>
   </section>
 }

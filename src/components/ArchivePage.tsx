@@ -28,14 +28,14 @@ const locationTypes = [
 
 const rarities = ['Обычный', 'Необычный', 'Редкий', 'Эпический', 'Легендарный']
 
-export function ArchivePage({ kind, entries, entryId, timeline, save, embedded = false, initialCreate, navigate }: {
+export function ArchivePage({ kind, entries, entryId, timeline, save, embedded = false, onCancelCreate, navigate }: {
   kind: 'chronicles' | 'items' | 'locations'
   entries: ArchiveEntry[]
   timeline: Timeline
   entryId?: string
   save: (entries: ArchiveEntry[]) => void
   embedded?: boolean
-  initialCreate?: boolean
+  onCancelCreate?: () => void
   navigate?: (hash: string) => void
 }) {
   const chronicle = kind === 'chronicles'
@@ -46,7 +46,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
   const title = location ? t('Локации') : chronicle ? t('Летописи') : t('Предметы')
   const matchesStatus = useStatusMatch()
   const [importing, setImporting] = useState(false)
-  const [draft, setDraft] = useState<ArchiveEntry | 'new' | null>(initialCreate ? 'new' : null)
+  const [draft, setDraft] = useState<ArchiveEntry | 'new' | null>(onCancelCreate ? 'new' : null)
   const [itemType, setItemType] = useState<string>('Прочее')
   const [deleting, setDeleting] = useState<ArchiveEntry | null>(null)
   const [error, setError] = useState('')
@@ -59,6 +59,12 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
   const ownerStrength = appliedAbilityEffects(timeline.lore, owner?.abilityNames, owner?.abilities, ownerRace).scores.strength
   const matches = entries.filter(matchesStatus).filter(entry => (kind === 'items' ? `${entry.title} ${entry.type ?? ''} ${entry.rarity ?? ''}` : entry.title).toLocaleLowerCase('ru').includes(query.trim().toLocaleLowerCase('ru')))
   if (kind === 'items') matches.sort((left, right) => (nameDescending ? -1 : 1) * left.title.localeCompare(right.title, 'ru', { sensitivity: 'base' }))
+
+  function cancelDraft() {
+    setDraft(null)
+    setError('')
+    if (draft === 'new') onCancelCreate?.()
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -116,7 +122,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
           if (imported[0]) window.location.hash = 'chronicles?entry=' + encodeURIComponent(imported[0].id)
         }} />}
       {draft !== null && (
-        <CreationDialog wide={location} onCancel={() => { setDraft(null); setError('') }}>
+        <CreationDialog wide={location} onCancel={cancelDraft}>
           <form className={chronicle ? 'archive-form parchment' : 'archive-form'} onSubmit={submit} onInput={() => setError('')}>
             <h2 id="creation-dialog-title">{original ? t('Редактировать') : location ? t('Новая локация') : chronicle ? t('Новая летопись') : t('Новый предмет')}</h2>
             <label>{t("Название")}<input name="title" defaultValue={original?.title} required /></label>
@@ -170,7 +176,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
             <EntryFields entry={original} />
             {error && <p role="alert">{error}</p>}
             <div><button type="submit">{t("Сохранить")}</button>{' '}
-              <button type="button" onClick={() => { setDraft(null); setError('') }}>{t("Отмена")}</button></div>
+              <button type="button" onClick={cancelDraft}>{t("Отмена")}</button></div>
           </form>
         </CreationDialog>
       )}
@@ -278,8 +284,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
             try {
               save(entries.filter(({ id }) => id !== deleting.id))
               setDeleting(null)
-              if (navigate) navigate('#' + route)
-              else window.location.hash = kind
+              if (!navigate) window.location.hash = kind
             } catch (error) {
               setError(error instanceof Error ? error.message : t('Не удалось удалить запись.'))
             }

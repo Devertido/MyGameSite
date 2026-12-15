@@ -14,19 +14,19 @@ import { toCalendarYear } from '../domain/calendarYear'
 import type { Timeline, TimelineCalendar, TimelineCharacter, TimelineEvent } from '../domain/timeline'
 import { calendarDay, eventDays, eventTypes, validateEvent, type EventType, type EventDays, type EventEndpoint } from '../domain/timeline'
 
-export function EventsPage({ timeline, calendar, save, yearFilter, eventId, initialCreate }: {
+export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCancelCreate }: {
   timeline: Timeline
   calendar: TimelineCalendar
   yearFilter?: number
   eventId?: string
-  initialCreate?: boolean
+  onCancelCreate?: () => void
   save: (events: TimelineEvent[]) => void
 }) {
   const characterDialog = useRef<HTMLDialogElement>(null)
   const [activeCharacter, setActiveCharacter] = useState<TimelineCharacter | null>(null)
   const events = timeline.events ?? []
   const matchesStatus = useStatusMatch()
-  const [draft, setDraft] = useState<TimelineEvent | 'new' | null>(initialCreate ? 'new' : null)
+  const [draft, setDraft] = useState<TimelineEvent | 'new' | null>(onCancelCreate ? 'new' : null)
   const [deleting, setDeleting] = useState<TimelineEvent | null>(null)
   const [period, setPeriod] = useState(false)
   const [error, setError] = useState('')
@@ -58,6 +58,12 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, init
     } catch (error) {
       setError(error instanceof Error ? error.message : t('Не удалось сохранить изменения.'))
     }
+  }
+
+  function cancelDraft() {
+    setDraft(null)
+    setError('')
+    if (draft === 'new') onCancelCreate?.()
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -134,7 +140,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, init
       {(yearFilter !== undefined || eventId !== undefined) && <p><a href="#events">{t("Все события")}</a></p>}
       <p>{timeline.name}{t(" · системные годы ")}{timeline.startYear} — {timeline.endYear}</p>
       {draft !== null && (
-        <CreationDialog onCancel={() => { setDraft(null); setError('') }}>
+        <CreationDialog onCancel={cancelDraft}>
           <form onSubmit={submit} onInput={() => setError('')}>
             <h2 id="creation-dialog-title">{original ? t('Редактировать событие') : t('Новое событие')}</h2>
             <p><label>{t("Название")}<br /><input className="event-title-input" name="title" size={32} defaultValue={original?.title} required /></label></p>
@@ -164,7 +170,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, init
             <EventParticipants characters={characters} organizations={timeline.organizations ?? []} original={original} />
             {error && <p role="alert">{error}</p>}
             <button type="submit">{t("Сохранить")}</button>{' '}
-            <button type="button" onClick={() => { setDraft(null); setError('') }}>{t("Отмена")}</button>
+            <button type="button" onClick={cancelDraft}>{t("Отмена")}</button>
           </form>
         </CreationDialog>
       )}

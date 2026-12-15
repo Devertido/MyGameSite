@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { isWallObject, wallObjectsKey, type WallObject } from '../domain/wallObjects.ts'
 import { defaultProject, encodeWallProject, readStoredWall, wallProjectKey, type WallProject } from './wallProjects.ts'
 
@@ -52,13 +52,18 @@ export function changeWallState(state: WallState, change: Change, storage?: Wall
 
   try {
     const key = wallProjectKey(state.project.id)
-    const project = key === wallObjectsKey ? defaultProject : { ...state.project, updatedAt: new Date().toISOString() }
+    const target = storage ?? localStorage
+    let savedProject = state.project
+    if (target.getItem(key) !== state.raw) {
+      const latest = readStoredWall(state.project.id, target)
+      if (JSON.stringify(latest.objects) !== JSON.stringify(state.objects)) {
+        return { ...state, error: 'Стена изменилась в другой вкладке. Обновите страницу.' }
+      }
+      savedProject = latest.project
+    }
+    const project = key === wallObjectsKey ? defaultProject : { ...savedProject, updatedAt: new Date().toISOString() }
     const raw = project.updatedAt === null ? JSON.stringify({ version: 1, objects: next.objects })
       : encodeWallProject(project.name, next.objects, project.updatedAt)
-    const target = storage ?? localStorage
-    if (target.getItem(key) !== state.raw) {
-      return { ...state, error: 'Стена изменилась в другой вкладке. Обновите страницу.' }
-    }
     target.setItem(key, raw)
     return { ...next, project, raw, error: '' }
   } catch {
@@ -66,15 +71,31 @@ export function changeWallState(state: WallState, change: Change, storage?: Wall
   }
 }
 
+// Mounted views of the same canvas share successful writes and their undo history.
+// Storage conflicts from another browser tab are still checked by changeWallState.
+const wallViews = new Set<(state: WallState) => void>()
+
 export function useWallObjects(project: WallProject = defaultProject) {
   const [state, setState] = useState(() => readWallState(undefined, project))
   const current = useRef(state)
+  useLayoutEffect(() => {
+    function receive(next: WallState) {
+      if (next.project.id !== current.current.project.id || next === current.current) return
+      current.current = next
+      setState(next)
+    }
+    wallViews.add(receive)
+    return () => { wallViews.delete(receive) }
+  }, [])
   const actions = useMemo(() => {
     // Both panes can commit in the same event before React renders again.
     function commit(change: Change) {
-      current.current = changeWallState(current.current, change)
-      setState(current.current)
-      return current.current.error
+      const previous = current.current
+      const next = changeWallState(previous, change)
+      current.current = next
+      setState(next)
+      if (next.raw !== previous.raw) wallViews.forEach(receive => receive(next))
+      return next.error
     }
     return {
       put: (item: WallObject) => commit({ put: item }),
