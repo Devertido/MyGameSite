@@ -29,7 +29,7 @@ export default function Atlas() {
     document.documentElement.lang = language
     document.documentElement.classList.toggle('atlas-large-text', largeText)
     const title = language === 'en' ? 'Arena Atlas' : 'Атлас Арены'
-    document.title = surface === 'empty' ? title : `${title} — ${t('Архив')}`
+    document.title = surface === 'empty' ? t('Атлас') : `${title} — ${t('Архив')}`
   }, [surface, language, largeText])
 
   if (surface === 'empty') return <AtlasHome />

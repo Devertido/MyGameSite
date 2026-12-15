@@ -1,33 +1,32 @@
-import { useState } from 'react'
+import { useState, type DragEvent } from 'react'
 import { version } from '../../package.json'
 import { archiveWorkspaceHash } from '../domain/atlasRoute'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
 import { atlasCardTypes, readAtlasCards, saveAtlasCard, type AtlasCard } from '../domain/atlasCards'
 import { AtlasCardPage } from './AtlasCardPage'
+import { HomeFolderSettings } from './HomeFolderSettings'
+import { defaultFolderColor, deleteHomeFolder, readHomeFolders, saveHomeFolder, updateHomeFolders, type HomeFolder } from '../domain/homeFolders'
 import './AtlasHome.css'
 
 const archives = [
   { version: '0.1.158', name: 'Архивная стена', href: archiveWorkspaceHash, icon: 'desk' },
   { version: '0.1.143', name: 'Кабинет', href: '#cabinet', icon: 'library' },
 ] as const
-const foldersKey = 'arena-atlas:home:folders:v1'
-type HomeFolder = { id: string; name: string }
+const folderDragType = 'application/x-atlas-home-folder'
 
-function readFolders(): HomeFolder[] {
-  const folders: unknown = JSON.parse(localStorage.getItem(foldersKey) ?? '[]')
-  if (!Array.isArray(folders) || !folders.every(folder => folder && typeof folder.id === 'string' && typeof folder.name === 'string')) {
-    throw new Error('Invalid Atlas folder list')
-  }
-  return folders
+function allowFolderDrop(event: DragEvent<HTMLElement>) {
+  if (event.dataTransfer.types.includes(folderDragType)) event.preventDefault()
 }
 
 export function AtlasHome() {
   const [treeOpen, setTreeOpen] = useState(false)
   const [folders, setFolders] = useState(() => {
-    try { return readFolders() } catch { return [] }
+    try { return readHomeFolders() } catch { return [] }
   })
   const [folderError, setFolderError] = useState('')
+  const [folderSettings, setFolderSettings] = useState<HomeFolder | null>(null)
+  const [treeError, setTreeError] = useState('')
   const [cards, setCards] = useState(() => {
     try { return readAtlasCards() } catch { return [] }
   })
@@ -40,9 +39,47 @@ export function AtlasHome() {
     setActiveCard(id)
   }
 
+  function moveFolder(event: DragEvent<HTMLElement>, parentId?: string) {
+    const id = event.dataTransfer.getData(folderDragType)
+    if (!id) return false
+    event.preventDefault()
+    event.stopPropagation()
+    setTreeError('')
+    try {
+      setFolders(updateHomeFolders(current => {
+        const folder = current.find(item => item.id === id)
+        return folder ? saveHomeFolder(current, { ...folder, parentId }) : current
+      }))
+      return true
+    } catch (issue) {
+      setTreeError(issue instanceof Error ? issue.message : 'Не удалось сохранить папки.')
+      return false
+    }
+  }
+
+  function folderBranch(folder: HomeFolder) {
+    const children = folders.filter(item => item.parentId === folder.id)
+    return <li key={folder.id} className="atlas-home-folder-branch">
+      <details onDragOver={allowFolderDrop} onDrop={event => {
+        if (moveFolder(event, folder.id)) event.currentTarget.open = true
+      }}>
+        <summary draggable onDragStart={event => {
+          event.dataTransfer.setData(folderDragType, folder.id)
+          event.dataTransfer.effectAllowed = 'move'
+        }}>
+          <span className="atlas-home-folder-icon" style={{ color: folder.color ?? defaultFolderColor }}><StudyIcon name="folder" /></span>
+          <span>{folder.name}</span>
+        </summary>
+        {children.length > 0 && <ul className="atlas-home-tree-list">{children.map(folderBranch)}</ul>}
+      </details>
+      <button className="atlas-home-folder-options" type="button" aria-label={t('Настройки папки') + ' «' + folder.name + '»'}
+        title={t('Настройки папки')} onClick={() => setFolderSettings(folder)}>⋯</button>
+    </li>
+  }
+
   return <main className="atlas-home">
     <header className="atlas-home-bar">
-      <h1><StudyIcon name="spark" />{t('Атлас Арены')}</h1>
+      <h1><span className="atlas-home-star"><StudyIcon name="spark" /></span>{t('Атлас')}</h1>
       <button type="button" className="atlas-home-settings" popoverTarget="atlas-home-versions"
         aria-label={t('Настройки')} title={t('Настройки')}>
         <StudyIcon name="gear" />
@@ -61,15 +98,15 @@ export function AtlasHome() {
           </svg>
         </button>
         <section id="atlas-home-object-tree" aria-labelledby="atlas-home-tree-heading" hidden={!treeOpen}>
-          <h2 id="atlas-home-tree-heading">{t('Дерево объектов')}</h2>
-          {folders.length || cards.length ? <ul className="atlas-home-tree-list">{folders.map(folder =>
-            <li key={folder.id}><StudyIcon name="folder" /><span>{folder.name}</span></li>
-          )}{cards.map(item => <li key={item.id}>
+          <h2 id="atlas-home-tree-heading" onDragOver={allowFolderDrop} onDrop={event => moveFolder(event)}>{t('Дерево объектов')}</h2>
+          {folders.length || cards.length ? <ul className="atlas-home-tree-list">{folders.filter(folder => !folder.parentId).map(folderBranch)}
+            {cards.map(item => <li key={item.id}>
             <button type="button" className="atlas-home-card-row" aria-current={item.id === activeCard || undefined} onClick={() => openCard(item.id)}>
               <StudyIcon name="book" /><span>{item.title}</span>
             </button>
           </li>)}</ul>
             : <p>{t('В дереве пока нет объектов.')}</p>}
+          {treeError && <p role="alert">{t(treeError)}</p>}
         </section>
       </div>
       <div className="atlas-home-rail-panel" role="group" aria-label={t('Инструменты')}>
@@ -82,6 +119,10 @@ export function AtlasHome() {
         </button>
       </div>
     </aside>
+    {folderSettings && <HomeFolderSettings folder={folderSettings} folders={folders}
+      onClose={() => setFolderSettings(null)}
+      onSave={folder => setFolders(updateHomeFolders(current => saveHomeFolder(current, folder)))}
+      onDelete={() => setFolders(updateHomeFolders(current => deleteHomeFolder(current, folderSettings.id)))} />}
     <section id="atlas-home-card-types" popover="auto" aria-labelledby="atlas-home-card-types-heading">
       <h2 id="atlas-home-card-types-heading">{t('Создать карточку')}</h2>
       <ul>{atlasCardTypes.map(([type, label]) => <li key={type}>
@@ -107,8 +148,7 @@ export function AtlasHome() {
         return
       }
       try {
-        const next = [...readFolders(), { id: crypto.randomUUID(), name }]
-        localStorage.setItem(foldersKey, JSON.stringify(next))
+        const next = updateHomeFolders(current => saveHomeFolder(current, { id: crypto.randomUUID(), name }))
         setFolders(next)
         setTreeOpen(true)
         setFolderError('')
