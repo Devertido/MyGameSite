@@ -11,6 +11,7 @@ const paths = {
     folderPlus: 'M3 6h7l2 2h9v12H3ZM12 11v6m-3-3h6',
     hourglass: 'M6 3h12M6 21h12M7 3v4c0 3 3 3 5 5-2 2-5 2-5 5v4m10-18v4c0 3-3 3-5 5 2 2 5 2 5 5v4M8 18h8',
     person: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-3a8 8 0 0 1 16 0v3H4Z',
+    card: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 9h3v3H7ZM13 10h4m-4 4h4',
     calendar: 'M4 5h16v16H4zM8 2v6m8-6v6M4 10h16M8 14h2m4 0h2m-8 4h2m4 0h2',
     flag: 'M5 22V3m0 1c5-3 9 3 14 0v11c-5 3-9-3-14 0',
     scroll: 'M6 4a2 2 0 1 1 4 0v2H4V4a2 2 0 0 1 2-2h12v16m-12-12v12a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-1h-6v1a3 3 0 0 0 3 3M9 10h6m-6 4h6',

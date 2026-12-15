@@ -99,10 +99,10 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     setLayout(current => changePane(current, id, pane => 'tabs' in pane ? update(pane) : pane))
   }
 
-  function openDocument(item: PaneItem, paneId = activePane) {
+  function openDocument(item: PaneItem, paneId = activePane, addTab = false) {
     const tabId = crypto.randomUUID()
     setActivePane(paneId)
-    updatePane(paneId, pane => openPaneItem(pane, item, tabId))
+    updatePane(paneId, pane => openPaneItem(pane, item, tabId, addTab && Boolean(currentPaneItem(pane))))
   }
 
   function openCard(id: string, paneId = activePane) {
@@ -209,8 +209,15 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   function objectRow(item: typeof objects[number]) {
     return <li key={item.key}>
       <button type="button" className="atlas-home-card-row" aria-current={activeItem?.kind === item.document.kind && activeItem.id === item.document.id || undefined}
-        draggable onDragStart={event => startTreeDrag(event, objectDragType, item.key)} onClick={() => openDocument(item.document)}>
+        draggable onDragStart={event => startTreeDrag(event, objectDragType, item.key)}
+        onDoubleClick={() => openDocument(item.document, activePane, true)}
+        onClick={event => {
+          if (event.detail === 0 || ('pointerType' in event.nativeEvent && event.nativeEvent.pointerType === 'touch')) {
+            openDocument(item.document, activePane, true)
+          }
+        }}>
         <StudyIcon name={item.icon} /><span>{item.name}</span>
+        {item.document.kind !== 'wall' && <span className="atlas-home-card-mark"><StudyIcon name="card" /></span>}
       </button>
     </li>
   }

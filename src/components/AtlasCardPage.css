@@ -11,6 +11,13 @@
 }
 #atlas-home-object-tree li:has(.atlas-home-card-row) { padding-block: 0; }
 .atlas-home-card-row[aria-current=true] { background: var(--home-hover); }
+.atlas-home-card-mark { display: inline-flex; flex: none; }
+#atlas-home-object-tree .atlas-home-card-mark svg {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  color: var(--home-muted);
+}
 #atlas-home-card-types {
   box-sizing: border-box;
   inset: var(--home-content-top) auto auto calc(var(--home-gap) + var(--rail-width) + 9px);
