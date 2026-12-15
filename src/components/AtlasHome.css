@@ -204,6 +204,23 @@
   display: block;
   pointer-events: none;
 }
+.atlas-home-rail-panel > button:is(:hover, :focus-visible)::after {
+  content: attr(aria-label) / "";
+  position: absolute;
+  z-index: 6;
+  inset-inline-start: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 5px 8px;
+  border: 1px solid var(--home-edge);
+  border-radius: 6px;
+  background: var(--home-paper);
+  color: var(--home-ink);
+  box-shadow: 0 2px 8px #0002;
+  font: 500 .8125rem/1.3 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
 .atlas-home-tree-arrow { transform-box: fill-box; transform-origin: center; }
 .atlas-home-tree-toggle[aria-expanded=true] .atlas-home-tree-arrow { transform: rotate(180deg); }
 #atlas-home-object-tree, .atlas-home-create-form {

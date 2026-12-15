@@ -23,17 +23,20 @@ const Shape = memo(function Shape({ item, selected, findCharacter }: {
     const name = character ? [character.name, character.surname].filter(Boolean).join(' ') : item.character.name
     const facts = character ? [
       [t('Пол'), character.sex ? t(character.sex) : '—'],
-      [t('Раса'), character.race || '—'],
+      [t('Уровень'), character.level?.toString() ?? '—'],
       [t('Класс'), character.characterClass || '—'],
+      [t('Раса'), character.race || '—'],
     ] : []
     const height = Math.max(character ? 67 : 32, width * (character ? 92 : 74) / wallCardWidth)
     const title = [name, ...facts.map(([label, value]) => label + ': ' + value)].join('\n')
     return <foreignObject data-wall-id={item.id} transform={placement} width={width} height={height}>
       <div className="wall-character-card" data-selected={selected} data-compact={width < 120} data-facts={facts.length > 0} title={title}>
-        <div className="wall-character-heading">
+        <div className="wall-character-avatar" aria-hidden="true">
           <span aria-hidden="true">{name[0]?.toLocaleUpperCase()}</span>
-          <strong>{name}</strong>
+          {character?.portrait && <img key={character.portrait} src={character.portrait} alt="" draggable={false}
+            onError={event => { event.currentTarget.hidden = true }} />}
         </div>
+        <strong>{name}</strong>
         {facts.length > 0 && <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
         {selected && <i className="wall-card-resize" data-wall-card-resize aria-hidden="true" />}
       </div>

@@ -286,28 +286,47 @@
   color: #f5f6ff;
 }
 .wall-character-card[data-selected=true] { border-color: #ffdb90; }
-.wall-character-heading { display: flex; align-items: center; gap: inherit; min-width: 0; }
-.wall-character-card span {
+.wall-character-avatar {
+  position: relative;
   flex: 0 0 34px;
+  width: 34px;
   aspect-ratio: 1;
   display: grid;
   place-items: center;
   border-radius: 50%;
+  overflow: hidden;
   background: #414f78;
   font-weight: 700;
 }
+.wall-character-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
 .wall-character-card strong { min-width: 0; overflow-wrap: anywhere; }
 .wall-character-card[data-compact=true] { gap: 4px; padding: 3px; border-radius: 7px; }
-.wall-character-card[data-compact=true] span { flex-basis: 14px; font-size: 9px; }
+.wall-character-card[data-compact=true] .wall-character-avatar { flex-basis: 14px; width: 14px; font-size: 9px; }
 .wall-character-card[data-compact=true] strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
-.wall-character-card[data-facts=true] { display: grid; align-content: center; gap: 3px; }
-.wall-character-card[data-facts=true] .wall-character-heading span { flex-basis: 18px; font-size: 11px; }
+.wall-character-card[data-facts=true] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  gap: 3px 7px;
+}
+.wall-character-card[data-facts=true]:not([data-compact=true]) .wall-character-avatar {
+  grid-row: span 2;
+  width: 42px;
+  aspect-ratio: 2 / 3;
+  border-radius: 5px;
+}
 .wall-character-card dl { display: grid; gap: 1px; min-width: 0; margin: 0; font-size: 11px; line-height: 1.15; }
-.wall-character-card dl div { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 2px; }
+.wall-character-card dl div { display: grid; grid-template-columns: 4.4em minmax(0, 1fr); gap: 2px; }
 .wall-character-card dt { color: #c7d2f1; }
 .wall-character-card dd { overflow: hidden; margin: 0; text-overflow: ellipsis; white-space: nowrap; }
-.wall-character-card[data-facts=true][data-compact=true] .wall-character-heading span { flex-basis: 12px; font-size: 8px; }
-.wall-character-card[data-compact=true] dl { font-size: 8px; }
+.wall-character-card[data-compact=true] dl { grid-column: 1 / -1; font-size: 8px; }
 .wall-card-resize {
   position: absolute;
   inset: auto 0 0 auto;

@@ -352,7 +352,6 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       <div className="atlas-home-rail-panel">
         <button type="button" className="atlas-home-tree-toggle"
           aria-label={t(treeOpen ? 'Свернуть дерево объектов' : 'Развернуть дерево объектов')}
-          title={t(treeOpen ? 'Свернуть дерево объектов' : 'Развернуть дерево объектов')}
           aria-expanded={treeOpen} aria-controls="atlas-home-object-tree" onClick={() => setTreeOpen(open => !open)}>
           <svg viewBox="2 2 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="4.5" width="18" height="15" rx="2" />
@@ -362,18 +361,18 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         </button>
       </div>
       <div className="atlas-home-rail-panel" role="group" aria-label={t('Инструменты')}>
-        <button type="button" popoverTarget="atlas-home-new-folder" aria-label={t('Создать папку')} title={t('Создать папку')}
+        <button type="button" popoverTarget="atlas-home-new-folder" aria-label={t('Создать папку')}
           onClick={() => setFolderError('')}>
           <StudyIcon name="folderPlus" viewBox="2 3 20 20" />
         </button>
-        <button type="button" popoverTarget="atlas-home-card-types" aria-label={t('Карточка')} title={t('Создать карточку')}>
+        <button type="button" popoverTarget="atlas-home-card-types" aria-label={t('Создать карточку')}>
           <StudyIcon name="book" viewBox="1 1 22 22" />
         </button>
-        <button type="button" popoverTarget="atlas-home-new-wall" aria-label={t('Создать стену')} title={t('Создать стену')}
+        <button type="button" popoverTarget="atlas-home-new-wall" aria-label={t('Создать стену')}
           onClick={() => setWallError('')}><StudyIcon name="desk" /></button>
-        <button type="button" aria-label={t('Создать таймлайн')} title={t('Создать таймлайн')}
+        <button type="button" aria-label={t('Создать таймлайн')}
           onClick={() => openDocument(newTimeline, activePane, true)}><StudyIcon name="hourglass" /></button>
-        <button type="button" aria-label={t('Открыть справочник')} title={t('Открыть справочник')}
+        <button type="button" aria-label={t('Открыть справочник')}
           onClick={() => openDocument(catalogDocument, activePane, true)}><StudyIcon name="library" /></button>
       </div>
       <section id="atlas-home-object-tree" aria-labelledby="atlas-home-tree-heading" hidden={!treeOpen}
