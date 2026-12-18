@@ -16,6 +16,7 @@ type Props = {
   dropTarget?: string
   onStartDrag: (event: DragEvent<HTMLElement>, key: string, folder: boolean) => void
   onOpen: (id: string) => void
+  onFolderToggle: (id: string, expanded: boolean) => void
   onRename: (item: TreeObject) => void
   onSettings: (folder: HomeFolder) => void
   onDelete: (target: TreeDeleteTarget) => void
@@ -50,7 +51,7 @@ function navigate(event: KeyboardEvent<HTMLUListElement>) {
   rows[index]?.focus()
 }
 
-export function HomeTreeRows({ folders, objects, active, dropTarget, onStartDrag, onOpen, onRename, onSettings, onDelete }: Props) {
+export function HomeTreeRows({ folders, objects, active, dropTarget, onStartDrag, onOpen, onFolderToggle, onRename, onSettings, onDelete }: Props) {
   const [menu, setMenu] = useState<Menu>()
   const popup = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -137,7 +138,12 @@ export function HomeTreeRows({ folders, objects, active, dropTarget, onStartDrag
     const accent = item.color !== defaultFolderColor ? item.color : undefined
     return <li key={entryKey(item)} className="atlas-home-folder-branch" data-folder-id={item.id}
       data-drop-target={dropTarget === item.id || undefined}>
-      <details>
+      <details open={!!item.expanded} onToggle={event => {
+        // Ignore nested toggles and the event fired when restoring an open folder.
+        if (event.target === event.currentTarget && event.currentTarget.open !== !!item.expanded) {
+          onFolderToggle(item.id, event.currentTarget.open)
+        }
+      }}>
         <summary {...rowProps(item)}>
           <svg viewBox="0 0 16 16" style={{ color: accent }} aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
           <svg className="tree-folder-icon" viewBox="0 0 24 24" style={{ color: item.color ?? defaultFolderColor }} aria-hidden="true">

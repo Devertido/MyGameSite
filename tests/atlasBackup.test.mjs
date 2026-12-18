@@ -5,7 +5,7 @@ import { AtlasBackupRestoreError, exportFullAtlasBackup, fullAtlasBackupByteLimi
 import { standardYear } from '../src/domain/calendar.ts'
 import { emptyLore } from '../src/domain/lore.ts'
 import { appearanceKey } from '../src/domain/homeAppearance.ts'
-import { foldersKey } from '../src/domain/homeFolders.ts'
+import { foldersKey, readHomeFolders, saveHomeFolder, setFolderExpanded, updateHomeFolders } from '../src/domain/homeFolders.ts'
 import { atlasCardsKey } from '../src/domain/atlasCards.ts'
 import { taskListsKey } from '../src/data/taskLists.ts'
 import { cartographerKey } from '../src/data/cartographer.ts'
@@ -88,10 +88,29 @@ function edit(json, mutation) { const value = JSON.parse(json); mutation(value);
 const skill = (id, parentId = '') => ({ id, name: id, parentId, description: '', level: 1, cost: 0 })
 const scene = (id, ...links) => ({ ...skill(id), scene: 'scene', links })
 
+test('folder expansion is independent for nested folders and persists across renames and moves', () => {
+  const storage = memoryStorage()
+  storage.setItem(foldersKey, JSON.stringify([
+    { id: 'parent', name: 'Бестиарий' },
+    { id: 'child', parentId: 'parent', name: 'Разумные', objects: ['card:a'] },
+    { id: 'other', name: 'Разумные' },
+  ]))
+  const toggle = (id, expanded) => updateHomeFolders(current => setFolderExpanded(current, id, expanded), storage)
+  toggle('parent', true)
+  toggle('child', true)
+  toggle('parent', false)
+  const [parent, child, other] = readHomeFolders(storage)
+  assert.equal(parent.expanded, false)
+  assert.equal(child.expanded, true)
+  assert.equal(other.expanded, undefined)
+  updateHomeFolders(current => saveHomeFolder(current, { ...child, name: 'Народы', parentId: 'other' }), storage)
+  assert.deepEqual(readHomeFolders(storage)[1], { ...child, name: 'Народы', parentId: 'other' })
+})
+
 test('home documents, folders and theme survive full export and restore alongside older data', async () => {
   const initial = values()
   initial.set(appearanceKey, JSON.stringify({ background: 'dark', panels: 'glass', wallTheme: 'dark' }))
-  initial.set(foldersKey, JSON.stringify([{ id: 'f', name: 'Планы', objects: ['skills:story', 'tasks:list'] }]))
+  initial.set(foldersKey, JSON.stringify([{ id: 'f', name: 'Планы', expanded: true, objects: ['skills:story', 'tasks:list'] }]))
   initial.set(atlasCardsKey, JSON.stringify([{ id: 'card', type: 'item', title: 'Кольцо', summary: '', body: '', aliases: [], embeds: [] }]))
   initial.set(taskListsKey, JSON.stringify([{ id: 'list', name: 'План', tasks: [{ id: 'task', text: 'Готово', done: true }] }]))
   const forest = appendEdit(createWorldMap('Острова', 8192, 8192, true),
@@ -125,6 +144,7 @@ test('home documents, folders and theme survive full export and restore alongsid
 test('invalid links, cycles and duplicate tasks stop restore before any writes', async () => {
   const json = await fixtureJson()
   for (const [key, value] of [
+    [foldersKey, [{ id: 'f', name: 'Планы', expanded: 'false' }]],
     [skillTreesKey, [{ id: 't', name: 'Tree', nodes: [skill('a', 'b'), skill('b', 'a')] }]],
     [skillTreesKey, [{ id: 't', name: 'Story', kind: 'story', nodes: [scene('a', 'missing')] }]],
     [skillTreesKey, [{ id: 't', name: 'Story', kind: 'story', nodes: [scene('a', 'b'), scene('b', 'a')] }]],

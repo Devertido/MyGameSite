@@ -1083,6 +1083,7 @@ const english: Readonly<Record<string, string>> = {
   "Не удалось сохранить страницу.": "Could not save the page.",
   "Текст Markdown": "Markdown text",
   "Не удалось сохранить папки.": "Could not save folders.",
+  "Не удалось сохранить состояние папки.": "Could not save the folder's expanded state.",
   "Соберите идеи, персонажей и события вашего мира на одной стене.": "Bring your ideas, characters and events together on one wall.",
   "Введите название проекта.": "Enter a project name.",
   "Не удалось сохранить проект.": "Could not save the project.",

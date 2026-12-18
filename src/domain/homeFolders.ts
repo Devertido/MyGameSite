@@ -1,6 +1,6 @@
 export const foldersKey = 'arena-atlas:home:folders:v1'
 export const defaultFolderColor = '#527561'
-export type HomeFolder = { id: string; name: string; parentId?: string; color?: string; objects?: string[] }
+export type HomeFolder = { id: string; name: string; parentId?: string; color?: string; objects?: string[]; expanded?: boolean }
 type FolderStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 export function canNestFolder(folders: HomeFolder[], id: string, destination: string | undefined) {
@@ -23,6 +23,7 @@ export function parseHomeFolders(raw: string): HomeFolder[] {
   if (!Array.isArray(folders) || !folders.every(folder => folder && typeof folder.id === 'string'
     && typeof folder.name === 'string' && (!folder.parentId || typeof folder.parentId === 'string')
     && (!folder.color || /^#[0-9a-f]{6}$/i.test(folder.color))
+    && (folder.expanded === undefined || typeof folder.expanded === 'boolean')
     && (folder.objects === undefined || Array.isArray(folder.objects) && folder.objects.every((item: unknown) => typeof item === 'string')))
     || new Set(folders.map(folder => folder.id)).size !== folders.length
     || !folders.every(folder => canNestFolder(folders, folder.id, folder.parentId))) throw new Error('Не удалось сохранить папки.')
@@ -33,6 +34,10 @@ export function updateHomeFolders(update: (folders: HomeFolder[]) => HomeFolder[
   const next = update(readHomeFolders(storage))
   storage.setItem(foldersKey, JSON.stringify(next))
   return next
+}
+
+export function setFolderExpanded(folders: HomeFolder[], id: string, expanded: boolean) {
+  return folders.map(folder => folder.id === id ? { ...folder, expanded } : folder)
 }
 
 export function saveHomeFolder(folders: HomeFolder[], folder: HomeFolder) {

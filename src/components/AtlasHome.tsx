@@ -32,7 +32,7 @@ import { HomeFolderSettings, TreeDeleteDialog, type TreeDeleteTarget } from './H
 import { HomeTreeRows } from './HomeTreeRows'
 import { deleteHomeObject, homeMapVault, homeWallVault } from '../data/deleteHomeObject'
 import { appearanceKey, backgrounds, panelStyles, readAppearance, themePresets, type Appearance } from '../domain/homeAppearance'
-import { canNestFolder, deleteHomeFolder, moveHomeObject, readHomeFolders, saveHomeFolder, updateHomeFolders, type HomeFolder } from '../domain/homeFolders'
+import { canNestFolder, deleteHomeFolder, moveHomeObject, readHomeFolders, saveHomeFolder, setFolderExpanded, updateHomeFolders, type HomeFolder } from '../domain/homeFolders'
 import { WorkspacePanes } from './WorkspacePanes'
 import { changePane, closeDocumentTabs, closePane, currentPaneItem, findPane, makePane, mapPaneItems, movePaneTab, openPaneItem, removePaneTab, renamePaneTab, splitPaneLayout, type PaneDirection, type PaneItem, type PaneLayout, type WorkspacePane } from '../domain/workspacePanes'
 import './Wall.css'
@@ -300,23 +300,33 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     setDeleting(undefined)
   }
 
+  function toggleFolder(id: string, expanded: boolean) {
+    const change = (current: HomeFolder[]) => setFolderExpanded(current, id, expanded)
+    try {
+      setFolders(updateHomeFolders(change))
+      setTreeError('')
+    } catch {
+      setFolders(change)
+      setTreeError('Не удалось сохранить состояние папки.')
+    }
+  }
+
   function moveTreeItem(event: DragEvent<HTMLElement>, parentId?: string) {
     const id = event.dataTransfer.getData(folderDragType)
     const object = event.dataTransfer.getData(objectDragType)
-    if (!id && !objects.some(item => item.key === object)) return false
+    if (!id && !objects.some(item => item.key === object)) return
     event.preventDefault()
     event.stopPropagation()
     setTreeError('')
     try {
       setFolders(updateHomeFolders(current => {
-        if (!id) return moveHomeObject(current, object, parentId)
-        const folder = current.find(item => item.id === id)
-        return folder ? saveHomeFolder(current, { ...folder, parentId }) : current
+        const folder = id && current.find(item => item.id === id)
+        if (id && !folder) return current
+        const moved = folder ? saveHomeFolder(current, { ...folder, parentId }) : moveHomeObject(current, object, parentId)
+        return parentId ? setFolderExpanded(moved, parentId, true) : moved
       }))
-      return true
     } catch (issue) {
       setTreeError(issue instanceof Error ? issue.message : 'Не удалось сохранить папки.')
-      return false
     }
   }
 
@@ -611,11 +621,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
           if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropTarget(undefined)
         }} onDrop={event => {
           endTreeDrag()
-          const branch = dropBranch(event)
-          if (moveTreeItem(event, branch?.dataset.folderId)) {
-            const details = branch?.querySelector('details')
-            if (details) details.open = true
-          }
+          moveTreeItem(event, dropBranch(event)?.dataset.folderId)
         }}>
         {folders.length || objects.length ? <HomeTreeRows folders={folders} objects={objects} active={activeItem}
           dropTarget={dropTarget} onStartDrag={(event, key, folder) => {
@@ -626,7 +632,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
             openObject(key)
             if (window.matchMedia('(width < 760px)').matches) setTreeOpen(false)
           }}
-          onRename={startRename} onSettings={setFolderSettings} onDelete={setDeleting} />
+          onFolderToggle={toggleFolder} onRename={startRename} onSettings={setFolderSettings} onDelete={setDeleting} />
           : <p>{t('В дереве пока нет объектов.')}</p>}
         {treeError && <p role="alert">{t(treeError)}</p>}
       </section>
