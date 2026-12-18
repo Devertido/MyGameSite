@@ -23,8 +23,12 @@
 .map-name-list > div[data-visible=true] button:first-child { color: var(--gold); }
 .map-name-list button:last-child svg { width: 15px; height: 15px; }
 .cartographer .map-label-editor {
-  width: min(290px, 94vw);
-  max-height: 92dvh;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 40;
+  width: min(290px, 94%);
+  max-height: calc(100% - 16px);
   overflow: auto;
   padding: 17px;
   color: #fff5dc;
@@ -34,7 +38,8 @@
   box-shadow: 0 8px 32px #0019;
   font: 14px/1.4 "Segoe UI", sans-serif;
 }
-.cartographer .map-label-editor::backdrop { background: #02171126; }
+.cartographer .map-label-editor .map-name-fields > span { font-size: 12px; color: #b4ccc2; }
+.cartographer .map-name-fields textarea { resize: vertical; min-height: 4.5em; }
 .cartographer .map-label-editor h3 { font-size: 20px; }
 @media (min-width: 720px) {
   .cartographer .map-label-editor[data-side=right] { margin-right: 3vw; }
@@ -43,7 +48,7 @@
 .map-name-fields { display: grid; gap: 12px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .map-name-fields label { display: block; text-align: left; font: 13px/1.4 "Segoe UI", sans-serif; color: #eee2c6; }
 .map-name-fields output { float: right; color: var(--gold); }
-.cartographer .map-name-fields :is(input, select) {
+.cartographer .map-name-fields :is(input, select, textarea) {
   display: block;
   margin: 4px 0 0;
   width: 100%;

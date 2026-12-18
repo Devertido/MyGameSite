@@ -1,11 +1,12 @@
 import { sameHouse, validSpouses } from '../domain/houseTree'
 import { displayMonthName } from '../domain/calendar.ts'
 import { t } from '../i18n.ts'
+import { RaceFields } from './LoreDetails'
 import { AbilityPicker } from './AbilityPicker'
 import { AbilityFields } from './AbilityScores'
 import { readAbilityScores } from '../domain/abilities'
 import { RelativePicker } from './RelativePicker'
-import { glossaryDescription, maxClassLevel, raceDetailsFor, surnameTooltip, validClassLevel, validFamily } from '../domain/lore'
+import { glossaryDescription, maxClassLevel, raceDetailsFor, characterRace, readRaceTraits, type RaceDetails, surnameTooltip, validClassLevel, validFamily } from '../domain/lore'
 import { EntryFields } from './EntryMedia'
 import { readEntryMetadata } from './entryMetadata'
 import { CreationDialog } from './CreationDialog'
@@ -29,6 +30,10 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
   const characters = timeline.characters ?? []
   const months = timeline.calendars[0].months
   const [draftRace, setDraftRace] = useState(original?.race ?? '')
+  const [reset, setReset] = useState(0)
+  const [adjustments, preview] = useState<Pick<RaceDetails, 'abilityBonuses' | 'abilityPenalties'>>()
+  const baseRace = raceDetailsFor(timeline.lore, draftRace)
+  const initialRace = !reset && original?.race === draftRace ? characterRace(timeline.lore, original) : baseRace
   const [draftSex, setDraftSex] = useState(original?.sex ?? '')
   const [draftClass, setDraftClass] = useState(original?.characterClass ?? '')
   const [surnameDraft, setSurnameDraft] = useState(original?.surname ?? familyDefaults?.surname ?? '')
@@ -50,6 +55,11 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
     const biography = String(fields.get('biography') ?? '').trim()
     let surname = String(fields.get('surname') ?? '').trim()
     const race = String(fields.get('race') ?? '').trim()
+    const raceTraits = initialRace ? readRaceTraits(fields, initialRace) : undefined
+    if (raceTraits === null) {
+      setError(t('Укажите целые числа. Конец диапазона должен быть не меньше начала.'))
+      return
+    }
     const sex = String(fields.get('sex') ?? '').trim()
     const portrait = String(fields.get('portrait') ?? '')
     const birth = readDate(fields, 'birth', months, timeline.daysPerYear)
@@ -90,6 +100,7 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
       id: original?.id ?? crypto.randomUUID(), name, description, biography, color: String(fields.get('color')),
       ...(surname ? { surname } : {}),
       ...(race ? { race } : {}),
+      ...(raceTraits && { raceTraits }),
       ...(sex ? { sex } : {}),
       ...(portrait ? { portrait } : {}),
       ...(birth ? { birth } : {}),
@@ -130,7 +141,20 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
         </div>
         <p><label>{t("Раса")}<br /><input name="race" list="lore-races" value={draftRace}
             title={glossaryDescription(timeline.lore, 'races', draftRace)}
-            onChange={(event) => setDraftRace(event.currentTarget.value)} /></label></p>
+            onChange={(event) => { setDraftRace(event.currentTarget.value); preview(undefined) }} /></label></p>
+        {initialRace && timeline.lore && <details key={initialRace.name} className="personal-race"
+          open={original?.race !== draftRace} onChange={event => {
+            const input = event.target
+            if (!(input instanceof HTMLInputElement) || !input.form || !/^race-(bonus|penalty)-/.test(input.name)) return
+            const data = new FormData(input.form)
+            preview({ abilityBonuses: readAbilityScores(data, 'race-bonus-'), abilityPenalties: readAbilityScores(data, 'race-penalty-') })
+          }}>
+          <summary>{t('Расовые особенности')} · {initialRace.name}</summary>
+          {baseRace && <button type="button" onClick={() => { setReset(reset + 1); preview(undefined) }}>
+            {t('Взять значения из карточки расы')}
+          </button>}
+          <RaceFields key={reset} personal race={initialRace} lore={timeline.lore} />
+        </details>}
         <p><label>{t('Род')}<br /><select name="dynasty"
           defaultValue={timeline.lore?.dynasties.find((name) => sameHouse(original?.dynasty, name)) ?? original?.dynasty ?? familyDefaults?.dynasty ?? ''}>
           <option value="">{t('Не указан')}</option>
@@ -185,7 +209,7 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
         <ImageField name="portrait" allowGif label={t("Вертикальный портрет")} initial={original?.portrait} />
         <EntryFields entry={original} />
         <AbilityPicker initial={original?.abilityNames} options={timeline.lore?.abilities ?? []} />
-        <AbilityFields scores={original?.abilities} race={raceDetailsFor(timeline.lore, draftRace)} />
+        <AbilityFields scores={original?.abilities} race={initialRace && { ...initialRace, ...adjustments }} />
         <p><label>{t("Описание")}<br /><textarea name="description" rows={4} defaultValue={original?.description} /></label></p>
         <p><label>{t("Биография")}<br /><textarea name="biography" rows={8} defaultValue={original?.biography} /></label></p>
         <p><label>{t("Цвет персонажа ")}<input name="color" type="color" defaultValue={original?.color ?? '#174b43'} /></label></p>

@@ -1,4 +1,5 @@
 import { sameHouse } from '../domain/houseTree'
+import { MagicDetails } from './LoreDetails'
 import { EntryLink, WikiText } from './WikiText'
 import { CharacterEditor } from './CharacterEditor'
 import { t } from '../i18n.ts'
@@ -9,7 +10,7 @@ import { ClassName } from './ClassIcon'
 import { CreationDialog } from './CreationDialog'
 import { FamilyTree } from './FamilyTree'
 import { LoreLinks } from './LoreLinks'
-import { appliedAbilityEffects, glossaryDescription, raceDetailsFor, surnameTooltip } from '../domain/lore'
+import { appliedAbilityEffects, glossaryDescription, characterRace, surnameTooltip } from '../domain/lore'
 import { EntryGallery, EntryStatusLabel } from './EntryMedia'
 import { useStatusMatch } from './entryMetadata'
 import { EditIcon } from './EditIcon'
@@ -96,13 +97,14 @@ export function CharactersPage({ timeline, save, characterId, familyOpen, onOpen
           {!selected && <li className="atlas-entry-empty"><h2>{t('Персонажи')}</h2><p>{t(characterId !== undefined ? 'Персонаж не найден.' : 'В этом таймлайне пока нет персонажей.')}</p></li>}
           {(selected ? [selected] : []).map((character) => {
             const fullName = [character.name, character.surname].filter(Boolean).join(' ')
-            const raceDetails = raceDetailsFor(timeline.lore, character.race)
+            const raceDetails = characterRace(timeline.lore, character)
             const background = timeline.lore?.backgrounds?.find(entry => entry.id === character.backgroundId)
             const effects = appliedAbilityEffects(timeline.lore, character.abilityNames, character.abilities, raceDetails)
             const lifespan = character.birth && character.death ? formatLifespan(character.birth, character.death) : null
             const items = (timeline.items ?? []).filter(({ ownerId }) => ownerId === character.id)
             const events = (timeline.events ?? []).filter(({ characterIds }) => characterIds?.includes(character.id))
-            const spells = [...new Set((timeline.lore?.classProgression?.find(entry => entry.name === character.characterClass)?.levels ?? []).filter(level => level.level <= (character.level ?? 1)).flatMap(level => level.spells))]
+            const classSpells = (timeline.lore?.classProgression?.find(entry => entry.name === character.characterClass)?.levels ?? []).filter(level => level.level <= (character.level ?? 1)).flatMap(level => level.spells)
+            const spells = [...new Set([...(raceDetails?.spellNames ?? []), ...classSpells])]
             return (
               <li key={character.id} className="directory-card character-parchment-card">
                 <div className="character-overview">
@@ -163,6 +165,9 @@ export function CharactersPage({ timeline, save, characterId, familyOpen, onOpen
                       ))}
                     </ul>
                   </details>
+                {raceDetails && <details className="character-fold"><summary>{t('Расовые особенности')}</summary>
+                  <MagicDetails race={{ ...raceDetails, image: '' }} />
+                </details>}
                 <details className="character-fold character-spells"><summary>{t('Заклинания')}</summary>
                   {spells.length ? <ul>{spells.map(name => {
                     const image = timeline.lore?.spellDetails?.find(spell => spell.name === name)?.image

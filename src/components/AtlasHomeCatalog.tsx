@@ -9,7 +9,7 @@ import { BannerImage } from './BannerImage'
 import './AtlasCatalog.css'
 
 const artwork = {
-  character: 'person', ability: 'spark', item: 'gem', spell: 'book', location: 'castle',
+  character: 'person', ability: 'spark', item: 'gem', product: 'gem', spell: 'book', location: 'castle',
   creature: 'paw', culture: 'temple', class: 'compass', surname: 'tree', race: 'person',
   event: 'calendar', organization: 'flag', background: 'scroll',
 } as const

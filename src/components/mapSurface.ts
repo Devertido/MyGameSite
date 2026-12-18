@@ -251,7 +251,7 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
   }
   ctx.scale(width / map.width, height / map.height)
   if (map.layers.grid) drawGrid(ctx, map)
-  return { width, height, land, dry: dry || land, labels: ground.labels, routes: ground.routes }
+  return { width, height, land, dry: dry || land, labels: ground.labels, routes: ground.routes, biomeGrid: ground.biomeGrid }
 }
 
 function drawGrid(ctx: Context, map: WorldMap) {

@@ -6,7 +6,7 @@ import type { Banner } from './banner'
 import type { Timeline, TimelineCharacter } from './timeline'
 
 export const cardSections = {
-  character: 'characters', ability: 'abilities', item: 'items', spell: 'spells',
+  character: 'characters', ability: 'abilities', item: 'items', product: 'goods', spell: 'spells',
   location: 'locations', creature: 'bestiary', culture: 'cultures', class: 'classes', race: 'races',
   surname: 'surnames', event: 'events', organization: 'organizations', background: 'backgrounds',
 } as const satisfies Record<AtlasCardType, AtlasSection>
@@ -54,6 +54,11 @@ export function characterMiniCard(character: TimelineCharacter): MiniCardPreview
 export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
   const population = worldPopulation(timeline?.locations)
   const lore = timeline?.lore
+  const countries = new Map<string, string[]>()
+  for (const org of timeline?.organizations ?? []) {
+    if (!org.locationIds?.length || org.type?.trim().toLocaleLowerCase('ru') !== 'государство') continue
+    for (const id of org.locationIds ?? []) countries.set(id, [...(countries.get(id) ?? []), org.name])
+  }
   function card(type: ReferenceCardType, entryId: string, title: string, summary = '',
     image?: string, facts?: MiniCardPreview['facts']): ReferenceCard {
     return { id: cardKey(type, entryId), type, entryId, title, summary, image, facts, body: '', embeds: [],
@@ -63,11 +68,14 @@ export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
     ...(lore?.backgrounds ?? []).map(item => card('background', item.id, item.name, item.description || item.feature, item.image,
       [['Навыки', item.skills], ['Инстр.', item.tools], ['Языки', item.languages],
         item.feature ? ['Черта', item.feature] : ['Вещи', item.equipment]])),
+    ...(timeline?.goods ?? []).map(item => card('product', item.id, item.title, item.summary,
+      item.image || item.gallery?.[0]?.image, [['Тип', item.type]])),
     ...(timeline?.items ?? []).map(item => card('item', item.id, item.title, item.summary, item.image || item.gallery?.[0]?.image,
       [['Тип', item.type], ['Редкость', item.rarity], ['Материал', item.material]])),
     ...(timeline?.locations ?? []).map(item => card('location', item.id, item.title, item.summary,
       item.image || item.mapImage || item.gallery?.[0]?.image, [['Тип', item.type],
-        ['Население', item.population?.length ? populationTotal(item.population).toLocaleString('ru-RU') : undefined]])),
+        ['Население', item.population?.length ? populationTotal(item.population).toLocaleString('ru-RU', { useGrouping: 'always' }) : undefined],
+        ['Государство', countries.get(item.id)?.join(', ')]])),
     ...(timeline?.events ?? []).map(item => card('event', item.id, item.title, item.description, item.gallery?.[0]?.image,
       [['Год', item.end ? `${item.year}–${item.end.year}` : item.year]])),
     ...(timeline?.organizations ?? []).map(item => ({

@@ -142,7 +142,7 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
               <input type="number" name="memberCount" min={linked} step="1" defaultValue={original?.memberCount}
                 placeholder={linked ? t('Авто') + ' · ' + linked : t('Не указано')} /></label></p>
             {(stateType(newType) || newType === t('Провинция') || original?.trade) &&
-              <TradeFields initial={original?.trade} options={timeline.items?.map(item => item.title)} />}
+              <TradeFields initial={original?.trade} timeline={timeline} />}
             <fieldset className="organization-banner-field">
               <legend>{t('Знамя')}</legend>
               <div className="organization-banner-tools">
@@ -195,7 +195,7 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
               <p className="organization-dates">{displayOrganizationType(selected.type) || missing('Не указан')} · {selected.startYear ?? missing('год основания не указан')} — {selected.endYear ?? missing('год окончания не указан')}</p>
               {stateType(selected.type) && <p><strong>{t('Форма правления')}</strong> · {selected.government ? t(selected.government) : missing('Не указана')}</p>}
               <p><strong>{t('Количество членов')}</strong> · {selected.memberCount ?? (selected.memberIds.length || missing())}</p>
-              <TradeSummary trade={selected.trade} />
+              <TradeSummary trade={selected.trade} timeline={timeline} />
               <div className="organization-banner-tools">
                 <button type="button" onClick={() => setStudio('card')}><StudyIcon name="flag" />
                   {t(selected.banner ? 'Изменить знамя' : 'Создать знамя')}</button>

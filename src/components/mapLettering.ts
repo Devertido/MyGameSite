@@ -81,8 +81,10 @@ export function drawMapLabels(pen: ArtContext, map: MapSize, labels: MapLabel[],
     }
     const angle = label.rotation * Math.PI / 180
     const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle))
-    const width = Math.max(size, ctx.measureText(text).width + size * .52)
-    const height = size * 1.35
+    const lines = style === 'sea' ? text.split(/\r?\n/) : [text]
+    const spacing = size * 1.2
+    const width = Math.max(size, ...lines.map(line => ctx.measureText(line).width + size * .52))
+    const height = size * 1.35 + spacing * (lines.length - 1)
     const spanX = width * cos + height * sin, spanY = width * sin + height * cos
     const scale = Math.min(1, map.width / spanX, map.height / spanY)
     const dx = spanX * scale / 2, dy = spanY * scale / 2
@@ -95,7 +97,7 @@ export function drawMapLabels(pen: ArtContext, map: MapSize, labels: MapLabel[],
     ctx.lineWidth = size * .17
     ctx.strokeStyle = outline
     ctx.fillStyle = color
-    inkText(pen, text, 0, 0)
+    lines.forEach((line, index) => inkText(pen, line, 0, (index - (lines.length - 1) / 2) * spacing))
     if (label.key === selected) {
       const rect = 'M' + (-width / 2) + ' ' + (-height / 2) + 'h' + width + 'v' + height + 'h' + (-width) + 'Z'
       shape(pen, rect, '', '#372613', size * .06)

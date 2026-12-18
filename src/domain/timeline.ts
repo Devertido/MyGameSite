@@ -4,7 +4,7 @@ import type { Trade } from './trade.ts'
 import { isBanner, type Banner } from './banner.ts'
 import { t } from '../i18n.ts'
 import type { AbilityScores } from './abilities.ts'
-import type { WorldLore } from './lore.ts'
+import type { WorldLore, RaceTraits } from './lore.ts'
 import { displayMonthName, type CalendarMonth } from './calendar.ts'
 import type { CalendarEra } from './calendarYear'
 
@@ -25,6 +25,7 @@ export type Timeline = {
   organizations?: Organization[]
   chronicles?: ArchiveEntry[]
   items?: ArchiveEntry[]
+  goods?: ArchiveEntry[]
   locations?: ArchiveEntry[]
   calendars: [TimelineCalendar, ...TimelineCalendar[]]
 }
@@ -149,6 +150,7 @@ export type TimelineCharacter = EntryMetadata & {
   level?: number
   surname?: string
   race?: string
+  raceTraits?: RaceTraits
   sex?: string
   birth?: CharacterDate
   death?: CharacterDate

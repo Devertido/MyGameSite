@@ -321,19 +321,52 @@ export function hitFeature(features: MapFeature[], point: MapPoint, tolerance: n
         Math.abs(y * Math.cos(rad) - x * Math.sin(rad)) <= halfHeight
     }
     const closed = kind === 'forest' && feature.closed && points.length >= 6
-    let inside = false
-    for (let i = 0; i < points.length; i += 2) {
-      const x = points[i], y = points[i + 1]
-      const dx = (points[i + 2] ?? (closed ? points[0] : x)) - x
-      const dy = (points[i + 3] ?? (closed ? points[1] : y)) - y
-      if (closed && (y > point.y) !== (y + dy > point.y) && point.x < x + dx * (point.y - y) / dy) inside = !inside
-      const t = clamp(((point.x - x) * dx + (point.y - y) * dy) / (dx * dx + dy * dy || 1), 0, 1)
-      const reach = ridge && ridge[i / 2] ? tolerance + ridgeWidthAt(feature,
-        ridge[i / 2].distance + t * Math.hypot(dx, dy)) / 2 : radius
-      if (Math.hypot(x + t * dx - point.x, y + t * dy - point.y) <= reach) return true
-    }
-    return inside
+    return containsPath(points, point, radius, !!closed, ridge ? (index, t, length) =>
+      ridge[index] ? tolerance + ridgeWidthAt(feature, ridge[index].distance + t * length) / 2 : radius : undefined)
   })
+}
+
+function containsPath(points: number[], point: MapPoint, radius: number, closed: boolean,
+  reachAt?: (index: number, t: number, length: number) => number) {
+  let inside = false
+  for (let i = 0; i < points.length; i += 2) {
+    const x = points[i], y = points[i + 1]
+    const dx = (points[i + 2] ?? (closed ? points[0] : x)) - x
+    const dy = (points[i + 3] ?? (closed ? points[1] : y)) - y
+    if (closed && (y > point.y) !== (y + dy > point.y) && point.x < x + dx * (point.y - y) / dy) inside = !inside
+    const t = clamp(((point.x - x) * dx + (point.y - y) * dy) / (dx * dx + dy * dy || 1), 0, 1)
+    const reach = reachAt?.(i / 2, t, Math.hypot(dx, dy)) ?? radius
+    if (Math.hypot(x + t * dx - point.x, y + t * dy - point.y) <= reach) return true
+  }
+  return inside
+}
+
+// Resolve both layers even on a physical map with the political overlays hidden.
+// A province takes precedence over the underlying country until its paint is erased.
+export function countryForPlace(map: WorldMap, regions: Map<string, Region>, point: MapPoint) {
+  if (!regions.size) return
+  let country: Region | undefined
+  let borders = true, provinces = true
+  for (let i = map.cursor - 1; i >= 0 && (borders || provinces); i--) {
+    const edit = map.edits[i]
+    if (edit.kind !== 'territory') continue
+    const region = regions.get(edit.region)
+    if (edit.region && !region) continue
+    const province = region && isProvince(region)
+    if (region && !(province ? provinces : borders)) continue
+    if (!containsPath(edit.points, point, edit.outline ? 0 : edit.size / 2, !!edit.outline)) continue
+    if (!region) {
+      if (edit.layer !== 'provinces') borders = false
+      if (edit.layer !== 'borders') provinces = false
+    } else if (province) {
+      if (region.parent) return regions.get(region.parent)
+      provinces = false
+    } else {
+      country = region
+      borders = false
+    }
+  }
+  return country
 }
 
 // Sample between pointer events so a quick sweep still hits narrow roads and rivers.

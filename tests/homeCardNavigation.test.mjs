@@ -11,6 +11,7 @@ const timeline = {
   characters: [{ id: 'mage', name: 'Ян', description: '[[Фаэрбол]]' }],
   locations: [{ id: 'city', title: 'Белый город' }],
   items: [{ id: 'book', title: 'Книга' }],
+  goods: [{ id: 'wood', title: 'Древесина' }],
   organizations: [{ id: 'order', name: 'Орден', memberIds: [] }],
   events: [{ id: 'festival', title: 'Праздник' }],
   lore: {

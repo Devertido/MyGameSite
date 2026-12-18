@@ -6,7 +6,7 @@ export const archiveCabinetVersion = '0.1.143'
 
 export const atlasSections = [
   'timeline', 'characters', 'backgrounds', 'events', 'organizations', 'chronicles', 'surnames', 'races',
-  'dynasties', 'classes', 'spells', 'abilities', 'cultures', 'faiths', 'bestiary', 'items', 'locations',
+  'dynasties', 'classes', 'spells', 'abilities', 'cultures', 'faiths', 'bestiary', 'items', 'goods', 'locations',
 ] as const
 export type AtlasSection = typeof atlasSections[number]
 export type AtlasRoute = {
@@ -86,7 +86,7 @@ export function resolveRouteWorld(route: AtlasRoute, entries: SavedTimeline[], c
       case 'characters': return Boolean(route.characterId && world.timeline.characters?.some(entry => entry.id === route.characterId))
       case 'events': return Boolean(route.eventId && world.timeline.events?.some(entry => entry.id === route.eventId))
       case 'organizations': return Boolean(route.organizationId && world.timeline.organizations?.some(entry => entry.id === route.organizationId))
-      case 'chronicles': case 'items': case 'locations':
+      case 'chronicles': case 'items': case 'goods': case 'locations':
         return Boolean(route.entryId && world.timeline[route.section]?.some(entry => entry.id === route.entryId))
       case 'surnames': case 'races': case 'dynasties': case 'classes': case 'spells': case 'abilities':
         return Boolean(route.entryId && world.timeline.lore?.[route.section]?.includes(route.entryId))

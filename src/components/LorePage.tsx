@@ -6,7 +6,7 @@ import { sameHouse } from '../domain/houseTree'
 import { backgroundNameTaken, createLoreRename, type LoreRename } from '../domain/loreRename'
 import { BackgroundCard, BackgroundFields } from './BackgroundCard'
 import { AbilityPicker } from './AbilityPicker'
-import { RaceCard } from './RaceCard'
+import { RaceCard, WorldCount } from './RaceCard'
 import { ClassProgressionDetails, ClassProgressionFields } from './ClassProgression'
 import { ClassIconPicker, ClassName } from './ClassIcon'
 import { MagicCard } from './MagicCard'
@@ -24,16 +24,17 @@ import { AbilityBonuses, AbilityFields } from './AbilityScores'
 import { abilities, readAbilityScores } from '../domain/abilities'
 import { ImageField } from './ImageField'
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { RaceFields, SpellFields } from './LoreDetails'
+import { worldPopulation } from '../domain/population'
+import { RaceFields, SizeField, SpellFields } from './LoreDetails'
 import { CreationDialog } from './CreationDialog'
-import { backgroundFields, emptyLore, glossaryDescription, isGlossarySection, beastCombatFields, legacyBeastSpeed, readMovement, readRaceMeasure, removeLoreEntry, surnameOrigins, spellComponents, validSpellDuration, formatSpellDuration, loreTargets, surnameInheritanceRules, updateLoreAbilityLinks, validHouseYears, validLore, type HouseDetails, type LinkKind, type WorldLore } from '../domain/lore'
+import { backgroundFields, emptyLore, glossaryDescription, isGlossarySection, beastCombatFields, legacyBeastSpeed, readMovement, readRaceTraits, updateLoreSpellLinks, removeLoreEntry, surnameOrigins, spellComponents, validSpellDuration, formatSpellDuration, loreTargets, surnameInheritanceRules, updateLoreAbilityLinks, validHouseYears, validLore, type HouseDetails, type LinkKind, type WorldLore } from '../domain/lore'
 import type { Timeline } from '../domain/timeline'
 import '../MagicReference.css'
 
 const sections = [
   ['surnames', 'Фамилии'], ['races', 'Расы'], ['dynasties', 'Род'],
   ['classes', 'Классы'], ['backgrounds', 'Предыстории'], ['spells', 'Заклинания'],
-  ['cultures', 'Культуры'], ['faiths', 'Верования'], ['bestiary', 'Бестиарий'], ['items', 'Предметы'], ['locations', 'Локации'], ['abilities', 'Способности'],
+  ['cultures', 'Культуры'], ['faiths', 'Верования'], ['bestiary', 'Бестиарий'], ['items', 'Предметы'], ['goods', 'Товары'], ['locations', 'Локации'], ['abilities', 'Способности'],
 ] as const
 
 const fieldsByKind = {
@@ -62,14 +63,15 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
     backgrounds: timeline.lore?.backgrounds ?? [], bestiary: timeline.lore?.bestiary ?? [],
     classes: timeline.lore?.classes ?? [], spells: timeline.lore?.spells ?? [], abilities: timeline.lore?.abilities ?? [],
   }
+  const population = worldPopulation(timeline.locations)
   const section = sections.find(([key]) => key === initialSection)?.[0] ?? 'surnames'
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     section === 'dynasties' ? lore.dynasties.find((name) => sameHouse(initialEntry, name)) ?? null : initialEntry ?? null)
   const [spellQuery, setSpellQuery] = useState('')
   const [spellSortDescending, setSpellSortDescending] = useState(false)
-  const [editing, setEditing] = useState<string | null>(onCancelCreate && section !== 'items' && section !== 'locations' ? '' : null)
+  const [editing, setEditing] = useState<string | null>(onCancelCreate && section !== 'items' && section !== 'goods' && section !== 'locations' ? '' : null)
   const [error, setError] = useState('')
-  const archiveSection = section === 'items' || section === 'locations'
+  const archiveSection = section === 'items' || section === 'goods' || section === 'locations'
   const entries = archiveSection ? [] : lore[section]
   const abilitySection = section === 'abilities'
   const spellSection = section === 'spells' || abilitySection
@@ -142,7 +144,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
       persist({ ...lore, [traditionKind]: tradition
         ? lore[traditionKind].map((item) => item.id === id ? entry : item) : [...lore[traditionKind], entry] })
     } else if (section === 'bestiary') {
-      const entry = { ...readMovement(data), id, name, abilityNames: data.getAll('ability-names').map(String), type: read('beast-type'), description: read('description'),
+      const entry = { ...readMovement(data), id, name, abilityNames: data.getAll('ability-names').map(String), size: read('size'), type: read('beast-type'), description: read('description'),
         image: read('beast-image'), abilities: readAbilityScores(data),
         combat: Object.fromEntries(beastCombatFields.flatMap(([key]) => {
           const oldSpeed = beast?.combat?.speed
@@ -203,13 +205,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
       }
       if (section === 'spells' || section === 'abilities') {
         if (section === 'abilities' && editing && editing !== name) next = updateLoreAbilityLinks(next, editing, name)
-        if (section === 'spells' && editing && editing !== name && lore.classProgression) {
-          next.classProgression = lore.classProgression.map((entry) => ({
-            ...entry, levels: entry.levels.map((level) => ({
-              ...level, spells: level.spells.map((spell) => spell === editing ? name : spell),
-            })),
-          }))
-        }
+        if (section === 'spells' && editing && editing !== name) next = updateLoreSpellLinks(next, editing, name)
         const damageFormula = read('spell-damage')
         if (damageFormula && !parseDamageFormula(damageFormula)) {
           setError(t('Проверьте формулу урона. Пример: 1d8 + СИЛ + 5'))
@@ -240,18 +236,13 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
       }
       if (section === 'races') {
         const prior = lore.raceDetails?.find((entry) => entry.name === editing)
-        const lifespan = readRaceMeasure(data, 'lifespan', prior?.lifespan)
-        const height = readRaceMeasure(data, 'height', prior?.height)
-        if (lifespan === null || height === null) {
+        const traits = readRaceTraits(data, prior)
+        if (!traits) {
           setError(t('Укажите целые числа. Конец диапазона должен быть не меньше начала.'))
           return
         }
         next.raceDetails = [...(lore.raceDetails ?? []).filter((entry) => entry.name !== editing), {
-          ...readMovement(data), name, image: read('lore-image'), lifespan, height,
-          abilityNames: data.getAll('ability-names').map(String),
-          size: read('size'), bonuses: read('bonuses'), debuffs: read('debuffs'),
-          abilityBonuses: readAbilityScores(data, 'race-bonus-'),
-          abilityPenalties: readAbilityScores(data, 'race-penalty-'),
+          ...traits, name, image: read('lore-image'),
         }]
       }
       setSelectedId(name)
@@ -293,7 +284,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
               onClick={() => remove(id)}>{spellSection ? <TrashIcon /> : t('Удалить')}</button>
           </>
           if (typeof entry !== 'string' && 'abilities' in entry) {
-            return <BestiaryCard key={id} beast={entry} controls={controls} lore={lore} />
+            return <BestiaryCard key={id} population={population(entry.name, id)} beast={entry} controls={controls} lore={lore} />
           }
           if (section === 'backgrounds' && typeof entry !== 'string' && 'description' in entry) {
             return <BackgroundCard key={id} background={entry} controls={controls}
@@ -304,7 +295,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
           const location = timeline.locations?.find((item) => item.id === details?.locationId)
           const spell = spellSection ? spellDetails.get(name) : undefined
           if (spellSection) return <MagicCard key={id} name={name} details={spell} description={glossaryDescription(lore, abilitySection ? 'abilities' : 'spells', name)} ability={abilitySection} controls={controls} />
-          if (section === 'races') return <RaceCard key={id} name={name} lore={lore} controls={controls} />
+          if (section === 'races') return <RaceCard key={id} population={population(name)} name={name} lore={lore} controls={controls} />
           const magic = spellSection
           return <article key={id} className={magic ? 'archive-card item-card item-tooltip lore-magic-card' : 'directory-card'}
             style={magic ? { '--item-accent': '#f4d28d' } as CSSProperties : undefined}>
@@ -469,8 +460,8 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
               </fieldset>
             </>}
             {section === 'races' && <>
-              <RaceFields race={lore.raceDetails?.find(({ name }) => name === editing)} />
-              <AbilityPicker initial={lore.raceDetails?.find(({ name }) => name === editing)?.abilityNames} options={lore.abilities} />
+              {editing && <WorldCount count={population(editing)} />}
+              <RaceFields lore={lore} race={lore.raceDetails?.find(({ name }) => name === editing)} />
             </>}
             {section === 'classes' && <ClassProgressionFields key={'class-progression:' + editing}
               initial={lore.classProgression?.find(({ name }) => name === editing)?.levels} spells={lore.spells} abilities={lore.abilities} />}
@@ -484,6 +475,8 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
             )}
             {section === 'bestiary' && (
               <>
+                {beast && <WorldCount count={population(beast.name, beast.id)} />}
+                <SizeField size={beast?.size} />
                 <ImageField name="beast-image" label={t("Изображение существа")} initial={beast?.image} largeIllustration />
                 <p><label>{t("Вид существа ")}<input name="beast-type" defaultValue={beast?.type} /></label></p>
                 <p><label>{t("Описание")}<br /><textarea name="description" rows={4} defaultValue={beast?.description} /></label></p>

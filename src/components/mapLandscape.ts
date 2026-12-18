@@ -67,6 +67,25 @@ function scratch(width: number, height: number) {
   return c.getContext('2d', { willReadFrequently: true }) as Context
 }
 
+// A low-resolution, unblurred biome index for tree crowns, independent of the pixel size of an export.
+function forestBiomes(map: WorldMap, paints: AreaStroke[]) {
+  if (!paints.length) return
+  const scale = Math.min(1, 1024 / Math.max(map.width, map.height))
+  const width = Math.ceil(map.width * scale), height = Math.ceil(map.height * scale)
+  const ctx = scratch(width, height)
+  ctx.scale(width / map.width, height / map.height)
+  for (const stroke of paints) {
+    if (stroke.kind !== 'biome') continue
+    const index = biomes.findIndex(([id]) => id === stroke.biome) + 1
+    ctx.strokeStyle = ctx.fillStyle = 'rgb(' + (index * 32) + ',0,0)'
+    areaPath(ctx, stroke, 0)
+  }
+  const pixels = ctx.getImageData(0, 0, width, height).data
+  const cells = new Uint8Array(width * height)
+  for (let i = 0; i < cells.length; i++) if (pixels[i * 4 + 3] > 127) cells[i] = Math.round(pixels[i * 4] / 32)
+  return { width, height, cells }
+}
+
 export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, rivers: MapFeature[]) {
   const { width, height, rows, unit, minStroke } = texture
   const regions = map.political && (map.layers.borders || map.layers.provinces) ? mapRegions(map) : []
@@ -246,5 +265,5 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
       }
     }
   }
-  return { band, cutChannels, routes, labels }
+  return { band, cutChannels, routes, labels, biomeGrid: forestBiomes(map, paints) }
 }

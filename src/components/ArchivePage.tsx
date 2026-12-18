@@ -3,7 +3,7 @@ import { WikiText } from './WikiText'
 import { ChronicleArticle } from './ChronicleArticle'
 import '../AtlasArticles.css'
 import { itemMaterials, itemTypes, parseDamageFormula } from '../domain/itemDamage'
-import { appliedAbilityEffects, raceDetailsFor } from '../domain/lore'
+import { appliedAbilityEffects, characterRace } from '../domain/lore'
 import { ItemReferenceCard } from './ItemReferenceCard'
 import { LocationMapZoom } from './LocationMapZoom'
 import { validLocationMapPlan } from '../domain/locationMapPlan'
@@ -45,7 +45,7 @@ const locationTypes = [...inhabited, 'Пещера', 'Лес', 'Луг', 'Хол
 const rarities = ['Обычный', 'Необычный', 'Редкий', 'Эпический', 'Легендарный']
 
 export function ArchivePage({ kind, entries, entryId, timeline, save, embedded = false, onCancelCreate, navigate, mapLocations }: {
-  kind: 'chronicles' | 'items' | 'locations'
+  kind: 'chronicles' | 'items' | 'goods' | 'locations'
   entries: ArchiveEntry[]
   timeline: Timeline
   entryId?: string
@@ -56,11 +56,12 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
   navigate?: (hash: string) => void
 }) {
   const chronicle = kind === 'chronicles'
+  const product = kind === 'goods'
   const location = kind === 'locations'
   const route = chronicle ? kind : 'lore?section=' + kind
   const entryRoute = route + (chronicle ? '?entry=' : '&entry=')
   const Wrapper = embedded ? 'section' : 'main'
-  const title = location ? t('Локации') : chronicle ? t('Летописи') : t('Предметы')
+  const title = product ? t('Товары') : location ? t('Локации') : chronicle ? t('Летописи') : t('Предметы')
   const matchesStatus = useStatusMatch()
   const [importing, setImporting] = useState(false)
   const [draft, setDraft] = useState<ArchiveEntry | 'new' | null>(onCancelCreate ? 'new' : null)
@@ -74,7 +75,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
   const linkedMaps = location && original ? mapLocations?.linked.get(cardKey('location', original.id)) : undefined
   const selected = entryId === undefined ? entries.find(matchesStatus) : entries.find(({ id }) => id === entryId)
   const owner = selected?.ownerId ? timeline.characters?.find(({ id }) => id === selected.ownerId) : undefined
-  const ownerRace = raceDetailsFor(timeline.lore, owner?.race)
+  const ownerRace = characterRace(timeline.lore, owner)
   const ownerStrength = appliedAbilityEffects(timeline.lore, owner?.abilityNames, owner?.abilities, ownerRace).scores.strength
   const matches = entries.filter(matchesStatus).filter(entry => (kind === 'items' ? `${entry.title} ${entry.type ?? ''} ${entry.rarity ?? ''}` : entry.title).toLocaleLowerCase('ru').includes(query.trim().toLocaleLowerCase('ru')))
   if (kind === 'items') matches.sort((left, right) => (nameDescending ? -1 : 1) * left.title.localeCompare(right.title, 'ru', { sensitivity: 'base' }))
@@ -96,6 +97,10 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
     }
 
     try {
+      if (product && entries.some(item => item.id !== original?.id &&
+        item.title.toLocaleLowerCase('ru') === title.toLocaleLowerCase('ru'))) {
+        throw new Error(t('Такое значение уже есть в справочнике.'))
+      }
       const damageFormula = kind === 'items' && read('type') === 'Оружие' ? read('damageFormula') : ''
       if (damageFormula && !parseDamageFormula(damageFormula)) {
         throw new Error(t('Проверьте формулу урона. Пример: 1d8 + СИЛ + 5'))
@@ -112,6 +117,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
         body: read('body'),
         ...(chronicle
           ? { chronicleIds: original?.chronicleIds, eventIds: fields.getAll('events').map(String), characterIds: fields.getAll('characters').map(String) }
+          : product ? { type: read('type'), image: read('image') || undefined }
           : location ? { type: read('type'), image: read('image') || undefined, mapImage: mapImage || undefined,
             mapPlan: mapImage ? mapPlan : undefined, population: readPopulation(fields), trade: readTrade(fields) }
           : { type: read('type'), rarity: read('rarity'), ownerId: read('ownerId') || undefined, image: read('image') || undefined,
@@ -138,7 +144,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
     <Wrapper className={[embedded ? '' : 'section-page', kind + '-page'].filter(Boolean).join(' ')}>
       {kind === 'items' ? <header className="items-page-header"><h1>{title}</h1><p>{t('Важные вещи мира: оружие, артефакты, реликвии и иные значимые предметы.')}</p></header> : embedded ? <h2>{title}</h2> : <h1>{title}</h1>}
       {entryId !== undefined && kind !== 'items' && <p><a href={'#' + route}>{!location && <span aria-hidden="true">← </span>}
-        {location ? t('Все локации') : chronicle ? t('Назад к летописям') : t('Назад к предметам')}
+        {product ? t('Все товары') : location ? t('Все локации') : chronicle ? t('Назад к летописям') : t('Назад к предметам')}
       </a></p>}
       {importing && <ObsidianImport onClose={() => setImporting(false)}
         onImport={(imported) => {
@@ -148,7 +154,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
       {draft !== null && (
         <CreationDialog wide={location} onCancel={cancelDraft}>
           <form className={chronicle ? 'archive-form parchment' : 'archive-form'} onSubmit={submit} onInput={() => setError('')}>
-            <h2 id="creation-dialog-title">{original ? t('Редактировать') : location ? t('Новая локация') : chronicle ? t('Новая летопись') : t('Новый предмет')}</h2>
+            <h2 id="creation-dialog-title">{original ? t('Редактировать') : product ? t('Новый товар') : location ? t('Новая локация') : chronicle ? t('Новая летопись') : t('Новый предмет')}</h2>
             {location && mapLocations && !linkedMaps
               ? <LocationNameField initial={original?.title} suggestions={mapLocations.free} />
               : <label>{t("Название")}<input name="title" defaultValue={original?.title} required />
@@ -160,14 +166,15 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
               {locationTypes.map((type) => <option key={type} value={type}>{t(type)}</option>)}
               {original?.type && !locationTypes.some((type) => type === original.type) && <option value={original.type}>{original.type}</option>}
             </select></label>}
+            {product && <label>{t('Тип товара')}<input name="type" defaultValue={original?.type} /></label>}
             {location && <LocationPopulation timeline={timeline} initial={original?.population} editing />}
             {location && (inhabited.includes(locationType) || original?.trade) &&
-              <TradeFields initial={original?.trade} options={timeline.items?.map(item => item.title)} />}
+              <TradeFields initial={original?.trade} timeline={timeline} />}
             {!chronicle && (
               <>
-                <ImageField name="image" label={location ? t("Изображение локации") : t("Изображение предмета")} initial={original?.image} />
+                <ImageField name="image" label={product ? t('Изображение товара') : location ? t("Изображение локации") : t("Изображение предмета")} initial={original?.image} />
                 {location && <ImageField name="mapImage" label={t("Карта локации")} initial={original?.mapImage} initialMapPlan={original?.mapPlan} mapLocations={entries.filter(({ id }) => id !== original?.id)} />}
-                {!location &&
+                {kind === 'items' &&
                   <>
                     <label>{t('Тип')}<select name="type" value={itemType} onChange={(event) => setItemType(event.currentTarget.value)}>
                       {itemTypes.map((type) => <option key={type} value={type}>{t(type)}</option>)}
@@ -199,7 +206,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
                 <RelativePicker name="characters" label={t('Связанные персонажи')}
                   candidates={timeline.characters ?? []} initialIds={original?.characterIds ?? []} />
               </>
-            ) : !location && (
+            ) : kind === 'items' && (
               <label>{t("Владелец")}<select name="ownerId" defaultValue={original?.ownerId ?? ''}>
                 <option value="">{t("Не указан")}</option>
                 {(timeline.characters ?? []).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -219,9 +226,9 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
             <article className={chronicle ? 'archive-card parchment' : 'archive-card item-card item-tooltip'} style={chronicle ? undefined : itemAccent(selected)}>
               {!chronicle && <ItemImage entry={selected} />}
               <h2>{selected.title}</h2>
-              {location && <p className="item-rarity">{[selected.type && t(selected.type), selected.rarity && t(selected.rarity)].filter(Boolean).join(' · ')}</p>}
+              {(location || product) && <p className="item-rarity">{[selected.type && t(selected.type), selected.rarity && t(selected.rarity)].filter(Boolean).join(' · ')}</p>}
               {location && <LocationPopulation timeline={timeline} initial={selected.population} navigate={navigate} />}
-              {location && <TradeSummary trade={selected.trade} />}
+              {location && <TradeSummary trade={selected.trade} timeline={timeline} />}
               {selected.summary && <p className="archive-copy"><WikiText text={selected.summary} /></p>}
               {location && <LoreLinks timeline={timeline} kind="locations" id={selected.id} />}
               {location && selected.mapImage && <section>
@@ -268,12 +275,12 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
             </article>
           ))}
           {entryId !== undefined && !selected && <p>{t("Запись не найдена в выбранном таймлайне.")}</p>}
-          {entries.length === 0 && <p>{location ? t('Здесь пока нет локаций.') : chronicle ? t('Здесь пока нет летописей.') : t('Здесь пока нет предметов.')}</p>}
+          {entries.length === 0 && <p>{product ? t('Здесь пока нет товаров.') : location ? t('Здесь пока нет локаций.') : chronicle ? t('Здесь пока нет летописей.') : t('Здесь пока нет предметов.')}</p>}
         </section>
         <section className={`directory-table${kind === 'items' ? ' items-directory-panel' : ''}`} aria-label={title}>
           <div className={kind === 'items' ? 'items-list-heading' : 'directory-actions'}>
             {kind === 'items' && <h2>{t('Список предметов')}</h2>}
-            <button type="button" onClick={() => { setItemType('Прочее'); setLocationType(''); setDraft('new') }}>{location ? t('Добавить локацию') : chronicle ? t('Создать летопись') : t('Добавить предмет')}</button>
+            <button type="button" onClick={() => { setItemType('Прочее'); setLocationType(''); setDraft('new') }}>{product ? t('Добавить товар') : location ? t('Добавить локацию') : chronicle ? t('Создать летопись') : t('Добавить предмет')}</button>
             {chronicle && <button type="button" onClick={() => setImporting(true)}>{t("Импорт из Obsidian")}</button>}
           </div>
           {kind === 'items' ? <label className="items-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10" cy="10" r="6.5" /><path d="m15 15 6 6" /></svg><input type="search" aria-label={t('Поиск предмета')} placeholder={t('Найти предмет…')} value={query} onChange={event => setQuery(event.currentTarget.value)} /></label> : entries.length > 0 && <label>{t("Поиск ")}<input type="search" value={query} onChange={(event) => setQuery(event.currentTarget.value)} /></label>}

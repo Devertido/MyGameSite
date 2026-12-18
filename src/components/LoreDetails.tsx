@@ -4,7 +4,7 @@ import { abilities } from '../domain/abilities'
 import { MovementFields, SpeedValue } from './MovementFields'
 import { AbilityFields } from './AbilityScores'
 import { useState } from 'react'
-import { formatRaceMeasure, parseRaceMeasure, spellComponents, spellTimeUnits, type SpellDuration, type RaceDetails, type SpellDetails } from '../domain/lore'
+import { formatRaceMeasure, parseRaceMeasure, spellComponents, spellTimeUnits, type SpellDuration, type RaceDetails, type WorldLore, type SpellDetails } from '../domain/lore'
 import { ImageField } from './ImageField'
 import { SpellComponentIcon } from './SpellComponentIcon'
 
@@ -14,13 +14,60 @@ const raceMeasures = [
 ] as const
 
 const raceFields = [
-  ['size', 'Размер'],
   ['bonuses', 'Бонусы'], ['debuffs', 'Дебафы'],
 ] as const
 
-export function RaceFields({ race }: { race?: RaceDetails }) {
+const sizes = ['Крошечный', 'Маленький', 'Средний', 'Большой', 'Огромный', 'Громадный']
+
+export function SizeField({ size }: { size?: string }) {
+  return <p><label>{t('Размер')}<br /><select name="size" defaultValue={size ?? ''}>
+    <option value="">{t('Не указан')}</option>
+    {size && !sizes.includes(size) && <option value={size}>{size}</option>}
+    {sizes.map(value => <option key={value} value={value}>{t(value)}</option>)}
+  </select></label></p>
+}
+
+function RacialPowers({ race, lore }: { race?: RaceDetails; lore: WorldLore }) {
+  const [picking, pick] = useState(false)
+  const [selected, select] = useState({ ability: race?.abilityNames ?? [], spell: race?.spellNames ?? [] })
+  const groups = [
+    ['ability', 'Способности', lore.abilities ?? []], ['spell', 'Заклинания', lore.spells ?? []],
+  ] as const
+  const options = groups.map(([kind, label, names]) => ({
+    kind, label, names: names.filter(name => !selected[kind].includes(name)),
+  }))
+  const canAdd = options.some(group => group.names.length)
+  const add = t('Добавить расовую способность')
+  return <fieldset className="race-powers">
+    <legend>{t('Расовые способности')}</legend>
+    {groups.map(([kind, label]) => selected[kind].length > 0 && <div key={kind}>
+      <strong>{t(label)}</strong>
+      {selected[kind].map(name => <div key={name}>
+        <input type="hidden" name={'race-' + kind} value={name} />
+        {name}{' '}<button type="button" aria-label={t('Убрать') + ' · ' + name}
+          onClick={() => select({ ...selected, [kind]: selected[kind].filter(n => n !== name) })}>×</button>
+      </div>)}
+    </div>)}
+    <button type="button" aria-label={add} title={add} disabled={!canAdd}
+      aria-expanded={picking && canAdd} onClick={() => pick(!picking)}>+</button>
+    {picking && canAdd && <select aria-label={t('Способность или заклинание')} value="" onChange={event => {
+      const value = event.target.value
+      const kind = value.startsWith('ability:') ? 'ability' : 'spell'
+      select({ ...selected, [kind]: [...selected[kind], value.slice(kind.length + 1)] })
+      pick(false)
+    }}>
+      <option value="" disabled>{t('Способность или заклинание')}</option>
+      {options.map(({ kind, label, names }) => names.length > 0 && <optgroup key={kind} label={t(label)}>
+        {names.map(name => <option key={name} value={kind + ':' + name}>{name}</option>)}
+      </optgroup>)}
+    </select>}
+    {!groups.some(([, , names]) => names.length) && <small> {t('Сначала добавьте способности или заклинания в справочник.')}</small>}
+  </fieldset>
+}
+
+export function RaceFields({ race, lore, personal }: { race?: RaceDetails; lore: WorldLore; personal?: boolean }) {
   return <>
-    <ImageField name="lore-image" label={t("Изображение расы")} initial={race?.image} largeIllustration />
+    {!personal && <ImageField name="lore-image" label={t("Изображение расы")} initial={race?.image} largeIllustration />}
     {raceMeasures.map(([key, label, unit]) => {
       const previous = race?.[key] ?? ''
       const values = parseRaceMeasure(previous, key)
@@ -33,10 +80,10 @@ export function RaceFields({ race }: { race?: RaceDetails }) {
         {values === null && <p>{previous}</p>}
       </fieldset>
     })}
+    <SizeField size={race?.size} />
+    <RacialPowers race={race} lore={lore} />
     {raceFields.map(([key, label]) => <p key={key}><label>{t(label)}<br />
-      {key === 'bonuses' || key === 'debuffs'
-        ? <textarea name={key} rows={3} defaultValue={race?.[key]} />
-        : <input name={key} defaultValue={race?.[key]} />}
+      <textarea name={key} rows={3} defaultValue={race?.[key]} />
     </label></p>)}
     <MovementFields movement={race} />
     <AbilityFields label={t("Бонусы к характеристикам")} prefix="race-bonus-" scores={race?.abilityBonuses} />
@@ -97,9 +144,9 @@ export function MagicDetails({ race }: { race?: RaceDetails }) {
           <p>{formatRaceMeasure(race[key], key)}</p>
         </section>
       ))}
-      {race.size && <section><h3>{t('Размер')}</h3><p>{race.size}</p></section>}
+      {race.size && <section><h3>{t('Размер')}</h3><p>{t(race.size)}</p></section>}
     </div>
-    <div className="race-detail-adjustments">{raceFields.filter(([key]) => key !== 'size').map(([key, label]) => {
+    <div className="race-detail-adjustments">{raceFields.map(([key, label]) => {
       const adjustments = key === 'bonuses' ? race.abilityBonuses : key === 'debuffs' ? race.abilityPenalties : undefined
       const values = abilities.flatMap(([ability, name]) => {
         const score = adjustments?.[ability]

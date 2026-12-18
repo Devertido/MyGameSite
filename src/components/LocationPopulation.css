@@ -7,6 +7,9 @@
   font-variant-numeric: tabular-nums;
 }
 .location-population legend { padding: 0 .3rem; }
+.population-share { color: #695338; white-space: nowrap; }
+.population-count { min-width: min(32%, 6.5rem); text-align: right; }
+.location-population select + select { margin-top: .4rem; }
 .population-row, .population-total {
   display: flex;
   gap: .5rem;

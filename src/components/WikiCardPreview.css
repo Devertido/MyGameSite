@@ -10,3 +10,13 @@
   box-sizing: border-box;
   box-shadow: 0 8px 24px #0005;
 }
+.wiki-mini-preview .wall-character-card dl {
+  grid-template-columns: fit-content(49%) minmax(0, 1fr);
+  gap: 4px 6px;
+}
+.wiki-mini-preview .wall-character-card dl div { display: contents; }
+.wiki-mini-preview .wall-character-card dl :is(dt, dd) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wiki-mini-preview .wall-character-card dd { text-align: right; }

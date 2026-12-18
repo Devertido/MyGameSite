@@ -1996,6 +1996,29 @@ button.house-tree-add[data-relation='spouse'] {
   width: 8ch;
 }
 
+.personal-race > summary { margin-bottom: .6rem; cursor: pointer; font-weight: 600; }
+.race-powers { min-width: 0; }
+.race-powers > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  margin-block: .35rem .6rem;
+}
+.race-powers > div > strong { min-width: 8rem; }
+.race-powers > div > div {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  background: #bc9c6136;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  padding-left: .6rem;
+}
+.race-powers > div button { padding: 3px; min-width: 28px; }
+.race-powers > button:disabled { opacity: .55; }
+.race-powers > select { margin-top: .5rem; }
+
 .bestiary-intro {
   display: grid;
   align-items: center;

@@ -1,4 +1,5 @@
 import { featureBounds, type MapFeature, type MapSize, type MapStyle } from '../domain/cartographer.ts'
+import { biomes, type Biome } from '../domain/mapCatalog.ts'
 import type { WaterMask } from '../domain/mapRoads.ts'
 import { drawStroke, shape, type ArtContext } from './mapArt.ts'
 
@@ -15,6 +16,15 @@ const canopies = {
   fir: ['#15241a49', '#1a392e', '#244934', '#30583c', '#426e48', '#619052', '#99b769'],
   oak: ['#30230c49', '#35431b', '#445825', '#5c7030', '#70833a', '#92a645', '#b7c561'],
   birch: ['#31301849', '#48552c', '#607536', '#738f45', '#89a84c', '#b4cb6a', '#dfdf8b'],
+}
+
+const biomeWoods: Record<Biome, string[]> = {
+  meadow: ['#253b1744', '#294324', '#3d612e', '#517b38', '#668e3e', '#95b956', '#c3d978'],
+  steppe: ['#43280b44', '#514022', '#75602a', '#927636', '#ac8b39', '#c7a858', '#f1d67c'],
+  desert: ['#4b230f44', '#603d23', '#87612f', '#a9783c', '#ba9551', '#dfbc6a', '#f8e1a2'],
+  marsh: ['#172d2449', '#143832', '#194c3e', '#2b6150', '#3e7764', '#65a180', '#96bb83'],
+  snow: ['#19344a46', '#294759', '#537685', '#698b98', '#83a5ae', '#d4e7ec', '#fbffff'],
+  lava: ['#25131756', '#312027', '#472c2c', '#603832', '#784734', '#ae6042', '#de8f55'],
 }
 
 function noise(x: number, y: number) {
@@ -48,7 +58,8 @@ function canopy(feature: MapFeature, terrain: ForestTerrain) {
     ctx.stroke()
   }
   const alpha = ctx.getImageData(0, 0, cols, rows).data
-  const paths = Array.from({ length: 7 }, () => [] as string[])
+  const groups = new Map<Biome | undefined, string[][]>()
+  const grid = water?.biomeGrid
   const trunks: string[] = [], highlights: string[] = []
   const occupied = new Uint8Array(cols * rows)
   // Compact integer coordinates, with a staggered distribution and irregular fringe.
@@ -59,7 +70,7 @@ function canopy(feature: MapFeature, terrain: ForestTerrain) {
       const i = col + left, j = row + top
       const seed = noise(i, j)
       // Guarantee one tree for a small brush tap even at the lowest density.
-      if (feature.density && (points.length > 2 || paths[1].length) &&
+      if (feature.density && (points.length > 2 || groups.size) &&
           noise(i + feature.id * 31, j - 19) % 100 >= feature.density) continue
       if (coverage < 22 + (seed & 0xcf)) continue
       const x = i * 16 + 5 + (j & 1) * 6 + ((seed >>> 8) & 7) - 3
@@ -72,6 +83,13 @@ function canopy(feature: MapFeature, terrain: ForestTerrain) {
         const k = wy * water.width + wx
         if (!water.dry[k] || (wx >= mx && !water.dry[k - mx]) || (wx + mx < water.width && !water.dry[k + mx]) ||
           (wy >= my && !water.dry[k - my * water.width]) || (wy + my < water.height && !water.dry[k + my * water.width])) continue
+      }
+      const biome = grid && biomes[grid.cells[Math.floor(py * grid.height / height) * grid.width +
+        Math.floor(px * grid.width / width)] - 1]?.[0]
+      let paths = groups.get(biome)
+      if (!paths) {
+        paths = Array.from({ length: 7 }, () => [])
+        groups.set(biome, paths)
       }
       const m = 'M' + x + ' ' + y
       const tone = (seed >>> 16) % 5 + (noise(i >> 2, j >> 2) % 3)
@@ -86,18 +104,23 @@ function canopy(feature: MapFeature, terrain: ForestTerrain) {
         trunks.push(m + 'm-2 5h4v9l1 2h-6l1-2Z')
         highlights.push(m + (forest === 'birch' ? 'm-1 8h2v4h-1v1h1v2h-2Z' : 'm-1 8h1v7h-1Z'))
       }
-      const fir = forest === 'fir' || (forest === 'mixed' && (seed >>> 24) % 4 === 0)
+      const fir = forest === 'fir' || (forest === 'mixed' && (seed >>> 24) % 4 < (biome === 'snow' ? 3 : 1))
       paths[1].push(m + (fir ? 'm0-17l9 14h-3l7 8h-3l3 5q-11-3-13 1q-5-4-13-1l4-6h-4l8-8h-3Z'
         : forest === 'birch' ? 'm0-15q10 1 11 14q5 12-11 12q-15 0-11-12q0-10 11-14Z'
         : 'm-13 3q-1-9 7-11q7-10 13 0q9 2 6 13q-5 8-13 5q-9 4-13-7Z'))
       paths[shade].push(m + (fir ? 'm-9 7l4-7h-2l7-14l6 13h-2l4 7l-8-2Z'
         : forest === 'birch' ? 'm0-13q9 5 8 14q-1 7-9 5q-9 2-7-7q0-8 8-12Z'
         : 'm-9 2q-1-6 4-7q4-10 10-2q7 2 4 9q-4 5-10 1q-7 4-8-1Z'))
-      paths[seed >>> 29 ? 5 : 6].push(m + (fir ? 'm-7 4l7-16l-1 8h-2l1 2Z'
+      if (biome === 'snow') {
+        paths[5].push(m + (fir ? 'm0-15l7 11l-5-2l-2 3l-2-3l-5 3Zm-5 13l-5 7l6-2l3 2l2-2l8 2l-5-7l-4 3Z'
+          : 'm-10 0q1-6 5-6q4-10 11-2q6 1 5 8l-5-1q-4 4-7 0q-3 3-9 1Z'))
+        paths[6].push(m + (fir ? 'm0-15l3 6l-3-1l-4 3Zm-5 14l-3 4l6-2Z' : 'm-8-2q1-4 4-4q4-8 9-2l-5 1l-3 4Z'))
+      } else paths[seed >>> 29 ? 5 : 6].push(m + (fir ? 'm-7 4l7-16l-1 8h-2l1 2Z'
         : (seed & 1) ? 'm-8 0q2-6 5-5q2-6 7-2l-5 1l-2 4Z' : 'm-6-2q3-8 8-6l-4 3Z'))
     }
   }
-  return { visible: paths[1].length > 0, paths: paths.map(group => group.join('')), scale: dx / 16,
+  return { visible: groups.size > 0, scale: dx / 16,
+    groups: [...groups].map(([biome, paths]) => ({ biome, paths: paths.map(group => group.join('')) })),
     trunks: trunks.join(''), highlights: highlights.join('') }
 }
 
@@ -123,15 +146,20 @@ export function forestArtwork(feature: MapFeature, terrain: ForestTerrain) {
 }
 
 export function drawForest(ctx: ArtContext, feature: MapFeature, style: MapStyle, terrain: ForestTerrain) {
-  const { paths, scale, trunks, highlights } = forestArtwork(feature, terrain)
+  const { groups, scale, trunks, highlights } = forestArtwork(feature, terrain)
   const colors = style === 'atlas' ? canopies[feature.forest ?? 'mixed'] : woods[style]
   ctx.save()
   ctx.scale(scale, scale)
-  if (paths[0]) shape(ctx, paths[0], colors[0])
+  const paint = (i: number) => {
+    for (const { biome, paths } of groups) {
+      if (paths[i]) shape(ctx, paths[i], (biome ? biomeWoods[biome] : colors)[i])
+    }
+  }
+  paint(0)
   if (trunks) {
     shape(ctx, trunks, '#432f1e')
     shape(ctx, highlights, feature.forest === 'birch' ? '#f5e9c5' : '#ab7844')
   }
-  for (let i = 1; i < paths.length; i++) if (paths[i]) shape(ctx, paths[i], colors[i])
+  for (let i = 1; i < colors.length; i++) paint(i)
   ctx.restore()
 }

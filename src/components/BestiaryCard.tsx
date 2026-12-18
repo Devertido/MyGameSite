@@ -1,3 +1,4 @@
+import { WorldCount } from './RaceCard'
 import { WikiText } from './WikiText'
 import type { ReactNode } from 'react'
 import { t } from '../i18n.ts'
@@ -10,7 +11,7 @@ import '../AtlasEntries.css'
 const summaryFields = beastCombatFields.filter(([key]) => key !== 'traits' && key !== 'actions')
 const narrativeFields = beastCombatFields.filter(([key]) => key === 'traits' || key === 'actions')
 
-export function BestiaryCard({ beast, controls, lore }: { beast: Beast; controls: ReactNode; lore: WorldLore }) {
+export function BestiaryCard({ beast, controls, lore, titleId, population }: { titleId?: string; population?: string; beast: Beast; controls: ReactNode; lore: WorldLore }) {
   const effects = appliedAbilityEffects(lore, beast.abilityNames, beast.abilities)
   const armor = beast.combat?.armor
   const baseArmor = armor?.match(/^\s*(\d+)(.*)$/u)
@@ -25,8 +26,10 @@ export function BestiaryCard({ beast, controls, lore }: { beast: Beast; controls
       <div className="bestiary-intro" data-illustrated={Boolean(beast.image)}>
         {beast.image && <img className="bestiary-art" src={beast.image} alt={beast.name} />}
         <div className="bestiary-lore">
-          <h2>{beast.name}</h2>
+          <h2 id={titleId}>{beast.name}</h2>
+          <WorldCount count={population} />
           <div className="bestiary-badges">
+            {beast.size && <span className="bestiary-type">{t(beast.size)}</span>}
             {beast.type && <span className="bestiary-type">{beast.type}</span>}
             {beast.combat?.challenge && <span className="bestiary-danger">{t('Опасность')}: {beast.combat.challenge}</span>}
             {beast.combat?.level && <span className="bestiary-level">{t('Уровень')} {beast.combat.level}</span>}

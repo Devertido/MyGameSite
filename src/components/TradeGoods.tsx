@@ -1,5 +1,8 @@
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { goodsFields, type Trade } from '../domain/trade'
+import type { Timeline } from '../domain/timeline'
+import { previousNames } from '../domain/referenceCards'
+import { EntryLink } from './WikiText'
 import { t } from '../i18n'
 import './TradeGoods.css'
 
@@ -27,15 +30,39 @@ function GoodsField({ field, label, initial, list }: {
   </div>
 }
 
-export function TradeFields({ initial, options }: { initial?: Trade; options?: string[] }) {
+type Product = { id: string; title: string; aliases: string[] }
+
+function productIndex(timeline?: Timeline, products?: Product[]) {
+  const index = new Map<string, Product>()
+  const cards = products ?? timeline?.goods?.map(({ id, title }) => ({
+    id, title, aliases: previousNames(timeline, 'goods', id),
+  })) ?? []
+  for (const card of cards) for (const alias of card.aliases) index.set(alias.toLocaleLowerCase('ru'), card)
+  for (const card of cards) index.set(card.title.toLocaleLowerCase('ru'), card)
+  return index
+}
+
+export function TradeFields({ initial, options, timeline }: { initial?: Trade; options?: string[]; timeline?: Timeline }) {
   const list = useId()
+  const products = productIndex(timeline)
+  const names = options ?? [...(timeline?.goods ?? []), ...(timeline?.items ?? [])].map(item => item.title)
   return <fieldset className="trade-fields"><legend>{t('Товары')}</legend>
-    <datalist id={list}>{[...new Set(options)].map(value => <option key={value} value={value} />)}</datalist>
-    {goodsFields.map(([key, label]) => <GoodsField key={key} field={key} label={label} list={list} initial={initial?.[key]} />)}
+    <datalist id={list}>{[...new Set(names)].map(value => <option key={value} value={value} />)}</datalist>
+    {goodsFields.map(([key, label]) => <GoodsField key={key} field={key} label={label} list={list}
+      initial={initial?.[key].map(name => products.get(name.toLocaleLowerCase('ru'))?.title ?? name)} />)}
   </fieldset>
 }
 
-export function TradeSummary({ trade }: { trade?: Trade }) {
-  return trade && <div className="trade-summary">{goodsFields.map(([key, label]) => trade[key].length > 0 &&
-    <p key={key}><strong>{t(label)}</strong> · {trade[key].join(', ')}</p>)}</div>
+export function TradeSummary({ trade, timeline, products, onOpen }: {
+  trade?: Trade; timeline?: Timeline; products?: Product[]; onOpen?: (id: string) => void
+}) {
+  if (!trade) return null
+  const index = productIndex(timeline, products)
+  return <div className="trade-summary">{goodsFields.map(([key, label]) => trade[key].length > 0 &&
+    <p key={key}><strong>{t(label)}</strong> · {trade[key].map((name, i) => {
+      const card = index.get(name.toLocaleLowerCase('ru'))
+      return <Fragment key={name}>{i ? ', ' : ''}{!card ? name : onOpen
+        ? <button type="button" onClick={() => onOpen(card.id)}>{card.title}</button>
+        : <EntryLink href={'#lore?section=goods&entry=' + encodeURIComponent(card.id)}>{card.title}</EntryLink>}</Fragment>
+    })}</p>)}</div>
 }

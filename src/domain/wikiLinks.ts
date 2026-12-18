@@ -42,7 +42,7 @@ export function wikiIndex(timeline?: Timeline) {
       href: '#organizations?organization=' + encodeURIComponent(organization.id), image: organization.emblem, description: organization.description || organization.type },
       previousNames(timeline, 'organizations', organization.id))
   }
-  for (const [kind, section] of [['chronicles', 'Летописи'], ['items', 'Предметы'], ['locations', 'Локации']] as const) {
+  for (const [kind, section] of [['chronicles', 'Летописи'], ['items', 'Предметы'], ['goods', 'Товары'], ['locations', 'Локации']] as const) {
     for (const entry of timeline[kind] ?? []) {
       const route = kind === 'chronicles' ? '#chronicles?entry=' : '#lore?section=' + kind + '&entry='
       add({ name: entry.title, section, href: route + encodeURIComponent(entry.id), image: entry.image, description: entry.summary || entry.body || entry.type },

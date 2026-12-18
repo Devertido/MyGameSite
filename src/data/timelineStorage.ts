@@ -5,7 +5,7 @@ import { validTrade } from '../domain/trade.ts'
 import { validLovers, validSpouses } from '../domain/houseTree.ts'
 import { t } from '../i18n.ts'
 import { validAbilityScores } from '../domain/abilities.ts'
-import { validClassLevel, validFamily, validLore } from '../domain/lore.ts'
+import { validClassLevel, validFamily, validLore, validRaceTraits } from '../domain/lore.ts'
 import { validateMonths, validateWeek } from '../domain/calendar.ts'
 import { validateCalendarEra } from '../domain/calendarYear.ts'
 import { isAtlasColor, isCharacterDate, isCharacterLifeOrderValid, validateOrganization, validateEvent, type Organization, type ArchiveEntry, type Timeline, type TimelineCalendar, type TimelineCharacter, type TimelineEvent } from '../domain/timeline.ts'
@@ -70,9 +70,10 @@ function parseTimeline(value: unknown): Timeline | null {
           ('biography' in character && typeof character.biography !== 'string')) return null
       if (!validMetadata(character)) return null
       const { status, gallery } = character as TimelineCharacter
-      const { surname, race, sex, birth, death, portrait, parentIds, dynasty, characterClass, backgroundId, level, abilities, abilityNames, spouseId, loverIds, bornOutsideMarriage } = character
+      const { surname, race, raceTraits, sex, birth, death, portrait, parentIds, dynasty, characterClass, backgroundId, level, abilities, abilityNames, spouseId, loverIds, bornOutsideMarriage } = character
       if ((parentIds !== undefined && !isIdList(parentIds)) ||
           (abilities !== undefined && !validAbilityScores(abilities)) ||
+          (raceTraits !== undefined && (!race || !validRaceTraits(raceTraits))) ||
           (abilityNames !== undefined && !isIdList(abilityNames)) ||
           (level !== undefined && !validClassLevel(level)) ||
           (characterClass !== undefined && typeof characterClass !== 'string') ||
@@ -94,6 +95,7 @@ function parseTimeline(value: unknown): Timeline | null {
         ...(gallery !== undefined ? { gallery } : {}),
         ...(parentIds !== undefined ? { parentIds } : {}),
         ...(abilities !== undefined ? { abilities } : {}),
+        ...(raceTraits !== undefined ? { raceTraits } : {}),
         ...(abilityNames !== undefined ? { abilityNames } : {}),
         ...(level !== undefined ? { level } : {}),
         ...(characterClass !== undefined ? { characterClass } : {}),
@@ -158,7 +160,7 @@ function parseTimeline(value: unknown): Timeline | null {
     side.organizationId !== undefined && !organizationIds.has(side.organizationId)
   ))) return null
 
-  for (const field of ['chronicles', 'items', 'locations'] as const) {
+  for (const field of ['chronicles', 'items', 'goods', 'locations'] as const) {
     if (!(field in value)) continue
     const entries = value[field]
     if (!Array.isArray(entries) || !entries.every(isArchiveEntry) ||
@@ -194,6 +196,9 @@ function parseTimeline(value: unknown): Timeline | null {
     timeline.lore = value.lore
   }
   const abilityNames = new Set(timeline.lore?.abilities)
+  const spellNames = new Set(timeline.lore?.spells)
+  if (timeline.characters?.some(person => person.raceTraits?.abilityNames?.some(name => !abilityNames.has(name)) ||
+    person.raceTraits?.spellNames?.some(name => !spellNames.has(name)))) return null
   const backgroundIds = new Set(timeline.lore?.backgrounds?.map(entry => entry.id))
   if (timeline.characters?.some(person => person.backgroundId !== undefined && !backgroundIds.has(person.backgroundId))) return null
   if (timeline.characters?.some((person) => person.abilityNames?.some((name) => !abilityNames.has(name)))) return null

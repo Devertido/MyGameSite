@@ -31,6 +31,7 @@ function world(storage) {
     characters: [{ id: 'a', name: 'Ян', description: '', abilityNames: ['Свет'], backgroundId: 'a' }],
     locations: [{ id: 'a', title: 'Порт', summary: 'Город', body: '', type: 'Город' }],
     items: [{ id: 'a', title: 'Ключ', summary: '', body: '', ownerId: 'a' }],
+    goods: [{ id: 'a', title: 'Шёлк', summary: '', body: '' }],
     organizations: [{ id: 'a', name: 'Дозор', type: 'Орден', startYear: 1, memberIds: ['a'], locationIds: ['a'] }],
     events: [{ id: 'a', year: 2, title: 'Встреча', description: '', characterIds: ['a'] }],
     lore: {

@@ -88,21 +88,26 @@ export function LabelEditor({ state, draft, map, change, commit, close, error, c
   const title = t(existing ? 'Изменить подпись' : 'Новая подпись')
   useLayoutEffect(() => {
     const modal = dialog.current!
-    modal.showModal()
-    modal.querySelector('input')?.select()
+    modal.show()
+    modal.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea')?.select()
     return () => modal.close()
   }, [])
   return <dialog ref={dialog} className="map-label-editor" aria-label={title}
     data-side={draft.x > map.width / 2 ? 'left' : 'right'}
-    onCancel={event => { event.preventDefault(); close() }} onKeyDown={event => event.stopPropagation()}>
+    onCancel={event => { event.preventDefault(); close() }} onKeyDown={event => {
+      event.stopPropagation()
+      if (event.key === 'Escape') close()
+    }}>
     <form className="map-name-fields" onSubmit={event => {
       event.preventDefault()
       if (draft.name.trim() && commit({ ...draft, name: draft.name.trim() })) close()
     }}>
       <h3>{title}</h3>
       <label>{t('Название')}
-        <input required maxLength={120} value={draft.name} autoComplete="off"
-          onChange={event => change({ ...draft, name: event.target.value })} />
+        {draft.style === 'sea' ? <textarea required rows={3} maxLength={120} value={draft.name}
+          onChange={event => change({ ...draft, name: event.target.value })} /> :
+          <input required maxLength={120} value={draft.name} autoComplete="off"
+            onChange={event => change({ ...draft, name: event.target.value })} />}
       </label>
       <label>{t('Слой названий')}
         <select value={draft.layer} onChange={event => change({ ...draft, layer: event.target.value })}>
@@ -113,7 +118,7 @@ export function LabelEditor({ state, draft, map, change, commit, close, error, c
       <label>{t('Стиль подписи')}
         <select value={draft.style} onChange={event => {
           const style = event.target.value as MapLabel['style']
-          change({ ...draft, style, size: labelSize(map, style), river: undefined })
+          change({ ...draft, style, size: labelSize(map, style), river: undefined, name: draft.name.replace(/\r?\n/g, ' ') })
         }}>
           {labelStyles.map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
         </select>
@@ -140,6 +145,7 @@ export function LabelEditor({ state, draft, map, change, commit, close, error, c
         <input type="range" aria-label={t('Наклон')} min={-90} max={90} value={draft.rotation}
           onChange={event => change({ ...draft, rotation: event.target.valueAsNumber })} />
       </label>}
+      <span>{t('Перетащите подпись на карте, чтобы изменить её положение.')}</span>
       {error && <small role="alert">{t(error)}</small>}
       <div className="map-name-actions">
         {existing && <button type="button" title={t('Удалить подпись')} aria-label={t('Удалить подпись')}

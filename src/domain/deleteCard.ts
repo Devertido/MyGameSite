@@ -19,6 +19,9 @@ export function deleteReferenceCard(timeline: Timeline, key: string) {
     case 'characters':
       next = withTimelineCharacters(next, (timeline.characters ?? []).filter(entry => entry.id !== id))
       break
+    case 'goods':
+      next.goods = timeline.goods?.filter(entry => entry.id !== id)
+      break
     case 'items':
       next.items = timeline.items?.filter(entry => entry.id !== id)
       break

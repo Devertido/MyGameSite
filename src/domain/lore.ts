@@ -1,8 +1,8 @@
 import { parseDamageFormula } from './itemDamage.ts'
 import { validClassIcon } from './classIcons.ts'
 import { t } from '../i18n.ts'
-import { abilities, adjustedAbilities, validAbilityScores, type AbilityScores } from './abilities.ts'
-import type { Timeline } from './timeline.ts'
+import { abilities, adjustedAbilities, readAbilityScores, validAbilityScores, type AbilityScores } from './abilities.ts'
+import type { Timeline, TimelineCharacter } from './timeline.ts'
 
 export type Tradition = {
   id: string
@@ -125,7 +125,7 @@ export function effectiveSpeed(movement?: Movement, fallback?: number): number |
 }
 
 export type RaceDetails = Movement & { name: string; image: string; lifespan: string; height: string; size: string; bonuses: string; debuffs: string;
-  abilityNames?: string[]; abilityBonuses?: AbilityScores; abilityPenalties?: AbilityScores
+  abilityNames?: string[]; spellNames?: string[]; abilityBonuses?: AbilityScores; abilityPenalties?: AbilityScores
 }
 
 export const surnameOrigins = ['', 'От места', 'От рода', 'От ремесла', 'От прозвища', 'Пожалованная', 'Другое'] as const
@@ -145,6 +145,7 @@ export const beastCombatFields = [
 export type BeastCombat = Partial<Record<typeof beastCombatFields[number][0], string>>
 
 export type Beast = Movement & {
+  size?: string
   abilityNames?: string[]
   combat?: BeastCombat
   id: string
@@ -251,6 +252,33 @@ function strings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
 }
 
+export type RaceTraits = Omit<RaceDetails, 'name' | 'image'>
+
+export function validRaceTraits(entry: unknown): entry is RaceTraits {
+  return record(entry) && validMovement(entry) &&
+    [entry.abilityNames, entry.spellNames].every(names => names === undefined ||
+      (strings(names) && new Set(names).size === names.length)) &&
+    [entry.lifespan, entry.height, entry.size, entry.bonuses, entry.debuffs].every(item => typeof item === 'string') &&
+    [entry.abilityBonuses, entry.abilityPenalties].every(scores => scores === undefined || validAbilityScores(scores))
+}
+
+export function readRaceTraits(data: FormData, prior?: RaceTraits): RaceTraits | null {
+  const lifespan = readRaceMeasure(data, 'lifespan', prior?.lifespan)
+  const height = readRaceMeasure(data, 'height', prior?.height)
+  if (lifespan === null || height === null) return null
+  const read = (key: string) => String(data.get(key) ?? '').trim()
+  return {
+    ...readMovement(data), lifespan, height, size: read('size'), bonuses: read('bonuses'), debuffs: read('debuffs'),
+    abilityNames: data.getAll('race-ability').map(String), spellNames: data.getAll('race-spell').map(String),
+    abilityBonuses: readAbilityScores(data, 'race-bonus-'), abilityPenalties: readAbilityScores(data, 'race-penalty-'),
+  }
+}
+
+export function characterRace(lore?: WorldLore, person?: TimelineCharacter) {
+  return person?.raceTraits && person.race ? { ...person.raceTraits, name: person.race, image: '' }
+    : raceDetailsFor(lore, person?.race)
+}
+
 export function updateAbilityNames(names: string[] | undefined, from: string, to?: string): string[] | undefined {
   return names?.flatMap((name) => name === from ? to ? [to] : [] : [name])
 }
@@ -266,10 +294,20 @@ export function updateLoreAbilityLinks(lore: WorldLore, from: string, to?: strin
   }
 }
 
+export function updateLoreSpellLinks(lore: WorldLore, from: string, to?: string): WorldLore {
+  return {
+    ...lore,
+    raceDetails: lore.raceDetails?.map(race => ({ ...race, spellNames: updateAbilityNames(race.spellNames, from, to) })),
+    classProgression: lore.classProgression?.map(entry => ({
+      ...entry, levels: entry.levels.map(level => ({ ...level, spells: updateAbilityNames(level.spells, from, to)! })),
+    })),
+  }
+}
+
 export function removeLoreEntry(lore: WorldLore,
   section: GlossarySection | 'backgrounds' | 'bestiary' | 'cultures' | 'faiths', id: string): WorldLore {
   return {
-    ...(section === 'abilities' ? updateLoreAbilityLinks(lore, id) : lore),
+    ...(section === 'abilities' ? updateLoreAbilityLinks(lore, id) : section === 'spells' ? updateLoreSpellLinks(lore, id) : lore),
     ...(section === 'abilities' ? { abilityDetails: lore.abilityDetails?.filter((entry) => entry.name !== id) } : {}),
     ...(section === 'surnames' ? { surnameDetails: lore.surnameDetails?.filter((entry) => entry.name !== id) } : {}),
     ...(section === 'dynasties' ? { houseDetails: lore.houseDetails?.filter((entry) => entry.name !== id),
@@ -277,10 +315,7 @@ export function removeLoreEntry(lore: WorldLore,
       entry.dynasty === id ? { ...entry, dynasty: undefined } : entry) } : {}),
     ...(section === 'races' ? { raceDetails: lore.raceDetails?.filter((entry) => entry.name !== id) } : {}),
     ...(section === 'classes' ? { classProgression: lore.classProgression?.filter((entry) => entry.name !== id), classBadges: lore.classBadges?.filter(entry => entry.name !== id), classPrimaryAbilities: lore.classPrimaryAbilities?.filter(entry => entry.name !== id) } : {}),
-    ...(section === 'spells' ? { spellDetails: lore.spellDetails?.filter((entry) => entry.name !== id),
-      classProgression: lore.classProgression?.map((entry) => ({
-        ...entry, levels: entry.levels.map((level) => ({ ...level, spells: level.spells.filter((spell) => spell !== id) })),
-      })) } : {}),
+    ...(section === 'spells' ? { spellDetails: lore.spellDetails?.filter((entry) => entry.name !== id) } : {}),
     descriptions: lore.descriptions?.filter((entry) => entry.section !== section || entry.name !== id),
     [section]: (lore[section] ?? []).filter((entry) => typeof entry === 'string' ? entry !== id : entry.id !== id),
   }
@@ -357,9 +392,10 @@ export function validLore(value: unknown, timeline: Timeline): value is WorldLor
     new Set(entry.components).size === entry.components.length
   if (!validDetails(value.spellDetails, value.spells, validPowerDetails) ||
       !validDetails(value.abilityDetails, value.abilities, validPowerDetails)) return false
-  if (!validDetails(value.raceDetails, value.races, (entry) =>
-    validMovement(entry) && validAbilityNames(entry.abilityNames) && [entry.lifespan, entry.height, entry.size, entry.bonuses, entry.debuffs].every((item) => typeof item === 'string') &&
-    [entry.abilityBonuses, entry.abilityPenalties].every((scores) => scores === undefined || validAbilityScores(scores)))) return false
+  const spells = new Set(strings(value.spells) ? value.spells : [])
+  if (!validDetails(value.raceDetails, value.races, entry =>
+    validRaceTraits(entry) && validAbilityNames(entry.abilityNames) &&
+    (entry.spellNames === undefined || entry.spellNames.every(name => spells.has(name))))) return false
   const targets = new Map(linkKinds.map((kind) => [kind, new Set(loreTargets(timeline, kind).map(({ id }) => id))]))
   const known = (kind: LinkKind, id: unknown) => typeof id === 'string' && targets.get(kind)?.has(id)
   function records(items: unknown, valid: (item: Record<string, unknown>) => unknown) {
@@ -376,6 +412,7 @@ export function validLore(value: unknown, timeline: Timeline): value is WorldLor
     typeof item.name === 'string' && item.name.trim() &&
     typeof item.type === 'string' && typeof item.description === 'string' &&
     validImage(item.image) &&
+    (item.size === undefined || typeof item.size === 'string') &&
     validMovement(item) && validAbilityNames(item.abilityNames) && validAbilityScores(item.abilities) &&
     (item.combat === undefined || (record(item.combat) && Object.entries(item.combat).every(([key, value]) =>
       beastCombatFields.some(([field]) => field === key) && typeof value === 'string'))),
@@ -402,10 +439,16 @@ export function removeMissingLoreLinks(timeline: Timeline): Timeline {
     ...entry, links: entry.links.filter(({ kind, id }) => ids.get(kind)?.has(id)),
   }))
   const abilityNames = new Set(lore.abilities)
+  const spellNames = new Set(lore.spells)
   const backgroundIds = new Set(lore.backgrounds?.map(entry => entry.id))
   return { ...timeline,
     characters: timeline.characters?.map(person => ({
       ...person,
+      ...(person.raceTraits && { raceTraits: {
+        ...person.raceTraits,
+        abilityNames: person.raceTraits.abilityNames?.filter(name => abilityNames.has(name)),
+        spellNames: person.raceTraits.spellNames?.filter(name => spellNames.has(name)),
+      } }),
       ...(person.abilityNames && { abilityNames: person.abilityNames.filter(name => abilityNames.has(name)) }),
       ...(person.backgroundId && !backgroundIds.has(person.backgroundId) && { backgroundId: undefined }),
     })),

@@ -4,7 +4,7 @@ import { previousNames } from './referenceCards.ts'
 import { renamePopulation } from './population.ts'
 import type { Timeline } from './timeline.ts'
 
-export type LoreRename = { from: string; to: string; section: 'dynasties' | 'abilities' | 'races' | 'classes' }
+export type LoreRename = { from: string; to: string; section: 'dynasties' | 'abilities' | 'spells' | 'races' | 'classes' }
   | { from: string; to: string; section: 'backgrounds'; id: string }
 
 export function rememberCardNames(timeline: Timeline, section: string, id: string, oldNames: string[], title: string, nextId = id): Timeline {
@@ -22,7 +22,7 @@ export function backgroundNameTaken(timeline: Timeline, id: string, name: string
 
 export function createLoreRename(section: string, from: string | null, to: string): LoreRename | undefined {
   if (!from || from === to) return undefined
-  if (section === 'dynasties' || section === 'abilities' || section === 'races' || section === 'classes') {
+  if (section === 'dynasties' || section === 'abilities' || section === 'spells' || section === 'races' || section === 'classes') {
     return { section, from, to }
   }
   return undefined
@@ -39,7 +39,15 @@ export function applyLoreRename(timeline: Timeline, rename?: LoreRename): Timeli
     return rememberCardNames({ ...timeline, lore: { ...lore, backgrounds } }, section, rename.id, [from], to)
   }
   const characters = timeline.characters?.map((character) => {
-    if (section === 'abilities') return { ...character, abilityNames: updateAbilityNames(character.abilityNames, from, to) }
+    if (section === 'abilities' || section === 'spells') {
+      const field = section === 'abilities' ? 'abilityNames' : 'spellNames'
+      const traits = character.raceTraits
+      return {
+        ...character,
+        ...(section === 'abilities' && { abilityNames: updateAbilityNames(character.abilityNames, from, to) }),
+        ...(traits && { raceTraits: { ...traits, [field]: updateAbilityNames(traits[field], from, to) } }),
+      }
+    }
     if (section === 'dynasties') return sameHouse(character.dynasty, from) ? { ...character, dynasty: to } : character
     if (section === 'races') return character.race?.trim().toLocaleLowerCase('ru') === from.toLocaleLowerCase('ru')
       ? { ...character, race: to } : character
@@ -60,7 +68,7 @@ export function applyLoreRename(timeline: Timeline, rename?: LoreRename): Timeli
       ...(section === 'classes' && lore.classProgression ? { classProgression: renameNamed(lore.classProgression) } : {}),
     }
   }
-  const locations = section === 'races' && timeline.locations?.map(entry => entry.population?.some(row => row.race === from)
+  const locations = section === 'races' && timeline.locations?.map(entry => entry.population?.some(row => !row.creatureId && row.race === from)
     ? { ...entry, population: renamePopulation(entry.population, from, to) } : entry)
   return { ...timeline, ...(characters ? { characters } : {}), ...(lore ? { lore } : {}), ...(locations ? { locations } : {}) }
 }

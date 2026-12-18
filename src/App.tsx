@@ -1,5 +1,5 @@
 import { TimelineLocationMap } from './components/TimelineLocationMap'
-import { applyLoreRename } from './domain/loreRename'
+import { rememberCardNames, applyLoreRename } from './domain/loreRename'
 import { t } from './i18n.ts'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { StatusFilter } from './components/entryMetadata'
@@ -320,7 +320,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
       }
 
       if (page === 'lore') {
-        const kind = loreSection === 'items' || loreSection === 'locations' ? loreSection : undefined
+        const kind = loreSection === 'items' || loreSection === 'goods' || loreSection === 'locations' ? loreSection : undefined
         return <LorePage key={JSON.stringify([selected.id, loreSection, entryId ?? null])} initialSection={loreSection} initialEntry={entryId} saveCharacters={saveCharacters}
           onCancelCreate={embeddedReference?.onCancelCreate} navigate={embeddedReference?.navigate}
           archive={kind && <ArchivePage embedded timeline={selected.timeline} kind={kind} entryId={entryId}
@@ -328,7 +328,14 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
             entries={selected.timeline[kind] ?? []} mapLocations={embeddedReference?.locationLinks?.index}
             save={(entries, link) => {
               const ids = new Set(entries.map(({ id }) => id))
-              saveSelectedContent((timeline) => ({
+              saveSelectedContent((timeline) => {
+                if (kind === 'goods') {
+                  const renamed = entries.find(entry => timeline.goods?.some(old => old.id === entry.id && old.title !== entry.title))
+                  const old = timeline.goods?.find(entry => entry.id === renamed?.id)
+                  const next = { ...timeline, goods: entries }
+                  return renamed && old ? rememberCardNames(next, kind, renamed.id, [old.title], renamed.title) : next
+                }
+                return {
                 ...timeline,
                 [kind]: kind === 'locations' ? entries.map((entry) => {
                   const plan = entry.mapPlan
@@ -341,7 +348,8 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
                     ...organization, locationIds: organization.locationIds.filter((id) => ids.has(id)),
                   } : organization),
                 } : {}),
-              }), link)
+                }
+              }, link)
             }} />}
           timeline={selected.timeline} save={(lore, rename) => saveSelectedContent((timeline) => applyLoreRename({
             ...timeline,

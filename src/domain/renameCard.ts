@@ -1,4 +1,4 @@
-import { updateLoreAbilityLinks } from './lore.ts'
+import { updateLoreAbilityLinks, updateLoreSpellLinks } from './lore.ts'
 import { applyLoreRename, backgroundNameTaken, createLoreRename, rememberCardNames } from './loreRename.ts'
 import { cardSections, characterMiniCard, type ReferenceCard } from './referenceCards.ts'
 import type { Timeline } from './timeline.ts'
@@ -26,6 +26,12 @@ export function renameReferenceCard(timeline: Timeline, card: ReferenceCard, tit
   const next = rememberCardNames(timeline, section, id, [card.title], name)
   const renameById = <T extends { id: string }>(entry: T) => entry.id === id ? { ...entry, name } : entry
   const retitle = <T extends { id: string }>(entry: T) => entry.id === id ? { ...entry, title: name } : entry
+  if (type === 'product') {
+    if (timeline.goods?.some(item => item.id !== id && item.title.toLocaleLowerCase('ru') === name.toLocaleLowerCase('ru'))) {
+      throw new Error('Такое значение уже есть в справочнике.')
+    }
+    return { ...next, goods: timeline.goods?.map(retitle) }
+  }
   if (type === 'item') return { ...next, items: timeline.items?.map(retitle) }
   if (type === 'event') return { ...next, events: timeline.events?.map(retitle) }
   if (type === 'location') return { ...next, locations: timeline.locations?.map(retitle) }
@@ -57,10 +63,7 @@ export function renameReferenceCard(timeline: Timeline, card: ReferenceCard, tit
   }
   if (type === 'spell') {
     updated.spellDetails = lore.spellDetails?.map(renameDetail)
-    updated.classProgression = lore.classProgression?.map(entry => ({
-      ...entry, levels: entry.levels.map(level => ({ ...level, spells: level.spells.map(replace) })),
-    }))
-    return { ...renamed, lore: updated }
+    return { ...renamed, lore: updateLoreSpellLinks(updated, id, name) }
   }
   updated.surnameDetails = lore.surnameDetails?.map(renameDetail)
   let result: Timeline = { ...renamed, lore: updated }
