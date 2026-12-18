@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
-import { biomes, catalogGroups, emblems, isProvince, stampCatalog, type Biome, type MapAsset, type Region, type RegionFill } from '../domain/mapCatalog'
+import { biomes, catalogGroups, emblems, isProvince, planHouse, stampCatalog, type Biome, type MapAsset, type Region, type RegionFill } from '../domain/mapCatalog'
 import { buildingTools, isBuilding, mountainTypes, type BuildingKind, type MapStyle, type MountainKind } from '../domain/cartographer'
 import { drawShield, type RegionBox } from './mapHeraldry'
 import type { ReferenceCard } from '../domain/referenceCards'
@@ -56,8 +56,9 @@ export function BiomePicker({ value, select }: { value?: Biome | ''; select: (id
   </>
 }
 
-export function LibraryPicker({ theme, assets = [], selected, choose, chooseBuilding, upload, report }: {
+export function LibraryPicker({ theme, plan, assets = [], selected, choose, chooseBuilding, upload, report }: {
   theme: MapStyle; assets?: MapAsset[]; selected?: string; choose: (id: string) => void
+  plan?: boolean
   chooseBuilding?: (id: BuildingKind) => void
   upload?: (asset: MapAsset) => void; report?: (reason: string) => void
 }) {
@@ -67,14 +68,15 @@ export function LibraryPicker({ theme, assets = [], selected, choose, chooseBuil
   const [busy, setBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const buildings = chooseBuilding ? buildingTools.map(([id, name]) => ({ id, name, group: 'buildings' })) : []
-  const items = [...assets.map(a => ({ ...a, group: 'custom' })), ...stampCatalog, ...buildings]
+  const catalog = plan ? [planHouse, ...stampCatalog] : stampCatalog
+  const items = [...assets.map(a => ({ ...a, group: 'custom' })), ...catalog, ...buildings]
     .filter(item => (!group || item.group === group) && t(item.name).toLowerCase().includes(query.trim().toLowerCase()))
   return <>
     <div className="map-find">
       <input type="search" placeholder={t('Поиск объекта')} aria-label={t('Поиск объекта')} value={query}
         onChange={e => setQuery(e.target.value)} />
       <select aria-label={t('Категория объектов')} value={group} onChange={e => setGroup(e.target.value)}>
-        <option value="">{t('Все')} · {stampCatalog.length + assets.length + buildings.length}</option>
+        <option value="">{t('Все')} · {catalog.length + assets.length + buildings.length}</option>
         {chooseBuilding && <option value="buildings">{t('Постройки')}</option>}
         {catalogGroups.map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
         <option value="custom">{t('Свои')} · {assets.length}</option>

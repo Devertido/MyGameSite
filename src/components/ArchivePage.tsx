@@ -2,6 +2,7 @@ import { shortWikiDescription } from '../domain/wikiLinks'
 import { WikiText } from './WikiText'
 import { ChronicleArticle } from './ChronicleArticle'
 import '../AtlasArticles.css'
+import { DamageFormulaField } from './ItemDamage'
 import { itemMaterials, itemTypes, parseDamageFormula } from '../domain/itemDamage'
 import { appliedAbilityEffects, characterRace } from '../domain/lore'
 import { ItemReferenceCard } from './ItemReferenceCard'
@@ -76,7 +77,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
   const selected = entryId === undefined ? entries.find(matchesStatus) : entries.find(({ id }) => id === entryId)
   const owner = selected?.ownerId ? timeline.characters?.find(({ id }) => id === selected.ownerId) : undefined
   const ownerRace = characterRace(timeline.lore, owner)
-  const ownerStrength = appliedAbilityEffects(timeline.lore, owner?.abilityNames, owner?.abilities, ownerRace).scores.strength
+  const ownerScores = appliedAbilityEffects(timeline.lore, owner?.abilityNames, owner?.abilities, ownerRace).scores
   const matches = entries.filter(matchesStatus).filter(entry => (kind === 'items' ? `${entry.title} ${entry.type ?? ''} ${entry.rarity ?? ''}` : entry.title).toLocaleLowerCase('ru').includes(query.trim().toLocaleLowerCase('ru')))
   if (kind === 'items') matches.sort((left, right) => (nameDescending ? -1 : 1) * left.title.localeCompare(right.title, 'ru', { sensitivity: 'base' }))
 
@@ -103,7 +104,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
       }
       const damageFormula = kind === 'items' && read('type') === 'Оружие' ? read('damageFormula') : ''
       if (damageFormula && !parseDamageFormula(damageFormula)) {
-        throw new Error(t('Проверьте формулу урона. Пример: 1d8 + СИЛ + 5'))
+        throw new Error(t('Проверьте формулу урона. Допустимые характеристики — СИЛ, ЛОВ, ТЕЛ, ИНТ, МДР и ХАР.'))
       }
       const mapImage = location ? read('mapImage') : ''
       const planText = location ? read('mapPlan') : ''
@@ -186,9 +187,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
                     </select></label>
                     <label>{t('Масса (кг)')}<input name="massKg" type="number" min={0} step="any" required defaultValue={original?.massKg} /></label>
                     <label>{t('Требуемый навык')}<input name="requiredSkill" maxLength={120} placeholder={t('Не требуется')} defaultValue={original?.requiredSkill} /></label>
-                    {itemType === 'Оружие' && <label>{t('Формула урона')} <span>(1d8 + СИЛ + 5)</span>
-                      <input name="damageFormula" maxLength={120} required defaultValue={original?.damageFormula} />
-                    </label>}
+                    {itemType === 'Оружие' && <DamageFormulaField name="damageFormula" required initial={original?.damageFormula} />}
                   </>}
                 {!location && <label>{t("Редкость")}<select name="rarity" defaultValue={original?.rarity ?? rarities[0]}>
                   {rarities.map((rarity) => <option key={rarity} value={rarity}>{t(rarity)}</option>)}
@@ -221,7 +220,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
       )}
       <div className="directory-layout archive-directory">
         <section aria-label={t("Карточка записи")}>
-          {selected && (kind === 'items' ? <ItemReferenceCard item={selected} owner={owner} ownerStrength={ownerStrength} accent={itemAccent(selected)}
+          {selected && (kind === 'items' ? <ItemReferenceCard item={selected} owner={owner} ownerScores={ownerScores} accent={itemAccent(selected)}
             edit={() => { setItemType(selected.type || 'Прочее'); setDraft(selected) }} remove={() => { setError(''); setDeleting(selected) }} /> : (
             <article className={chronicle ? 'archive-card parchment' : 'archive-card item-card item-tooltip'} style={chronicle ? undefined : itemAccent(selected)}>
               {!chronicle && <ItemImage entry={selected} />}

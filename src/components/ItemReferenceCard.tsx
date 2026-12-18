@@ -1,3 +1,4 @@
+import type { AbilityScores } from '../domain/abilities'
 import type { CSSProperties } from 'react'
 import type { ArchiveEntry, TimelineCharacter } from '../domain/timeline'
 import { t } from '../i18n'
@@ -7,8 +8,8 @@ import { EntryGallery, EntryStatusLabel } from './EntryMedia'
 import { EditIcon } from './EditIcon'
 import { TrashIcon } from './TrashIcon'
 
-export function ItemReferenceCard({ item, owner, ownerStrength, accent, edit, remove }: {
-  item: ArchiveEntry; owner?: TimelineCharacter; ownerStrength?: number; accent: CSSProperties
+export function ItemReferenceCard({ item, owner, ownerScores, accent, edit, remove }: {
+  item: ArchiveEntry; owner?: TimelineCharacter; ownerScores?: AbilityScores; accent: CSSProperties
   edit: () => void; remove: () => void
 }) {
   return <article className="archive-card item-reference-card" style={accent}>
@@ -28,7 +29,7 @@ export function ItemReferenceCard({ item, owner, ownerStrength, accent, edit, re
           <div><dt>{t('Вес')}:</dt><dd>{item.massKg === undefined ? '—' : `${new Intl.NumberFormat().format(item.massKg)} ${t('кг')}`}</dd></div>
           <div><dt>{t('Требуемый навык')}:</dt><dd>{item.requiredSkill || t('Не требуется')}</dd></div>
         </dl>
-        {item.damageFormula && <ItemDamage key={JSON.stringify([item.id, item.damageFormula, ownerStrength])} formula={item.damageFormula} ownerStrength={ownerStrength} />}
+        {item.damageFormula && <ItemDamage key={JSON.stringify([item.id, item.damageFormula, ownerScores])} formula={item.damageFormula} ownerScores={ownerScores} />}
       </div>
     </div>
     {item.summary && <p className="item-reference-flavor"><WikiText text={item.summary} /></p>}

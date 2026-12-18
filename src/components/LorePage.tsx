@@ -208,7 +208,7 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
         if (section === 'spells' && editing && editing !== name) next = updateLoreSpellLinks(next, editing, name)
         const damageFormula = read('spell-damage')
         if (damageFormula && !parseDamageFormula(damageFormula)) {
-          setError(t('Проверьте формулу урона. Пример: 1d8 + СИЛ + 5'))
+          setError(t('Проверьте формулу урона. Допустимые характеристики — СИЛ, ЛОВ, ТЕЛ, ИНТ, МДР и ХАР.'))
           return
         }
         const readDuration = (key: string) => read(key)

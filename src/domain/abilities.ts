@@ -1,9 +1,9 @@
 export const abilities = [
-  ['strength', 'Сила'], ['dexterity', 'Ловкость'], ['constitution', 'Телосложение'],
-  ['intelligence', 'Интеллект'], ['wisdom', 'Мудрость'], ['charisma', 'Харизма'],
+  ['strength', 'Сила', 'СИЛ'], ['dexterity', 'Ловкость', 'ЛОВ'], ['constitution', 'Телосложение', 'ТЕЛ'],
+  ['intelligence', 'Интеллект', 'ИНТ'], ['wisdom', 'Мудрость', 'МДР'], ['charisma', 'Харизма', 'ХАР'],
 ] as const
 
-type Ability = typeof abilities[number][0]
+export type Ability = typeof abilities[number][0]
 export type AbilityScores = Partial<Record<Ability, number>>
 
 export function validAbilityScores(value: unknown): value is AbilityScores {

@@ -130,6 +130,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     return () => window.removeEventListener(worldLibraryEvent, refresh)
   }, [])
   const activeItem = currentPaneItem(findPane(layout, activePane))
+  const [plan, setPlan] = useState(false)
   const [documentError, setDocumentError] = useState('')
   const renameForm = useRef<HTMLFormElement>(null)
   const [renaming, setRenaming] = useState<{ key: string; name: string; surname?: string }>()
@@ -547,6 +548,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       setTreeOpen(type !== 'cartographer' || window.innerWidth >= 760)
       openDocument(document, activePane, true)
       form.reset()
+      if (type === 'cartographer') setPlan(false)
       form.hidePopover()
     } catch (issue) {
       setDocumentError(type === 'cartographer' && issue instanceof Error ? issue.message : 'Не удалось сохранить элемент.')
@@ -735,7 +737,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         {option.id === 'cartographer' && <strong>{t('Картограф')}</strong>}
         <label>{t(option.name)}<input name="name" required maxLength={120} autoFocus /></label>
         {option.id === 'cartographer' && <>
-          <label>{t('Тип карты')}<select name="scope" aria-label={t('Тип карты')}>
+          <label>{t('Тип карты')}<select name="scope" aria-label={t('Тип карты')} onChange={event => setPlan(event.target.value === 'location')}>
             {mapScopes.map(([key, title]) => <option key={key} value={key}>{t(title)}</option>)}
           </select></label>
           <div className="atlas-map-dimensions">
@@ -749,10 +751,11 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
               <b>{preset.title}</b><small>{preset.width} × {preset.height}</small>
             </button>)}
           </div>
+          {plan ? <small>{t('Чистый план с сеткой. Дома можно разместить после создания карты.')}</small> :
           <label>{t('Основа карты')}<select name="start">
             <option value="ocean">{t('Чистый океан')}</option>
             <option value="islands">{t('Архипелаг')}</option>
-          </select></label>
+          </select></label>}
         </>}
         <button type="submit">{t(option.id === 'cartographer' ? 'Создать карту' : option.button)}</button>
         <button type="button" popoverTarget={id} popoverTargetAction="hide">{t('Отмена')}</button>

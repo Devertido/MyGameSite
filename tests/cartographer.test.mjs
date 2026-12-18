@@ -29,9 +29,10 @@ test('a quick eraser sweep is one undoable edit and respects hidden layers and s
   }
 })
 
-test('all five mountain styles coexist, survive storage and share the mountain layer', () => {
+test('all six mountain styles coexist, survive storage and share the mountain layer', () => {
   const styles = mountainTypes.map(([id]) => id)
-  assert.equal(new Set(styles).size, 5)
+  assert.equal(new Set(styles).size, 6)
+  assert.ok(styles.includes('hills'))
   const map = styles.reduce((world, mountain) => appendEdit(world, { ...ridge, mountain }),
     createWorldMap('Хребты', 500, 400))
   const [restored] = parseWorldMaps(JSON.stringify([map]))

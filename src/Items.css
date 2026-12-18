@@ -114,7 +114,6 @@
 .reference-section-items .item-reference-card .item-damage output { font-size: 23px; font-weight: bold; }
 .reference-section-items .item-reference-card .item-damage code { color: #b4b5b1; font: 15px Georgia,serif; white-space: normal; }
 .reference-section-items .atlas-reference-open .items-page .item-reference-card .item-damage label { color: #f0e9d6; }
-.reference-section-items .item-reference-card .item-damage input { width: 70px; border: 1px solid #a68e5f; background: #f6e6c5; color: #332719; }
 .reference-section-items .atlas-reference-open .items-page .item-reference-card .item-reference-flavor {
   clear: both;
   margin: 23px 0 17px;
@@ -205,6 +204,26 @@
 }
 .reference-section-items .item-rarity-frame path { fill: none; stroke: currentColor; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
 .reference-section-items .item-rarity-frame path + path { stroke-width: .8px; opacity: .6; }
+
+/* The tab follows the active theme, while the item itself is always printed on parchment. */
+.atlas-home-reference .reference-section-items .items-page-header h1 { color: var(--home-ink); }
+.atlas-home-reference .reference-section-items .items-page-header p { color: var(--home-muted); }
+.atlas-home-reference .reference-section-items .item-rarity-frame { display: none; }
+.atlas-home-reference .item-reference-card .item-reference-intro { padding-top: 1.6rem; }
+.atlas-home-reference .item-reference-card .item-reference-facts { min-width: 0; overflow-wrap: anywhere; }
+.atlas-home-reference .item-reference-card .item-reference-metadata dt { color: #654224; font-weight: bold; }
+.atlas-home-reference .item-reference-card .item-reference-metadata dd,
+.atlas-home-reference .item-reference-card .item-damage label { color: #302317; }
+.atlas-home-reference .item-reference-card .item-damage code { color: #594029; }
+.atlas-home-reference .item-reference-card .item-damage p { display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: baseline; }
+.atlas-home-reference .item-reference-card .item-reference-owner a { color: #22543d; }
+@container (max-width: 640px) {
+  .atlas-home-reference .reference-section-items .items-page-header { background: none; min-height: 0; padding-bottom: .75rem; }
+}
+@container (max-width: 480px) {
+  .atlas-home-reference .reference-section-items .item-reference-intro { grid-template-columns: minmax(0, 1fr); }
+  .atlas-home-reference .reference-section-items .item-reference-art { width: min(100%, 180px); margin-inline: auto; }
+}
 .cabinet-home .reference-section-items .item-reference-art { outline: 1px solid var(--item-accent); outline-offset: -3px; }
 .cabinet-home .reference-section-items .item-reference-card .item-reference-intro { align-items: start; }
 .cabinet-home .reference-section-items .items-directory-panel .items-search > input { padding: 0; background: transparent; border: 0; box-shadow: none; }

@@ -5,6 +5,7 @@ import { t } from '../i18n.ts'
 import { drawRegionLabels, type LabelLayout } from './mapHeraldry.ts'
 import { drawMapLabels } from './mapLettering.ts'
 import { drawPlaces } from './mapSurface.ts'
+import { drawGroundCover } from './mapGroundCover.ts'
 import { drawLocationPin } from './mapArt.ts'
 import { drawFeature, drawParts } from './mapSymbols.ts'
 import { roadLayers, withBridges, type WaterMask } from '../domain/mapRoads.ts'
@@ -158,6 +159,9 @@ export async function exportSvg(map: WorldMap, places: Place[], ground: WaterMas
   } else if (map.layers.land) {
     for (const river of ground.routes) object(river)
   }
+  const cover = layer('vegetation')
+  drawGroundCover(new SvgPen(cover, metrics), map, ground)
+  if (!cover.hasChildNodes()) cover.remove()
   if (map.layers.grid) layer('grid').append(svgElement('path', { d: gridPath(map), fill: 'none', stroke: '#f5ecd955' }))
   for (const feature of roadLayers(withBridges(map, mapFeatures(map), ground))) if (feature.kind !== 'river') object(feature)
   if (map.political && map.layers.borders) groups.get('forest')?.setAttribute('opacity', '0.5')

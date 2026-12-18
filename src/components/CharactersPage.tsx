@@ -3,6 +3,7 @@ import { MagicDetails } from './LoreDetails'
 import { EntryLink, WikiText } from './WikiText'
 import { CharacterEditor } from './CharacterEditor'
 import { t } from '../i18n.ts'
+import { ItemDamage } from './ItemDamage'
 import { AppliedAbilities } from './AbilityPicker'
 import { SpeedValue } from './MovementFields'
 import { AbilityDetails } from './AbilityScores'
@@ -170,10 +171,12 @@ export function CharactersPage({ timeline, save, characterId, familyOpen, onOpen
                 </details>}
                 <details className="character-fold character-spells"><summary>{t('Заклинания')}</summary>
                   {spells.length ? <ul>{spells.map(name => {
-                    const image = timeline.lore?.spellDetails?.find(spell => spell.name === name)?.image
+                    const spell = timeline.lore?.spellDetails?.find(entry => entry.name === name)
                     return <li key={name}><EntryLink href={'#lore?section=spells&entry=' + encodeURIComponent(name)}>
-                      {image && <img className="power-list-icon" src={image} alt="" />}{name}
-                    </EntryLink></li>
+                      {spell?.image && <img className="power-list-icon" src={spell.image} alt="" />}{name}
+                    </EntryLink>
+                    {spell?.damageFormula && <ItemDamage formula={spell.damageFormula} ownerScores={effects.scores} />}
+                    </li>
                   })}</ul> : <p>{t('Заклинания пока не указаны.')}</p>}
                 </details>
                 <details className="character-fold character-powers" open><summary>{t('Способности')}</summary>{effects.powers.length ? <AppliedAbilities effects={effects} /> : <p>{t('Способности пока не добавлены.')}</p>}</details>

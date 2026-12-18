@@ -558,6 +558,30 @@ test('Damage range follows dice, signs and operator precedence', () => {
   }
 })
 
+test('Damage formulas use each named ability and only request missing scores once', () => {
+  const scores = { strength: 3, dexterity: 12, constitution: 14, intelligence: 16, wisdom: 8, charisma: 10 }
+  for (const [short, value] of Object.entries({ СИЛ: 3, ЛОВ: 12, ТЕЛ: 14, ИНТ: 16, МДР: 8, ХАР: 10 })) {
+    assert.deepEqual(damageRange('1d8+' + short, scores), [1 + value, 8 + value], short)
+  }
+  const roll = parseDamageFormula('1d8 + (инт + МДР) / 2 + INT')
+  assert.deepEqual(roll.abilities, ['intelligence', 'wisdom'])
+  assert.deepEqual(damageRange(roll, scores), [29, 36])
+  assert.equal(damageRange(roll, { intelligence: 16 }), undefined)
+  assert.equal(damageRange('1d8+ИНТ', 16), undefined)
+  assert.deepEqual(damageRange('1d8+ИНТ', { intelligence: 0 }), [1, 8])
+  assert.deepEqual(damageRange('МУД + Мудрость + WIS', scores), [24, 24])
+  assert.equal(parseDamageFormula('1d8 + ИНТТ'), undefined)
+  assert.equal(damageRange('1d8 / ЛОВ', { dexterity: 0 }), undefined)
+})
+
+test('Damage uses the final scores with both race and ability effects', () => {
+  const lore = { abilityDetails: [{ name: 'Взор', statBonuses: { intelligence: 2 } }] }
+  const race = { abilityBonuses: { intelligence: 1 }, abilityPenalties: { charisma: 2 } }
+  const { scores } = appliedAbilityEffects(lore, ['Взор'], { intelligence: 13, charisma: 9 }, race)
+  assert.deepEqual(damageRange('1d8 + ИНТ', scores), [17, 24])
+  assert.deepEqual(damageRange('ХАР + 2d6', scores), [9, 19])
+})
+
 test('Wiki links resolve titles and aliases, show summaries and preserve unknown links', () => {
   const index = wikiIndex({
     characters: [{ id: 'a', name: 'Иван', surname: 'Морозов', description: 'Правит [[Дорэн|городом]].' }],

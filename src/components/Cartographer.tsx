@@ -11,6 +11,7 @@ import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
 import { WikiCardPreview } from './WikiCardPreview'
 import { drawObjects, drawPlaces, mapPng, mapTexture, palettes, renderTerrain } from './mapSurface'
+import { drawGroundCover } from './mapGroundCover'
 import { maxPlaceSize, minPlaceSize, movePlace, placeCenterY, placeSize, resizedPlace, resizeFromCorner } from '../domain/mapPlaces'
 import { drawStroke } from './mapArt'
 import { areaPath, biomeColor } from './mapLandscape'
@@ -26,7 +27,8 @@ import { drawFeature } from './mapSymbols'
 import { drawMapLabels, hitLabel, type LabelBox } from './mapLettering'
 import { LabelEditor, NameLayers, VisibilityIcon } from './MapNames'
 import { loadAssets } from './mapStamps'
-import { biomes, isProvince, stampById, type AreaStroke, type Biome, type Region, type RegionFill } from '../domain/mapCatalog'
+import { MapCoastImport } from './MapCoastImport'
+import { biomes, isProvince, planHouse, plants, type Plant, stampById, type AreaStroke, type Biome, type Region, type RegionFill } from '../domain/mapCatalog'
 import { BiomePicker, LibraryPicker, MountainPicker, RegionPicker, StampIcon } from './MapPalettes'
 import { forestArtwork } from './mapForests'
 import { exportSvg, placeImage, SvgPen } from './mapVector'
@@ -39,9 +41,12 @@ const icons = {
   nodes: 'M3 15h5v5H3zM10 3h5v5h-5zM17 14h5v5h-5zM6 15l5-7m3 0 5 6',
   eraser: 'M3 13 13 3a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3L11 21H8l-5-5a2 2 0 0 1 0-3ZM7 9l8 8M10 21h11',
   label: 'M4 7V4h16v3M12 4v16M8 20h8',
+  vegetation: 'M2 20h20M6 20Q6 13 2 9Q9 10 11 20Q10 9 7 4Q14 6 14 20Q15 9 22 7Q18 13 18 20',
   biome: 'M4 17Q0 5 20 3Q22 23 6 19M3 22L16 9M9 16l-1-5m4 2h5',
   stamp: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3Zm14.5-1 4.5 4.5-4.5 4.5-4.5-4.5Z',
   territory: 'M5 22V3M5 4Q9 1 13 4T21 4V15Q17 18 13 15T5 15',
+  house: 'M2 11 12 2l10 9M5 8v13h14V8M10 21v-8h4v8',
+  upload: 'M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5',
   location: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
   select: 'M4 3l16 9-7 1.5L10 21Z',
   land: 'M2 16l5-6 4 1 5-7 6 12ZM2 20q2 2 5 0t5 0 5 0 5 0',
@@ -72,14 +77,14 @@ function Icon({ name }: { name: keyof typeof icons }) {
 }
 
 const tools = [['select', 'Выбор'], ['hand', 'Перемещение'], ['land', 'Суша'], ['water', 'Вода'],
-  ...featureTools, ['location', 'Добавить локацию'], ['label', 'Названия'], ['eraser', 'Ластик'], ['biome', 'Биомы'], ['territory', 'Территории']] as const
+  ...featureTools, ['location', 'Добавить локацию'], ['label', 'Названия'], ['eraser', 'Ластик'], ['biome', 'Биомы'], ['vegetation', 'Низкая растительность'], ['territory', 'Территории']] as const
 const eraserModes = [
   ['objects', 'Объекты и линии'], ...mapLayers.filter(([id]) => !['coast', 'grid', 'ocean', 'borders', 'provinces'].includes(id)),
   ['water', 'Вода'], ['territory', 'Территории'], ['label', 'Названия'],
 ] as const
 type EraserMode = typeof eraserModes[number][0]
 type Tool = typeof tools[number][0]
-type Palette = false | 'biome' | 'territory' | 'stamp' | 'mountain' | 'forest' | 'label' | 'eraser' | 'road' | 'location'
+type Palette = false | 'biome' | 'vegetation' | 'territory' | 'stamp' | 'mountain' | 'forest' | 'label' | 'eraser' | 'road' | 'location'
 type Paint = BrushStroke | FeatureStroke | AreaStroke
 const lineTool = (kind: Tool) => kind === 'road' || kind === 'river'
 const toolName = (kind: Tool) => t(tools.find(([id]) => id === kind)![1])
@@ -88,7 +93,7 @@ const fit = { zoom: 1, x: .5, y: .5 }
 
 // River mouths, unlike stamps, are composited with the actual shoreline.
 function sameTerrain(a: WorldMap, b: WorldMap) {
-  if (a.width !== b.width || a.height !== b.height || a.style !== b.style ||
+  if (a.width !== b.width || a.height !== b.height || a.style !== b.style || a.scope !== b.scope ||
     a.political !== b.political || a.layers.river !== b.layers.river || a.layers.biomes !== b.layers.biomes ||
     a.layers.borders !== b.layers.borders || a.layers.provinces !== b.layers.provinces ||
     a.layers.land !== b.layers.land || a.layers.ocean !== b.layers.ocean ||
@@ -96,7 +101,7 @@ function sameTerrain(a: WorldMap, b: WorldMap) {
   const terrain = (map: WorldMap, i: number) => {
     if (i >= map.cursor) return
     const edit = map.edits[i]
-    if (['land', 'water', 'islands', 'biome', 'region', 'retire', 'territory', 'river'].includes(edit.kind)) return edit
+    if (['land', 'water', 'islands', 'plain', 'coastline', 'biome', 'region', 'retire', 'territory', 'river'].includes(edit.kind)) return edit
     if ((edit.kind === 'adjust' || edit.kind === 'erase') && map.edits[edit.target].kind === 'river') return edit
     if (edit.kind === 'eraseGroup' && edit.targets.some(id => map.edits[id].kind === 'river')) return edit
   }
@@ -143,6 +148,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   const root = useRef<HTMLElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const surface = useRef<HTMLCanvasElement>(null)
+  const cover = useRef<SVGGElement>(null)
   const ground = useRef<ReturnType<typeof renderTerrain> | undefined>(undefined)
   const previousTerrain = useRef<{ map: WorldMap; skipRiver?: number } | undefined>(undefined)
   const maskRef = useRef<HTMLCanvasElement | null>(null)
@@ -152,7 +158,9 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   const navigator = useRef<HTMLCanvasElement>(null)
   const options = useRef<HTMLElement>(null)
   const gesture = useRef<Gesture | null>(null)
-  const [tool, setTool] = useState<Tool>('land')
+  const plan = map.scope === 'location'
+  const [importing, setImporting] = useState(false)
+  const [tool, setTool] = useState<Tool>(plan ? 'select' : 'land')
   const [eraser, setEraser] = useState<EraserMode>('objects')
   const [palette, setPalette] = useState<Palette>(false)
   const [stamp, setStamp] = useState('')
@@ -168,6 +176,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   const [spline, setSpline] = useState(false)
   const [roadPoints, setRoadPoints] = useState<number[]>([])
   const [waterMask, setWaterMask] = useState<ReturnType<typeof renderTerrain>>()
+  const [plant, setPlant] = useState<Plant | ''>('grass')
   const [biome, setBiome] = useState<Biome | ''>('meadow')
   const [region, setRegion] = useState('')
   const [outline, setOutline] = useState(false)
@@ -177,7 +186,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   const [drawing, setDrawing] = useState(false)
   const short = Math.min(map.width, map.height)
   const [sizes, setSizes] = useState(() => ({
-    terrain: 50, eraser: Math.round(short / 22), mountain: Math.round(short * .095), forest: Math.round(short * .088),
+    terrain: 50, vegetation: 50, eraser: Math.round(short / 22), mountain: Math.round(short * .095), forest: Math.round(short * .088),
     biome: Math.min(1024, Math.round(short / 6)), territory: Math.min(1024, Math.round(short / 7)), stamp: Math.round(short * .1),
     road: Math.max(3, Math.round(short * .009)), river: Math.max(3, Math.round(short * .011)),
     city: Math.round(short * .104), village: Math.round(short * .077), castle: Math.round(short * .098),
@@ -291,7 +300,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   const bounds = active && featureBounds(active)
   const margin = active ? active.size * .53 * scale + 5 : 0
   const sizeTool = palette === 'eraser' || palette === 'forest' || palette === 'road' ? palette : tool
-  const sizeKey = isFeatureTool(sizeTool) || sizeTool === 'biome' || sizeTool === 'territory' || sizeTool === 'eraser' ? sizeTool : 'terrain'
+  const sizeKey = isFeatureTool(sizeTool) || sizeTool === 'biome' || sizeTool === 'vegetation' || sizeTool === 'territory' || sizeTool === 'eraser' ? sizeTool : 'terrain'
   const brush = sizes[sizeKey]
   const sizeTitle = t(sizeTool === 'river' ? 'Ширина устья' : sizeTool === 'road' ? 'Ширина линии' : isFeatureTool(sizeTool) && sizeTool !== 'forest' ? 'Размер объекта' : 'Размер кисти')
   const maxSize = Math.min(1024, Math.round(short * (lineTool(sizeTool) ? .06 : isFeatureTool(sizeTool) ? .35 : .5)))
@@ -302,6 +311,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   const territoriesHidden = !map.political || !map.layers.land || !(map.layers.borders || map.layers.provinces)
   const eraserBlocked = eraserTerrain ? map.locked || !map.layers.land
     : eraser === 'territory' ? territoriesHidden
+    : eraser === 'vegetation' ? !map.layers.land || !map.layers.vegetation
     : eraser === 'biomes' ? !map.layers.land || !map.layers.biomes
     : eraser === 'label' ? ![...names.layers.values()].some(layer => layer.visible)
     : eraser !== 'objects' && !map.layers[eraser]
@@ -311,16 +321,18 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     : eraser === 'water' ? 'Стирайте воду, чтобы вернуть сушу.'
     : eraser === 'label' ? 'Нажмите на название, чтобы убрать его с карты.'
     : eraser === 'places' ? 'Нажмите на метку. Карточка локации останется в справочнике.'
-    : eraser === 'biomes' || eraser === 'territory' ? 'Проведите кистью по области, которую нужно очистить.'
+    : eraser === 'biomes' || eraser === 'vegetation' || eraser === 'territory' ? 'Проведите кистью по области, которую нужно очистить.'
     : 'Объекты и штрихи удаляются целиком. Одно движение можно отменить за один шаг.'
   const blocked = tool === 'eraser' ? eraserBlocked : tool === 'forest' ? !map.layers.forest || !map.layers.land
     : isFeatureTool(tool) ? !map.layers[featureLayer(tool)]
     : tool === 'label' ? !currentLayer?.visible
+    : tool === 'vegetation' ? !map.layers.land || !map.layers.vegetation
     : tool === 'biome' ? !map.layers.land || !map.layers.biomes
     : tool === 'territory' ? territoriesHidden || (!!fill?.owner && !map.layers.provinces) ||
       (currentRegion ? !map.layers[isProvince(currentRegion) ? 'provinces' : 'borders'] : !!region)
     : (tool === 'land' || tool === 'water') && (map.locked || !map.layers.land)
   const toolLabel = tool === 'biome' ? t(biome ? biomes.find(([id]) => id === biome)![1] : 'Стереть биом')
+    : tool === 'vegetation' ? t(plants.find(([id]) => id === plant)?.[1] ?? 'Стереть растительность')
     : tool === 'label' && currentLayer ? t('Названия') + ' · ' + currentLayer.name
     : tool === 'mountain' ? t(mountainTypes.find(([id]) => id === mountain)![1])
     : tool === 'territory' ? fill ? t('Заливка') : currentRegion?.name ?? t(region ? 'Выберите территорию' : 'Стереть территорию')
@@ -408,7 +420,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   useLayoutEffect(() => {
     const previous = previousTerrain.current
     if (!previous || previous.skipRiver !== skipRiver || !sameTerrain(previous.map, map)) {
-      ground.current = renderTerrain(surface.current!, { ...map, layers: { ...map.layers, grid: false } }, texture, skipRiver)
+      ground.current = renderTerrain(surface.current!, map, texture, skipRiver)
       const { land } = ground.current
       setWaterMask(ground.current)
       const mask = maskRef.current ??= document.createElement('canvas')
@@ -421,6 +433,12 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     }
     previousTerrain.current = { map, skipRiver }
   }, [map, texture, skipRiver])
+
+  useLayoutEffect(() => {
+    const group = cover.current!
+    group.replaceChildren()
+    drawGroundCover(new SvgPen(group, metrics), map, ground.current!)
+  }, [map, metrics, skipRiver])
 
   useLayoutEffect(() => {
     if (!emblems.assets?.length) return
@@ -449,6 +467,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     overview.setTransform(mini.width / width, 0, 0, mini.height / height, 0, 0)
     overview.clearRect(0, 0, width, height)
     overview.drawImage(surface.current!, 0, 0, width, height)
+    drawGroundCover(overview, map, ground.current!)
     drawObjects(overview, features, map, images, terrain)
     drawRegionLabels(overview, map, ownership, images)
     drawMapLabels(overview, map, visibleLabels(names), ground.current?.routes)
@@ -494,7 +513,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     if (tool !== 'eraser') {
       const last = map.edits[map.cursor - 1]
       setEraser(last?.kind === tool && (tool === 'land' || tool === 'water' || tool === 'territory' || tool === 'label')
-        ? tool : tool === 'biome' ? 'biomes' : 'objects')
+        ? tool : tool === 'biome' ? 'biomes' : tool === 'vegetation' ? 'vegetation' : 'objects')
     }
     if (showPanel) chooseTool('eraser')
     else togglePalette('eraser')
@@ -765,11 +784,12 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     coords.push(p.x, p.y)
     const ctx = preview.current!.getContext('2d')!
     ctx.setTransform(texture.width / width, 0, 0, texture.height / height, 0, 0)
-    if (stroke.kind === 'biome' || stroke.kind === 'territory') {
+    if (stroke.kind === 'biome' || stroke.kind === 'vegetation' || stroke.kind === 'territory') {
       ctx.clearRect(0, 0, width, height)
       ctx.save()
       ctx.globalAlpha = .68
-      ctx.fillStyle = ctx.strokeStyle = (stroke.kind === 'biome' ? biomeColor(stroke.biome) : stroke.region ? currentRegion?.color : undefined) ?? '#fff8d9'
+      ctx.fillStyle = ctx.strokeStyle = (stroke.kind === 'biome' ? biomeColor(stroke.biome)
+        : stroke.kind === 'vegetation' ? plants.find(([id]) => id === stroke.plant)?.[2] : stroke.region ? currentRegion?.color : undefined) ?? '#fff8d9'
       areaPath(ctx, stroke, texture.minStroke)
       ctx.globalAlpha = 1
       ctx.globalCompositeOperation = 'destination-in'
@@ -896,8 +916,9 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         const key = eraser === 'label' ? hitLabel(labelBoxes.current, p, 3 / scale)?.label.key : place?.key
         if (!key) return
         gesture.current = { ...base, kind: 'unpin', edit: { kind: eraser === 'label' ? 'removeLabel' : 'remove', key } }
-      } else if (eraser === 'land' || eraser === 'water' || eraser === 'biomes' || eraser === 'territory') {
+      } else if (eraser === 'land' || eraser === 'water' || eraser === 'biomes' || eraser === 'vegetation' || eraser === 'territory') {
         const stroke: Paint = eraser === 'biomes' ? { kind: 'biome', biome: '', size: brush, points: [] }
+          : eraser === 'vegetation' ? { kind: 'vegetation', plant: '', size: brush, points: [] }
           : eraser === 'territory' ? { kind: 'territory', region: '', layer: eraseLayer(p), size: brush, points: [] }
           : { kind: eraser === 'land' ? 'water' : 'land', size: brush, points: [] }
         gesture.current = { ...base, kind: 'paint', stroke }
@@ -950,6 +971,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     } else if (tool !== 'select' && tool !== 'label' && tool !== 'eraser' && target === surface.current && !blocked) {
       const baseStroke = { size: brush, points: [] }
       const stroke: Paint = tool === 'biome' ? { ...baseStroke, kind: tool, biome }
+        : tool === 'vegetation' ? { ...baseStroke, kind: tool, plant }
         : tool === 'road' ? { ...baseStroke, kind: tool, surface: surfaceType }
         : tool === 'mountain' ? { ...baseStroke, kind: tool, mountain }
         : tool === 'forest' ? { ...baseStroke, kind: tool, closed: forestArea, forest, density, treeSize }
@@ -1250,6 +1272,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
           <canvas ref={surface} />
           <svg viewBox={'0 0 ' + width + ' ' + height} className="cartographer-symbols"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <g ref={cover} data-layer="vegetation" />
             {map.layers.grid && <MapGrid width={width} height={height} />}
             <MapObjects map={map} features={features} dragged={draftRoad ?? (draggedRoad ? undefined : dragged)} metrics={metrics} terrain={terrain} />
             {widthPoint && <circle cx={widthPoint.x} cy={widthPoint.y} r={6 / scale} strokeWidth={2 / scale} fill="#ffcc61" stroke="#332411" />}
@@ -1367,13 +1390,16 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
           : <p>{t('Карточка не привязана.')}</p>}
       </aside>}
       {!viewing && <div className="cartographer-tools" inert={!!editingLabel} role="group" aria-label={t('Инструменты карты')}>
-        {tools.map(([id, title]) => isStamp(id) || id === 'biome' || id === 'territory' ? null : <button key={id} type="button" title={t(title)} aria-label={t(title)}
+        {tools.map(([id, title]) => plan && id === 'mountain' ?
+          <button key="house" type="button" title={t(planHouse.name)} aria-label={t(planHouse.name)}
+            aria-pressed={tool === 'stamp' && stamp === planHouse.id} onClick={() => pickStamp(planHouse.id)}><Icon name="house" /></button>
+          : isStamp(id) || id === 'biome' || id === 'vegetation' || id === 'territory' ? null : <button key={id} type="button" title={t(title)} aria-label={t(title)}
           aria-expanded={id === 'location' || ((id === 'mountain' || id === 'forest' || id === 'label' || id === 'road' || id === 'eraser') && !showPanel) ? palette === id : undefined}
           aria-pressed={tool === id} onClick={() => id === 'location' ? addLocation() : id === 'eraser' ? chooseEraser()
             : (id === 'mountain' || id === 'forest' || id === 'label' || id === 'road') && !showPanel ? togglePalette(id) : chooseTool(id)}>
           {id === 'hand' ? <StudyIcon name="hand" /> : <Icon name={id} />}
         </button>)}
-        {(['biome', 'stamp', 'territory'] as const).map(id =>
+        {(['biome', 'vegetation', 'stamp', 'territory'] as const).map(id =>
           <button key={id} type="button" title={toolName(id)} aria-label={toolName(id)} aria-expanded={palette === id}
             aria-pressed={tool === id || (id === 'stamp' && isBuilding(tool))} onClick={() => togglePalette(id)}><Icon name={id} /></button>)}
       </div>}
@@ -1408,12 +1434,25 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
           setMountain(id)
           chooseTool('mountain')
         }} />}
+        {palette === 'vegetation' && <>
+          <div className="map-biomes">
+            {plants.map(([id, title, color]) => <button key={id} type="button" aria-pressed={plant === id && tool === 'vegetation'}
+              onClick={() => {
+                if (!map.layers.vegetation && !save({ ...map, layers: { ...map.layers, vegetation: true } })) return
+                setPlant(id)
+                chooseTool('vegetation')
+              }}><i style={{ backgroundColor: color }} />{t(title)}</button>)}
+          </div>
+          <button className="map-wide" type="button" disabled={!map.layers.vegetation}
+            onClick={() => { setPlant(''); chooseTool('vegetation') }}>{t('Стереть растительность')}</button>
+          <p>{t('Проведите кистью по суше. Биом под растительностью сохранится.')}</p>
+        </>}
         {palette === 'biome' && <BiomePicker value={tool === 'biome' ? biome : undefined} select={id => {
           if (!map.layers.biomes && !save({ ...map, layers: { ...map.layers, biomes: true } })) return
           setBiome(id)
           chooseTool('biome')
         }} />}
-        {palette === 'stamp' && <LibraryPicker theme={map.style} assets={map.assets} selected={isBuilding(tool) ? tool : stamp}
+        {palette === 'stamp' && <LibraryPicker plan={plan} theme={map.style} assets={map.assets} selected={isBuilding(tool) ? tool : stamp}
           chooseBuilding={chooseTool}
           choose={pickStamp} report={setError} upload={asset => pickStamp(asset.id, { ...map, assets: [...(map.assets ?? []), asset] })} />}
         {palette === 'territory' && <RegionPicker regions={regions} value={tool === 'territory' ? region : undefined}
@@ -1583,7 +1622,9 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
       <h2>{map.name}</h2>
       {emblems.failed && <p role="alert">{t('Не удалось загрузить герб. Показан обычный щит.')}</p>}
       <select className="cartographer-scope" aria-label={t('Тип карты')} title={t('Тип карты')}
-        value={map.scope ?? 'world'} onChange={event => save({ ...map, scope: event.target.value as MapScope })}>
+        value={map.scope ?? 'world'} onChange={event => {
+          if (save({ ...map, scope: event.target.value as MapScope })) chooseTool('select')
+        }}>
         {mapScopes.map(([key, title]) => <option key={key} value={key}>{t(title)}</option>)}
       </select>
       <button type="button" className="cartographer-navigator" aria-label={t('Обзор карты')}
@@ -1598,6 +1639,16 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         <i style={{ left: -left / w * 100 + '%', top: -top / h * 100 + '%',
           width: area.width / w * 100 + '%', height: area.height / h * 100 + '%' }} />
       </button>
+      {plan && <div className="map-plan-tools">
+        <button type="button" onClick={() => pickStamp(planHouse.id)}><Icon name="house" />{t('Поставить дом')}</button>
+        <button type="button" title={t('Заменить рельеф сплошной сушей, сохранив объекты')} disabled={map.locked || !map.layers.land}
+          onClick={() => {
+            if (save(appendEdit(map, { kind: 'plain' }))) chooseTool('select')
+          }}>{t('Сплошная суша')}</button>
+      </div>}
+      <button type="button" className="map-import-open" disabled={map.locked || !map.layers.land}
+        title={t(map.locked ? 'Рельеф заблокирован' : !map.layers.land ? 'Слой суши скрыт' : 'Импорт границ суши')}
+        onClick={() => { setError(''); setImporting(true) }}><Icon name="upload" />{t('Импорт границ суши')}</button>
       {showPanel && tool === 'road' && roadOptions}
       {showPanel && tool === 'forest' && forestOptions}
       {showPanel && tool === 'mountain' && <>
@@ -1608,10 +1659,10 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
       {tool === 'mountain' && <p className="cartographer-tool-hint">{t(ridgeSpline
         ? 'Ставьте точки щелчками. Нажмите Enter, выберите точку и настройте толщину хребта.'
         : 'Нажмите для одной вершины или проведите линию хребта. Форму можно изменить через «Выбор» → «Контур».')}</p>}
-      {(tool === 'biome' || tool === 'territory' || tool === 'stamp') &&
+      {(tool === 'biome' || tool === 'vegetation' || tool === 'territory' || tool === 'stamp') &&
         <button type="button" className="map-current" onClick={() => togglePalette(tool)}>
           {tool === 'stamp' ? <StampIcon kind="stamp" stamp={stamp} assets={map.assets} theme={map.style} />
-            : <i style={{ backgroundColor: tool === 'biome' ? biomeColor(biome) : fill?.color ?? currentRegion?.color }} />}
+            : <i style={{ backgroundColor: tool === 'biome' ? biomeColor(biome) : tool === 'vegetation' ? plants.find(([id]) => id === plant)?.[2] : fill?.color ?? currentRegion?.color }} />}
           <span>{toolLabel}</span>⌄
         </button>}
       {tool === 'eraser' && showPanel && eraserControls}
@@ -1641,7 +1692,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         aria-pressed={layerVisible(id)} onClick={() => toggleLayer(id)}>
         <VisibilityIcon visible={layerVisible(id)} />
         {id === 'provinces' || id === 'borders' ? <Icon name={id === 'borders' ? 'territory' : 'layers'} />
-          : id === 'biomes' ? <Icon name="biome" /> : id === 'structures' || isFeatureTool(id) ? <Icon name={id} /> : id === 'places' ? <Icon name="location" /> : id === 'grid' ? <StudyIcon name="grid" />
+          : id === 'vegetation' ? <Icon name="vegetation" /> : id === 'biomes' ? <Icon name="biome" /> : id === 'structures' || isFeatureTool(id) ? <Icon name={id} /> : id === 'places' ? <Icon name="location" /> : id === 'grid' ? <StudyIcon name="grid" />
           : <i style={{ backgroundColor: palettes[map.style][id === 'land' ? 4 : id === 'coast' ? 3 : 0] }} />}
         {t(title)}
       </button>)}
@@ -1664,7 +1715,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         : tool === 'eraser' ? toolLabel + ' · ' + (blocked ? t(eraserHint) : eraserName)
         : tool === 'location' ? t('Нажмите на карту, чтобы разместить локацию.')
         : fill && point && !blocked ? [toolLabel, regionAt(ownership, map, point)?.name].filter(Boolean).join(' · ')
-        : isFeatureTool(tool) || tool === 'territory' || tool === 'biome' || tool === 'label' ? toolLabel + (blocked ? ' · ' + t('Слой скрыт') : '')
+        : isFeatureTool(tool) || tool === 'territory' || tool === 'biome' || tool === 'vegetation' || tool === 'label' ? toolLabel + (blocked ? ' · ' + t('Слой скрыт') : '')
         : t(map.locked ? 'Рельеф заблокирован' : !map.layers.land ? 'Слой суши скрыт'
           : tool === 'land' ? 'Кисть суши' : 'Кисть воды')}</span>
       <button type="button" aria-label={t('Уменьшить масштаб')} disabled={view.zoom <= .5} onClick={() => zoomAt(.8)}>−</button>
@@ -1672,6 +1723,10 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
       <button type="button" aria-label={t('Увеличить масштаб')} disabled={view.zoom >= 20} onClick={() => zoomAt(1.25)}>+</button>
       <button type="button" title={t('Вписать карту')} aria-label={t('Вписать карту')} onClick={() => setView(fit)}><Icon name="fit" /></button>
     </div>
+    {importing && <MapCoastImport width={map.width} height={map.height} error={error}
+      close={() => { setImporting(false); setError('') }} apply={coast => {
+        if (save(appendEdit(map, coast))) { setImporting(false); chooseTool('select') }
+      }} />}
     {editingLabel && <LabelEditor state={names} map={map} draft={editingLabel} change={setEditingLabel}
       canBind={features.some(f => f.kind === 'river')} toggleBinding={toggleBinding}
       error={error} commit={commitName} close={() => { setEditingLabel(undefined); setError('') }} />}

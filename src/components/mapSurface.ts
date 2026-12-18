@@ -1,4 +1,6 @@
 import { mapFeatures, type MapFeature, type MapSize, type MapStyle, type Place, type WorldMap } from '../domain/cartographer.ts'
+import { paintCoast } from '../domain/mapCoast.ts'
+import { drawGroundCover } from './mapGroundCover.ts'
 import type { ForestTerrain } from './mapForests.ts'
 import { drawFeature, drawParts } from './mapSymbols.ts'
 import { placeCenterY, placeSize } from '../domain/mapPlaces.ts'
@@ -142,8 +144,20 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
   ctx.save()
   ctx.scale(width / map.width, height / map.height)
   const fineSize = Math.min(map.width, map.height) / 30
-  let firstFine = -1
+  const land = new Uint8Array(width * height)
+  let base = -1
   if (map.layers.land) {
+    for (let i = map.cursor - 1; i >= 0; i--) {
+      const edit = map.edits[i]
+      if (edit.kind !== 'plain' && edit.kind !== 'coastline') continue
+      if (edit.kind === 'plain') land.fill(1)
+      else paintCoast(land, width, edit)
+      base = i
+      break
+    }
+  }
+  let firstFine = base >= 0 && base + 1 < map.cursor ? base + 1 : -1
+  if (map.layers.land && base < 0) {
     for (let i = 0; i < map.cursor; i++) {
       const edit = map.edits[i]
       if (edit.kind === 'islands') islands(ctx, map.width, map.height)
@@ -158,9 +172,8 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
     }
   }
   ctx.restore()
-  const land = new Uint8Array(width * height)
   // Include neighbouring rows so a displaced coastline crosses bands without seams.
-  if (map.layers.land && map.cursor) for (let top = 0; top < height; top += rows) {
+  if (map.layers.land && base < 0 && map.cursor) for (let top = 0; top < height; top += rows) {
     const from = Math.max(0, top - padding), end = Math.min(height, top + rows)
     const pixels = ctx.getImageData(0, from, width, Math.min(height, end + padding) - from).data
     const dx = texture.dx(top), dy = texture.dy(top)
@@ -181,7 +194,7 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
     for (let i = firstFine; i < map.cursor; i++) {
       const edit = map.edits[i]
       if (edit.kind !== 'land' && edit.kind !== 'water') continue
-      ctx.globalCompositeOperation = edit.size < fineSize ? 'source-over' : 'destination-out'
+      ctx.globalCompositeOperation = base >= 0 || edit.size < fineSize ? 'source-over' : 'destination-out'
       ctx.fillStyle = ctx.strokeStyle = edit.kind === 'land' ? 'white' : 'black'
       drawStroke(ctx, edit, texture.minStroke)
     }
@@ -250,8 +263,8 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
     ctx.putImageData(image, 0, top)
   }
   ctx.scale(width / map.width, height / map.height)
-  if (map.layers.grid) drawGrid(ctx, map)
-  return { width, height, land, dry: dry || land, labels: ground.labels, routes: ground.routes, biomeGrid: ground.biomeGrid }
+  const terrain = { width, height, land, dry: dry || land, labels: ground.labels, routes: ground.routes, biomeGrid: ground.biomeGrid }
+  return terrain
 }
 
 function drawGrid(ctx: Context, map: WorldMap) {
@@ -324,6 +337,8 @@ export async function mapPng(canvas: HTMLCanvasElement | OffscreenCanvas, map: W
   const { labels, routes } = ground
   if (!terrainOnly) {
     const ctx = canvas.getContext('2d') as Context
+    drawGroundCover(ctx, map, ground)
+    if (map.layers.grid) drawGrid(ctx, map)
     const assets = await loadAssets(map.assets)
     try {
       const terrain = { width: map.width, height: map.height, water: ground }

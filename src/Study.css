@@ -406,7 +406,7 @@ svg.rpg-class-icon, .cabinet-home svg.rpg-class-icon { width: 1.25em; height: 1.
 .class-icon-picker button[aria-pressed='true'] { background: #294b32; color: #fff0c7; outline: 2px solid #c18b43; }
 .class-icon-picker button[aria-pressed='true'] .rpg-class-icon { color: #efd08a; }
 .class-icon-picker button .rpg-class-icon { width: 30px; height: 30px; margin: 0; }
-.class-icon-picker small { font: 12px Georgia,serif; }
+.class-icon-picker button small { color: inherit; font: 14px/1.25 Georgia,serif; overflow-wrap: anywhere; max-width: 100%; }
 /* Archive detail columns are sections, just like the adjacent list panel. */
 .atlas-reference-open .archive-directory > section:first-child { box-sizing: border-box; min-width: 0; min-height: 650px; padding: 1.4rem; background: radial-gradient(ellipse at 20% 35%,#fff3d9aa,transparent 70%),linear-gradient(110deg,#dfc395,#f3e3c2 25%,#eddbb8 75%,#d8bb8d); color: #352515; border: 5px double #ad8e59; border-radius: 14px 5px; box-shadow: inset 0 0 22px #8b622733,0 4px 12px #0006; }
 .atlas-reference-open .archive-directory > section:first-child .archive-card { margin: 0; padding: 0; background: transparent; color: #352515; border: 0; box-shadow: none; }

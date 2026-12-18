@@ -46,11 +46,11 @@ export function AbilityDetails({ scores, compact = false }: { scores?: AbilitySc
     <section>
       <h3>{t("Характеристики")}</h3>
       <dl className="ability-grid">
-        {abilities.map(([key, label]) => {
+        {abilities.map(([key, label, short]) => {
           const score = scores[key]
           if (score === undefined) return null
           const modifier = Math.floor((score - 10) / 2)
-          return <div key={key}><dt title={t(label)}>{compact ? t(label).slice(0, 3).toLocaleUpperCase() : t(label)}</dt><dd>{compact ? <><strong>{score}</strong><small>({modifier >= 0 ? '+' : ''}{modifier})</small></> : <>{score} ({modifier >= 0 ? '+' : ''}{modifier})</>}</dd></div>
+          return <div key={key}><dt title={t(label)}>{compact ? t(short) : t(label)}</dt><dd>{compact ? <><strong>{score}</strong><small>({modifier >= 0 ? '+' : ''}{modifier})</small></> : <>{score} ({modifier >= 0 ? '+' : ''}{modifier})</>}</dd></div>
         })}
       </dl>
     </section>

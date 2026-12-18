@@ -39,6 +39,16 @@ function green(ctx: Context, ink: Ink) {
   shape(ctx, 'M-25 31Q-9 26 0 32M15 31Q29 33 36 29M22 24L26 11 30 24ZM29 24L32 16 36 25Z', ink.evergreen)
 }
 
+function hills(ctx: Context, ink: Ink) {
+  shape(ctx, 'M-46 19C-29 15 -28 -16 -9 -18C6 -20 10 -2 19 4Q34 16 46 17Q18 27 -17 24Z', ink.pine, ink.outline, 2)
+  shape(ctx, 'M-42 19C-27 14 -25 -15 -9 -16C-3 -16 1 -12 5 -6C-9 -9 -8 11 -24 15Z', ink.needles)
+  shape(ctx, 'M-17 24C-2 20 4 -6 18 -7C33 -8 30 12 46 19Q23 30 -17 24Z', ink.pine, ink.outline, 2)
+  shape(ctx, 'M-12 23C-1 18 7 -4 18 -5Q25 -6 28 3C15 -4 21 15 3 20Z', ink.needles)
+  shape(ctx, 'M23 1Q27 12 41 19L28 21Z', ink.evergreen)
+  shape(ctx, 'M-30 12Q-21 -6 -14 -9M1 16Q6 8 12 5', '', ink.sun, 2.2)
+  shape(ctx, 'M-35 24l10 1m12 5 18 1m11 -1 10 -2M-8 8l2 4 3 -5M16 15l2 3 2 -6', '', ink.outline, 1.5)
+}
+
 function mesa(ctx: Context, ink: Ink) {
   shape(ctx, 'M-45 27L-34 15 -31 -6 -24 -8 -21 -30 -12 -33 16 -33 23 -29 26 -2 33 2 36 16 46 26 24 28 12 31 -18 30 -25 27Z',
     ink.tile, ink.outline, 2.3)
@@ -64,7 +74,7 @@ function volcano(ctx: Context, ink: Ink, main: boolean) {
   shape(ctx, 'M-3 -16L-7 -2 -12 0 -12 6 -20 11M4 -16L7 -5 12 2', '', ink.sand, 1.7)
 }
 
-const peaks: Record<MountainKind, (ctx: Context, ink: Ink, main: boolean) => void> = { snow: peak, crags, green, mesa, volcano }
+const peaks: Record<MountainKind, (ctx: Context, ink: Ink, main: boolean) => void> = { snow: peak, crags, green, mesa, volcano, hills }
 
 function river(ctx: Context, ink: Ink, feature: MapFeature, terrain?: ForestTerrain) {
   if (feature.points.length < 4) return

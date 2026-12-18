@@ -54,7 +54,7 @@ export function AppliedAbilities({ effects, showStats = false }: {
         {power.image && <img className="power-list-icon" src={power.image} alt="" />}{power.name}
       </EntryLink>
       <AbilityBonuses scores={power.statBonuses} />
-      {power.damageFormula && <ItemDamage formula={power.damageFormula} ownerStrength={effects.scores.strength} />}
+      {power.damageFormula && <ItemDamage formula={power.damageFormula} ownerScores={effects.scores} />}
     </li>)}</ul>
   </section>
 }

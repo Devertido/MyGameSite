@@ -4,6 +4,7 @@ export const biomes = [
   ['meadow', 'Луга', '#85b658'], ['steppe', 'Степи', '#c9ae5c'],
   ['desert', 'Пустыни', '#ebb569'], ['marsh', 'Болота', '#537e68'],
   ['snow', 'Снега', '#e0eff6'], ['lava', 'Вулканические земли', '#875044'],
+  ['hills', 'Холмы', '#95a354'],
 ] as const
 export type Biome = typeof biomes[number][0]
 export const emblems = ['star', 'oak', 'crown', 'sun', 'moon', 'peaks', 'tower', 'wave'] as const
@@ -17,8 +18,11 @@ export function isProvince(region: Region) {
 }
 export type RegionFill = { color: string; owner?: string }
 export type MapAsset = { id: string; name: string; src: string }
+export const plants = [['grass', 'Трава', '#97b754'], ['reeds', 'Камыш', '#418677']] as const
+export type Plant = typeof plants[number][0]
 export type AreaStroke = { size: number; points: number[] } & (
   | { kind: 'biome'; biome: Biome | '' }
+  | { kind: 'vegetation'; plant: Plant | '' }
   | { kind: 'territory'; region: string; outline?: boolean; layer?: 'borders' | 'provinces' }
 )
 export type RegionEdit = Region | { kind: 'retire'; key: string }
@@ -39,4 +43,5 @@ export const catalogGroups = [
 export type CatalogGroup = typeof catalogGroups[number][0]
 export const stampCatalog = catalogGroups.flatMap(([group, , names]) =>
   names.map((name, index) => ({ id: group + '-' + index, group, index, name })))
-export const stampById = new Map(stampCatalog.map(item => [item.id, item]))
+export const planHouse = { id: 'plan-house', group: 'house', index: 0, name: 'Дом на плане' } as const
+export const stampById = new Map([...stampCatalog, planHouse].map(item => [item.id, item]))

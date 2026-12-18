@@ -25,6 +25,25 @@ export function drawRidge(ctx: ArtContext, ink: Ink, feature: MapFeature,
     seed = Math.imul(seed, 1664525) + 1013904223 | 0
     return (seed >>> 0) / 4294967296
   }
+  if (mountain === 'hills') {
+    // Rounded silhouettes follow the ridge without the angular base of rocky peaks.
+    const hills = []
+    for (let i = 0; i <= last;) {
+      const local = ridgeWidthAt(feature, total * i / last)
+      const scale = local * (.75 + .25 * noise()) / 100
+      hills.push({ ...path[i], scale })
+      if (i === last) break
+      i = Math.min(last, i + Math.max(1, Math.round(6 * local / size)))
+    }
+    for (const { x, y, scale } of hills.sort((a, b) => a.y - b.y)) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(scale, scale)
+      detail(ctx, ink, true)
+      ctx.restore()
+    }
+    return true
+  }
   const sections = path.map((p, i) => {
     const local = ridgeWidthAt(feature, total * i / last)
     const a = path[Math.max(0, i - 3)], b = path[Math.min(last, i + 3)]

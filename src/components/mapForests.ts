@@ -20,6 +20,7 @@ const canopies = {
 
 const biomeWoods: Record<Biome, string[]> = {
   meadow: ['#253b1744', '#294324', '#3d612e', '#517b38', '#668e3e', '#95b956', '#c3d978'],
+  hills: ['#2d341544', '#263e22', '#385531', '#4f6c38', '#698643', '#93a95c', '#bfca74'],
   steppe: ['#43280b44', '#514022', '#75602a', '#927636', '#ac8b39', '#c7a858', '#f1d67c'],
   desert: ['#4b230f44', '#603d23', '#87612f', '#a9783c', '#ba9551', '#dfbc6a', '#f8e1a2'],
   marsh: ['#172d2449', '#143832', '#194c3e', '#2b6150', '#3e7764', '#65a180', '#96bb83'],
@@ -27,7 +28,7 @@ const biomeWoods: Record<Biome, string[]> = {
   lava: ['#25131756', '#312027', '#472c2c', '#603832', '#784734', '#ae6042', '#de8f55'],
 }
 
-function noise(x: number, y: number) {
+export function noise(x: number, y: number) {
   let n = Math.imul(x, 73856093) ^ Math.imul(y, 19349663)
   n = Math.imul(n ^ (n >>> 16), 0x45d9f3b)
   return (n ^ (n >>> 16)) >>> 0

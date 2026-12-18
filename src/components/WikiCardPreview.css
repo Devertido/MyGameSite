@@ -1,22 +1,38 @@
 .wiki-mini-preview {
   position: fixed;
   z-index: 10000;
-  width: min(190px, calc(100vw - 24px));
-  height: min(266px, calc(100dvh - 24px));
+  width: min(248px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  scrollbar-width: thin;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px #0005;
   pointer-events: none;
   font: 400 14px/1.25 system-ui, sans-serif;
 }
-.wiki-mini-preview .wall-character-card {
+.wiki-mini-preview .wall-character-card[data-facts=true] {
   box-sizing: border-box;
-  box-shadow: 0 8px 24px #0005;
+  height: auto;
+  grid-template-rows: auto min(188px, 35dvh) auto;
+  overflow: visible;
+}
+.wiki-mini-preview .wall-character-avatar img { object-fit: contain; object-position: center; }
+.wiki-mini-preview .wall-character-card[data-facts=true] .wall-card-summary {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 .wiki-mini-preview .wall-character-card dl {
   grid-template-columns: fit-content(49%) minmax(0, 1fr);
-  gap: 4px 6px;
+  gap: 5px 9px;
+  font-size: 12px;
+  line-height: 1.3;
 }
 .wiki-mini-preview .wall-character-card dl div { display: contents; }
 .wiki-mini-preview .wall-character-card dl :is(dt, dd) {
-  white-space: normal;
+  white-space: pre-wrap;
+  overflow: visible;
+  text-overflow: clip;
   overflow-wrap: anywhere;
 }
 .wiki-mini-preview .wall-character-card dd { text-align: right; }
