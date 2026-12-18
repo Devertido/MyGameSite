@@ -1,7 +1,8 @@
 import { biomes, emblems, isProvince, stampById, type AreaStroke, type MapAsset, type Region, type RegionEdit, type RegionFill } from './mapCatalog.ts'
 import { applyLabelEdit, emptyLabels, isLabelEdit, type LabelEdit } from './mapLabels.ts'
-import { hitPath } from './mapPaths.ts'
+import { course, hitPath, ridgeWidthAt } from './mapPaths.ts'
 import { projectRiver } from './mapRivers.ts'
+import { validTrade } from './trade.ts'
 
 export const mapStyles = [['atlas', 'Атлас'], ['paper', 'Пергамент'], ['frost', 'Иней']] as const
 export const buildingTools = [
@@ -59,12 +60,15 @@ export type MapPoint = { x: number; y: number }
 export type BrushStroke = { kind: 'land' | 'water'; size: number; points: number[] }
 export type FeatureKind = typeof featureTools[number][0]
 export type BuildingKind = typeof buildingTools[number][0]
-type FeatureOptions = { source?: 'first' | 'last'; forest?: ForestKind }
+// Positions and mouth length are percentages measured along the smoothed river.
+export type RiverProfile = { sourceWidth?: number; mouthLength: number; widths: { at: number; width: number }[] }
+type FeatureOptions = { source?: 'first' | 'last'; forest?: ForestKind; profile?: RiverProfile
+  density?: number; treeSize?: number; ridgeWidths?: number[] }
 export type FeatureStroke = FeatureOptions & { kind: FeatureKind; size: number; points: number[]; angle?: number; stamp?: string; mountain?: MountainKind; surface?: RoadType; closed?: boolean; spline?: boolean }
 type Crossing = { road: number; at: number }
 export type MapFeature = FeatureStroke & { id: number; card?: string; reshaped?: boolean; sections?: Paving[]; design?: BridgeType
   crossing?: Crossing; bridgeScale?: number; spans?: { from: number; to: number }[]; roadPass?: 'edge' | 'body'
-  bridges?: BridgeChange[]; riverWidths?: [number, number] }
+  bridges?: BridgeChange[]; riverWidths?: [number, number]; mouth?: number }
 type FeatureChange = FeatureOptions & { kind: 'adjust'; target: number; x: number; y: number; size: number; angle?: number; mountain?: MountainKind; points?: number[] }
   | { kind: 'erase'; target: number }
 // Coordinates and diameters are percentages of the square location icon.
@@ -261,7 +265,15 @@ export function mapFeatures(map: WorldMap): MapFeature[] {
     if (edit.kind === 'stamp') feature.stamp = edit.stamp
     if (edit.kind === 'forest' && edit.closed) feature.closed = true
     if (edit.kind === 'forest' && (change?.forest || edit.forest)) feature.forest = change?.forest ?? edit.forest
-    if (edit.kind === 'river' && change?.source) feature.source = change.source
+    if (edit.kind === 'forest') {
+      if (change?.density || edit.density) feature.density = change?.density ?? edit.density
+      if (change?.treeSize || edit.treeSize) feature.treeSize = change?.treeSize ?? edit.treeSize
+    }
+    if (edit.kind === 'river') {
+      const settings = change ?? edit
+      if (settings.source) feature.source = settings.source
+      if (settings.profile) feature.profile = settings.profile
+    }
     if (edit.kind === 'road') {
       if (edit.spline) feature.reshaped = true
       if (edit.surface) feature.surface = edit.surface
@@ -278,6 +290,8 @@ export function mapFeatures(map: WorldMap): MapFeature[] {
       if (design && design !== 'none' && design !== 'reset') feature.design = design
     }
     if (edit.kind === 'mountain') {
+      if (edit.spline) feature.reshaped = true
+      if (change?.ridgeWidths || edit.ridgeWidths) feature.ridgeWidths = change?.ridgeWidths ?? edit.ridgeWidths
       const mountain = change?.mountain ?? edit.mountain
       if (mountain) feature.mountain = mountain
     }
@@ -297,6 +311,7 @@ export function hitFeature(features: MapFeature[], point: MapPoint, tolerance: n
     if (kind === 'forest' && onLand && !onLand(point)) return false
     if (kind === 'river' && feature.riverWidths) return !!projectRiver(feature, point, tolerance)
     const points = hitPath(feature)
+    const ridge = kind === 'mountain' && feature.ridgeWidths ? course(feature) : undefined
     const radius = size / 2 + tolerance
     if (isStamp(kind) && !feature.crossing) {
       const rad = (angle ?? 0) * Math.PI / 180
@@ -313,7 +328,9 @@ export function hitFeature(features: MapFeature[], point: MapPoint, tolerance: n
       const dy = (points[i + 3] ?? (closed ? points[1] : y)) - y
       if (closed && (y > point.y) !== (y + dy > point.y) && point.x < x + dx * (point.y - y) / dy) inside = !inside
       const t = clamp(((point.x - x) * dx + (point.y - y) * dy) / (dx * dx + dy * dy || 1), 0, 1)
-      if (Math.hypot(x + t * dx - point.x, y + t * dy - point.y) <= radius) return true
+      const reach = ridge && ridge[i / 2] ? tolerance + ridgeWidthAt(feature,
+        ridge[i / 2].distance + t * Math.hypot(dx, dy)) / 2 : radius
+      if (Math.hypot(x + t * dx - point.x, y + t * dy - point.y) <= reach) return true
     }
     return inside
   })
@@ -339,6 +356,15 @@ export function mapPoint(map: WorldMap, rect: Pick<DOMRect, 'left' | 'top' | 'wi
 }
 
 const integer = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max
+function validRiverOptions(edit: FeatureOptions, river: boolean) {
+  if (edit.source !== undefined && (!river || !['first', 'last'].includes(edit.source))) return false
+  const p = edit.profile
+  return p === undefined || (river && !!p && integer(p.mouthLength, 0, 100) &&
+    (p.sourceWidth === undefined || integer(p.sourceWidth, 1, 1024)) &&
+    Array.isArray(p.widths) && p.widths.length <= 99 && p.widths.every((stop, i) =>
+      stop && integer(stop.at, 1, 99 - p.mouthLength) && integer(stop.width, 1, 1024) &&
+      (!i || stop.at > p.widths[i - 1].at)))
+}
 const text = (s: unknown): s is string => typeof s === 'string' && Boolean(s.trim())
 
 function validPlaceKey(key: string) {
@@ -383,6 +409,16 @@ export function validWorldMap(map: WorldMap) {
     }
     if ('surface' in edit && edit.surface !== undefined &&
       (edit.kind !== 'road' || !roadTypes.some(([id]) => id === edit.surface))) return false
+    if ('ridgeWidths' in edit && edit.ridgeWidths !== undefined) {
+      if (!(edit.kind === 'mountain' && edit.spline || edit.kind === 'adjust' && map.edits[edit.target]?.kind === 'mountain') ||
+        !Array.isArray(edit.ridgeWidths) || !edit.points || edit.ridgeWidths.length * 2 !== edit.points.length ||
+        !edit.ridgeWidths.every(n => integer(n, 20, 250))) return false
+    }
+    if (('density' in edit && edit.density !== undefined) || ('treeSize' in edit && edit.treeSize !== undefined)) {
+      if (!(edit.kind === 'forest' || edit.kind === 'adjust' && map.edits[edit.target]?.kind === 'forest') ||
+        (edit.density !== undefined && !integer(edit.density, 1, 100)) ||
+        (edit.treeSize !== undefined && !integer(edit.treeSize, 40, 250))) return false
+    }
     if ('mountain' in edit && edit.mountain !== undefined &&
       (!mountainTypes.some(([id]) => id === edit.mountain) || !(edit.kind === 'mountain' ||
         (edit.kind === 'adjust' && map.edits[edit.target]?.kind === 'mountain')))) return false
@@ -405,6 +441,10 @@ export function validWorldMap(map: WorldMap) {
         if (!regions.has(edit.key)) return false
       } else if (!text(edit.name) || edit.name.length > 60 || !/^#[\da-f]{6}$/i.test(edit.color) ||
         (edit.fontSize !== undefined && !integer(edit.fontSize, 4, 1024)) ||
+        (edit.labelAngle !== undefined && !integer(edit.labelAngle, -90, 90)) ||
+        (edit.labelBend !== undefined && !integer(edit.labelBend, -35, 35)) ||
+        (edit.labelSpan !== undefined && !integer(edit.labelSpan, 10, 100)) ||
+        (edit.trade !== undefined && !validTrade(edit.trade)) ||
         (edit.showShield !== undefined && typeof edit.showShield !== 'boolean') ||
         (edit.localCrest !== undefined && typeof edit.localCrest !== 'boolean') ||
         (edit.organization !== undefined && (!text(edit.organization) || !edit.organization.startsWith('reference:organization:'))) ||
@@ -436,8 +476,7 @@ export function validWorldMap(map: WorldMap) {
     }
     if (edit.kind === 'adjust' || edit.kind === 'erase') {
       if (!integer(edit.target, 0, index - 1) || !isFeatureTool(map.edits[edit.target].kind)) return false
-      if (edit.kind === 'adjust' && edit.source !== undefined &&
-        (map.edits[edit.target].kind !== 'river' || !['first', 'last'].includes(edit.source))) return false
+      if (edit.kind === 'adjust' && !validRiverOptions(edit, map.edits[edit.target].kind === 'river')) return false
       if (edit.kind === 'adjust' && edit.forest !== undefined &&
         (map.edits[edit.target].kind !== 'forest' || !forestTypes.some(([id]) => id === edit.forest))) return false
       if (edit.kind === 'adjust' && edit.points !== undefined) {
@@ -450,7 +489,8 @@ export function validWorldMap(map: WorldMap) {
         integer(edit.x, 0, map.width) && integer(edit.y, 0, map.height))
     }
     const minPoints = edit.kind === 'territory' && edit.outline ? 6 : edit.kind === 'road' || edit.kind === 'river' ? 4 : 2
-    if (edit.kind === 'road' && edit.spline !== undefined && typeof edit.spline !== 'boolean') return false
+    if (edit.kind === 'river' && !validRiverOptions(edit, true)) return false
+    if ((edit.kind === 'road' || edit.kind === 'mountain') && edit.spline !== undefined && typeof edit.spline !== 'boolean') return false
     if (edit.kind === 'forest' && edit.closed !== undefined && typeof edit.closed !== 'boolean') return false
     if (edit.kind === 'forest' && edit.forest !== undefined && !forestTypes.some(([id]) => id === edit.forest)) return false
     if (isStamp(edit.kind) && edit.points?.length !== 2) return false

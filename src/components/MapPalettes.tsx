@@ -6,6 +6,8 @@ import { drawShield, type RegionBox } from './mapHeraldry'
 import type { ReferenceCard } from '../domain/referenceCards'
 import { BannerImage } from './BannerImage'
 import { linkBanner } from './useMapEmblems'
+import { readTrade } from '../domain/trade'
+import { TradeFields } from './TradeGoods'
 import { drawFeature } from './mapSymbols'
 import { SvgPen } from './mapVector'
 import { prepareImage } from './prepareImage'
@@ -122,7 +124,8 @@ function CardEmblem({ card }: { card: ReferenceCard }) {
     : card.image ? <img className="map-crest" src={card.image} alt={card.title} /> : null
 }
 
-export function RegionPicker({ regions, value, outline, setOutline, select, update, retire, organizations, edit, labels, extent, fill, startFill, preview }: {
+export function RegionPicker({ regions, value, outline, setOutline, select, update, retire, organizations, goods, edit, labels, extent, fill, startFill, preview }: {
+  goods: string[]
   preview: (draft?: Region) => void
   fill?: RegionFill; startFill: (value: RegionFill) => void
   organizations: ReferenceCard[]; edit?: Region; labels: RegionBox[]; extent: number
@@ -130,10 +133,12 @@ export function RegionPicker({ regions, value, outline, setOutline, select, upda
   select: (id: string) => void; update: (region: Region) => void; retire: (key: string) => void
 }) {
   const countries = regions.filter(r => !isProvince(r))
+  const selectedCountry = countries.find(r => r.key === value)
   const fresh = (province = false): Region => ({ kind: 'region', key: crypto.randomUUID(),
-    parent: province ? countries.find(r => r.key === value)?.key ?? '' : '',
+    parent: province ? selectedCountry?.key ?? '' : '',
     ...(province && { province: true, showShield: false }),
-    color: colors[regions.length % colors.length], name: '', crest: emblems[regions.length % emblems.length] })
+    color: province && selectedCountry ? selectedCountry.color : colors[regions.length % colors.length],
+    name: '', crest: emblems[regions.length % emblems.length] })
   const [draft, setDraft] = useState<Region | undefined>(edit)
   const [filling, setFilling] = useState(!!fill)
   const [paint, setPaint] = useState<RegionFill>(fill ?? { color: colors[0] })
@@ -146,18 +151,26 @@ export function RegionPicker({ regions, value, outline, setOutline, select, upda
   const linked = draft && linkBanner(draft, organizations)
   const organization = organizations.find(card => card.id === linked?.organization)
   const artwork = organization && (organization.image || organization.banner)
-  const size = draft?.fontSize ?? Math.round(labels.find(box => box.region.key === draft?.key)?.size ??
+  const box = labels.find(box => box.region.key === draft?.key)
+  const angle = draft?.labelAngle ?? Math.round((box?.angle ?? 0) * 180 / Math.PI)
+  const bend = draft?.labelBend ?? (box ? Math.round(100 * box.bend / box.width) : 0)
+  const size = draft?.fontSize ?? Math.round(box?.size ??
     extent * (draft && isProvince(draft) ? .023 : .031))
   if (draft) return <form className="map-region-form" onSubmit={e => {
     e.preventDefault()
     if (!existing && isProvince(draft)) setOutline(true)
-    if (draft.name.trim()) update(linkBanner({ ...draft, name: draft.name.trim() }, organizations))
+    if (draft.name.trim()) update(linkBanner({ ...draft, name: draft.name.trim(), trade: readTrade(new FormData(e.currentTarget)) }, organizations))
   }}>
     <label>{t(isProvince(draft) ? 'Название провинции' : 'Название государства')}
       <input value={draft.name} required maxLength={60} onChange={e => setDraft({ ...draft, name: e.target.value })} />
     </label>
     {isProvince(draft) && <label>{t('Государство')}
-      <select value={draft.parent} onChange={e => setDraft({ ...draft, province: true, parent: e.target.value })}>
+      <select value={draft.parent} onChange={e => {
+        const parent = e.target.value
+        const owner = countries.find(r => r.key === parent)
+        const inherit = !existing || countries.find(r => r.key === draft.parent)?.color === draft.color
+        setDraft({ ...draft, province: true, parent, color: owner && inherit ? owner.color : draft.color })
+      }}>
         <option value="">{t('Без государства')}</option>
         {countries.map(r => <option value={r.key} key={r.key}>{r.name}</option>)}
       </select>
@@ -176,6 +189,21 @@ export function RegionPicker({ regions, value, outline, setOutline, select, upda
     </div>
     <input type="range" aria-label={t('Размер текста')} min={4} max={Math.floor(extent / 10)} value={size}
       onChange={e => setDraft({ ...draft, fontSize: e.target.valueAsNumber })} />
+    <div className="map-modes">
+      <button type="button" aria-pressed={draft.labelAngle === undefined && draft.labelBend === undefined}
+        onClick={() => setDraft({ ...draft, labelAngle: undefined, labelBend: undefined, labelSpan: undefined })}>{t('Вдоль территории')}</button>
+      <button type="button" aria-pressed={draft.labelAngle === 0 && draft.labelBend === 0}
+        onClick={() => setDraft({ ...draft, labelAngle: 0, labelBend: 0 })}>{t('По горизонтали')}</button>
+    </div>
+    <label>{t('Наклон')} · {angle}°
+      <input type="range" aria-label={t('Наклон')} min="-90" max="90" value={angle}
+        onChange={e => setDraft({ ...draft, labelAngle: e.target.valueAsNumber })} /></label>
+    <label>{t('Изгиб')} · {bend}%
+      <input type="range" aria-label={t('Изгиб')} min="-35" max="35" value={bend}
+        onChange={e => setDraft({ ...draft, labelBend: e.target.valueAsNumber })} /></label>
+    <label>{t('Длина надписи')} · {draft.labelSpan ?? 82}%
+      <input type="range" aria-label={t('Длина надписи')} min="10" max="100" value={draft.labelSpan ?? 82}
+        onChange={e => setDraft({ ...draft, labelSpan: e.target.valueAsNumber })} /></label>
     <label className="map-shield-toggle">
       <input type="checkbox" checked={draft.showShield !== false}
         onChange={e => setDraft({ ...draft, showShield: e.target.checked })} />{t('Значок над названием')}
@@ -198,6 +226,9 @@ export function RegionPicker({ regions, value, outline, setOutline, select, upda
       {emblems.map((crest,i) => <button type="button" key={crest} title={t(heraldry[i])} aria-label={t(heraldry[i])}
         aria-pressed={crest === draft.crest} onClick={() => setDraft({ ...draft, crest })}><Crest region={{ ...draft, crest }} /></button>)}
     </div>)}
+    <details><summary>{t('Товары')}</summary>
+      <TradeFields initial={draft.trade} options={goods} />
+    </details>
     <button className="map-wide" disabled={!draft.name.trim()}>{t(existing ? 'Сохранить' : 'Создать и рисовать')}</button>
     <button type="button" onClick={() => setDraft(undefined)}>{t('Назад')}</button>
     {existing && <button type="button" className="map-remove" onClick={() => {

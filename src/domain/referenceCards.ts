@@ -1,7 +1,7 @@
 import { atlasCardTypes, type AtlasCard, type AtlasCardType } from './atlasCards.ts'
 import { parseAtlasRoute, type AtlasSection } from './atlasRoute.ts'
 import { formatRaceMeasure, glossaryDescription } from './lore.ts'
-import { populationTotal } from './population.ts'
+import { populationTotal, worldPopulation } from './population.ts'
 import type { Banner } from './banner'
 import type { Timeline, TimelineCharacter } from './timeline'
 
@@ -13,7 +13,7 @@ export const cardSections = {
 
 export type ReferenceCardType = Exclude<AtlasCardType, 'character'>
 export type MiniCardPreview = { title: string; image?: string; banner?: Banner; classIcon?: string; facts?: ReadonlyArray<readonly [string, string | number | null | undefined]>; summary?: string }
-export type ReferenceCard = AtlasCard & MiniCardPreview & { type: ReferenceCardType; entryId: string }
+export type ReferenceCard = AtlasCard & MiniCardPreview & { type: ReferenceCardType; entryId: string; factionBanner?: Banner }
 
 export function cardKey(type: AtlasCardType, id: string) {
   return type === 'character' ? 'character:' + id : `reference:${type}:${id}`
@@ -52,6 +52,7 @@ export function characterMiniCard(character: TimelineCharacter): MiniCardPreview
 }
 
 export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
+  const population = worldPopulation(timeline?.locations)
   const lore = timeline?.lore
   function card(type: ReferenceCardType, entryId: string, title: string, summary = '',
     image?: string, facts?: MiniCardPreview['facts']): ReferenceCard {
@@ -71,18 +72,21 @@ export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
       [['Год', item.end ? `${item.year}–${item.end.year}` : item.year]])),
     ...(timeline?.organizations ?? []).map(item => ({
       ...card('organization', item.id, item.name, item.description, item.emblem || (item.banner ? undefined : item.gallery?.[0]?.image),
-        [['Тип', item.type], ['Год основания', item.startYear], ['Участники', item.memberIds.length]]),
+        [['Тип', item.type], ['Форма правления', item.government], ['Год основания', item.startYear],
+          ['Количество членов', item.memberCount ?? (item.memberIds.length || undefined)]]),
       banner: item.emblem ? undefined : item.banner,
+      factionBanner: item.banner,
     })),
     ...(lore?.bestiary ?? []).map(item => card('creature', item.id, item.name, item.description, item.image,
-      [['Вид', item.type], ['Уровень', item.combat?.level], ['Опасность', item.combat?.challenge]])),
+      [['Вид', item.type], ['Численность в мире', population(item.name, item.id)], ['Размер', item.size],
+        ['Уровень', item.combat?.level], ['Опасность', item.combat?.challenge]])),
     ...(lore?.cultures ?? []).map(item => card('culture', item.id, item.name, item.fields.find(Boolean), undefined,
       [['Языки', item.fields[0]], ['Обычаи', item.fields[1]]])),
     ...(lore?.races ?? []).map(name => {
       const race = lore?.raceDetails?.find(item => item.name === name)
       return card('race', name, name, glossaryDescription(lore, 'races', name), race?.image,
-        race && [['Срок жизни', formatRaceMeasure(race.lifespan, 'lifespan')],
-          ['Рост', formatRaceMeasure(race.height, 'height')], ['Размер', race.size]])
+        [['Численность в мире', population(name)], ['Срок жизни', race && formatRaceMeasure(race.lifespan, 'lifespan')],
+          ['Рост', race && formatRaceMeasure(race.height, 'height')], ['Размер', race?.size]])
     }),
     ...(['ability', 'spell', 'class', 'surname'] as const).flatMap(type => {
       const section = cardSections[type]

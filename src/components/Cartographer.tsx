@@ -10,7 +10,7 @@ import { linkBanner, useMapEmblems } from './useMapEmblems'
 import { t } from '../i18n'
 import { StudyIcon } from './StudyIcon'
 import { WikiCardPreview } from './WikiCardPreview'
-import { drawPlaces, mapPng, mapTexture, palettes, renderTerrain } from './mapSurface'
+import { drawObjects, drawPlaces, mapPng, mapTexture, palettes, renderTerrain } from './mapSurface'
 import { maxPlaceSize, minPlaceSize, movePlace, placeCenterY, placeSize, resizedPlace, resizeFromCorner } from '../domain/mapPlaces'
 import { drawStroke } from './mapArt'
 import { areaPath, biomeColor } from './mapLandscape'
@@ -18,18 +18,20 @@ import { drawRegionLabels, hitRegion, paintRegions, regionAt, regionBoxes, regio
 import { labelSize, mapLabels, visibleLabels, type LabelEdit, type MapLabel } from '../domain/mapLabels'
 import { bindRiver, nearestRiver, riverPoint } from '../domain/mapRiverNames'
 import { bridgeTypes, roadTypes, type BridgeType, type RoadType, type Paving } from '../domain/cartographer'
-import { roadLayers, roadSections, roadSlice, snapRoad, withBridges } from '../domain/mapRoads'
-import { course } from '../domain/mapPaths'
+import { roadSections, roadSlice, snapRoad, withBridges } from '../domain/mapRoads'
+import { course, pointAt } from '../domain/mapPaths'
+import { RiverEditor } from './RiverEditor'
+import { TradeSummary } from './TradeGoods'
+import { drawFeature } from './mapSymbols'
 import { drawMapLabels, hitLabel, type LabelBox } from './mapLettering'
 import { LabelEditor, NameLayers, VisibilityIcon } from './MapNames'
 import { loadAssets } from './mapStamps'
 import { biomes, isProvince, stampById, type AreaStroke, type Biome, type Region, type RegionFill } from '../domain/mapCatalog'
 import { BiomePicker, LibraryPicker, MountainPicker, RegionPicker, StampIcon } from './MapPalettes'
-import { drawFeature } from './mapSymbols'
 import { forestArtwork } from './mapForests'
 import { exportSvg, placeImage, SvgPen } from './mapVector'
 import { MapGrid, MapObjects, PlacementPreview } from './MapIllustration'
-import { controlPath, hitPath, pathGuide, setPathPoint } from '../domain/mapPaths'
+import { controlPath, hitPath, insertRidgeWidth, pathGuide, setPathPoint } from '../domain/mapPaths'
 import './Cartographer.css'
 
 const icons = {
@@ -155,10 +157,14 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   const [palette, setPalette] = useState<Palette>(false)
   const [stamp, setStamp] = useState('')
   const [mountain, setMountain] = useState<MountainKind>('snow')
-  const [forestArea, setForestArea] = useState(true)
+  const [forestArea, setForestArea] = useState(false)
+  const [density, setDensity] = useState(80)
+  const [treeSize, setTreeSize] = useState(100)
+  const [ridgeSpline, setRidgeSpline] = useState(false)
   const [forest, setForest] = useState<ForestKind>('mixed')
   const [surfaceType, setSurfaceType] = useState<RoadType>('classic')
   const [section, setSection] = useState<Paving>()
+  const [riverEdit, setRiverEdit] = useState<{ id: number; at: number }>()
   const [spline, setSpline] = useState(false)
   const [roadPoints, setRoadPoints] = useState<number[]>([])
   const [waterMask, setWaterMask] = useState<ReturnType<typeof renderTerrain>>()
@@ -199,7 +205,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   const [area, setArea] = useState({ width: 0, height: 0 })
   const [view, setView] = useState(() => views.get(viewKey) ?? fit)
   const [viewing, setViewing] = useState(() => views.has(viewKey))
-  const [info, setInfo] = useState<{ name: string; type: string; point: MapPoint }>()
+  const [info, setInfo] = useState<{ name: string; type: string; point: MapPoint; trade?: Region['trade']; card?: string }>()
   const [linking, setLinking] = useState<number>()
   const { width, height } = map
   const terrain = useMemo(() => ({ width, height, water: waterMask }), [width, height, waterMask])
@@ -210,7 +216,8 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   const left = area.width / 2 - w * view.x, top = area.height / 2 - h * view.y
   const texture = useMemo(() => mapTexture({ width, height }), [width, height])
   const locations = useMemo(() => records.filter(card => card.type === 'location'), [records])
-  const organizations = useMemo(() => records.filter(card => card.type === 'organization'), [records])
+  const organizations = useMemo(() => records.filter(card => card.type === 'organization')
+    .map(card => card.factionBanner ? { ...card, banner: card.factionBanner } : card), [records])
   const cards = useMemo(() => new Map(locations.map(card => [card.id, card])), [locations])
   const directory = useMemo(() => new Map([...records, ...otherCards].map(card => [card.id, card])), [records, otherCards])
   const places = useMemo(() => mapPlaces(map).map(place => ({
@@ -257,12 +264,17 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     return kind === 'stamp' ? { kind, stamp, size, points: [end.x, end.y] } : placeBuilding(kind, size, start, end, scale)
   }
   const active = dragged ?? features.find(item => item.id === featureId)
+  const selectedRiver = active?.kind === 'river' && riverEdit?.id === active.id
+    ? waterMask?.routes.find(r => r.id === active.id) : undefined
+  const channel = selectedRiver && course(selectedRiver)
+  const widthPoint = channel && riverEdit && riverEdit.at > 0 && pointAt(channel, channel.at(-1)!.distance *
+    (selectedRiver?.mouth === 0 ? 100 - riverEdit.at : riverEdit.at) / 100)
   const range = active?.kind === 'road' && section?.target === active.id ? section : undefined
   const segment = active && range ? roadSlice(course(active), range.from, range.to) : undefined
   const draftRoad = active && range ? { ...active, sections: [...(active.sections ?? []), range] } : undefined
   const editing = active && active.id === contour?.id
   const nodes = useMemo(() => editing && active ? active.reshaped ? active.points : controlPath(active) : undefined, [active, editing])
-  const guide = nodes && active && pathGuide(nodes, lineTool(active.kind), active.closed)
+  const guide = nodes && active && pathGuide(nodes, lineTool(active.kind) || active.kind === 'mountain', active.closed)
   const bounds = active && featureBounds(active)
   const margin = active ? active.size * .53 * scale + 5 : 0
   const sizeTool = palette === 'eraser' || palette === 'forest' || palette === 'road' ? palette : tool
@@ -301,7 +313,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     : tool === 'territory' ? fill ? t('Заливка') : currentRegion?.name ?? t(region ? 'Выберите территорию' : 'Стереть территорию')
     : tool === 'stamp' ? stampName(stamp) : toolName(tool)
   const pan = viewing || space || tool === 'hand'
-  const plotting = tool === 'road' && spline && !blocked && !viewing
+  const plotting = (tool === 'road' && spline || tool === 'mountain' && ridgeSpline) && !blocked && !viewing
   const snapping = !pan && !blocked && !palette && (tool === 'road' || (editing && active?.kind === 'road'))
   const snap = point && snapping ? roadTarget(point, active?.id) : undefined
   const cursor = snap ?? point
@@ -310,8 +322,10 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   function placementPreview(): FeatureStroke | undefined {
     if (placing) return placing
     if (!point || drawing || blocked || pan || moving || palette) return
+    if (tool === 'mountain' && plotting && draftPoints.length >= 4)
+      return { kind: tool, size: brush, points: draftPoints, mountain, spline: true }
     if (symbolBrush) return { kind: tool, size: brush, points: [point.x, point.y],
-      ...(tool === 'mountain' ? { mountain } : { forest }) }
+      ...(tool === 'mountain' ? { mountain } : { forest, density, treeSize }) }
     if (isStamp(tool) && (!active || Math.hypot(point.x - active.points[0], point.y - active.points[1]) * scale > 5)) {
       return makeStamp(tool, brush, point, point)
     }
@@ -336,6 +350,11 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     return !!waterMask.dry[y * waterMask.width + x]
   }
 
+  function openCard(key: string) {
+    views.set(viewKey, view)
+    onOpen(key)
+  }
+
   function inspect(p: MapPoint, pin?: string) {
     setInfo(undefined)
     const place = places.find(item => item.key === pin)
@@ -348,16 +367,13 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     }
     if (!place && !region && !feature && !label) region = regionAt(ownership, map, p)
     const key = place?.key ?? (region ? region.organization : feature?.card)
-    if (key && directory.has(key)) {
-      views.set(viewKey, view)
-      onOpen(key)
-      return
-    }
+    const card = key && directory.has(key) ? key : undefined
+    if (card && !region?.trade) return openCard(card)
     if (place) setInfo({ name: place.name, type: t('Локация'), point: place })
     else if (region) {
       const owner = regions.find(r => r.key === region.parent)
       const type = isProvince(region) ? t('Провинция') : t('Государство')
-      setInfo({ name: region.name, type: owner ? type + ' · ' + owner.name : type, point: p })
+      setInfo({ name: region.name, type: owner ? type + ' · ' + owner.name : type, point: p, trade: region.trade, card })
     } else if (feature) setInfo({ name: feature.stamp ? stampName(feature.stamp) : label ? label.name : toolName(feature.kind),
       type: t('Объект карты'), point: p })
     else if (label) setInfo({ name: label.name, type: t('Названия'), point: p })
@@ -420,7 +436,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     overview.setTransform(mini.width / width, 0, 0, mini.height / height, 0, 0)
     overview.clearRect(0, 0, width, height)
     overview.drawImage(surface.current!, 0, 0, width, height)
-    for (const feature of roadLayers(features)) if (feature.kind !== 'river') drawFeature(overview, feature, map.style, images, terrain)
+    drawObjects(overview, features, map, images, terrain)
     drawRegionLabels(overview, map, ownership, images)
     drawMapLabels(overview, map, visibleLabels(names), ground.current?.routes)
     drawPlaces(overview, map, places, images)
@@ -433,6 +449,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   }
 
   function chooseTool(id: Tool) {
+    setRiverEdit(undefined)
     setError('')
     setRoadPoints([])
     setFill(undefined)
@@ -568,7 +585,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
 
   function toggleLayer(id: Layer) {
     if ((id === 'borders' || id === 'provinces') && !map.political) {
-      const layers = { ...map.layers, borders: id === 'borders', provinces: id === 'provinces' }
+      const layers = { ...map.layers, [id]: true }
       if (save({ ...map, political: true, layers }) && !regions.length) togglePalette('territory')
       return
     }
@@ -626,19 +643,32 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
       return false
     }
     return save(appendEdit(map, { kind: 'adjust', target: feature.id, x: feature.points[0], y: feature.points[1],
-      size, angle, mountain: feature.mountain, forest: feature.forest, source: feature.source, points: feature.reshaped ? feature.points : undefined }))
+      size, angle, mountain: feature.mountain, forest: feature.forest, source: feature.source,
+      density: feature.density, treeSize: feature.treeSize, ridgeWidths: feature.ridgeWidths,
+      profile: feature.profile, points: feature.reshaped ? feature.points : undefined }))
   }
 
   function changeContour(feature: MapFeature, points: number[], index: number) {
     if (points.every((value, i) => value === points[i % 2])) { setError('Разнесите точки контура.'); return }
-    if (adjust({ ...feature, points, reshaped: true })) setContour({ id: feature.id, index })
+    const ridgeWidths = feature.ridgeWidths && points.length > feature.ridgeWidths.length * 2
+      ? insertRidgeWidth(feature.ridgeWidths, index) : feature.ridgeWidths
+    if (adjust({ ...feature, ridgeWidths, points, reshaped: true })) setContour({ id: feature.id, index })
+  }
+
+  function finishRidgeWidth() {
+    if (dragged?.kind === 'mountain' && !gesture.current) {
+      adjust(dragged)
+      setDragged(undefined)
+    }
   }
 
   function removePoint() {
     if (!active || !nodes || !contour || nodes.length <= 4 || gesture.current) return
     const next = nodes.slice()
     next.splice(contour.index, 2)
-    changeContour(active, next, Math.min(contour.index, next.length - 2))
+    const ridgeWidths = active.ridgeWidths?.slice()
+    ridgeWidths?.splice(contour.index / 2, 1)
+    changeContour({ ...active, ridgeWidths }, next, Math.min(contour.index, next.length - 2))
   }
 
   function erase() {
@@ -692,7 +722,10 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
 
   function finishSpline() {
     if (!plotting || roadPoints.length < 4) return
-    if (save(appendEdit(map, { kind: 'road', spline: true, points: roadPoints, surface: surfaceType, size: brush }))) {
+    const stroke: FeatureStroke = tool === 'mountain'
+      ? { kind: 'mountain', spline: true, points: roadPoints, mountain, size: brush }
+      : { kind: 'road', spline: true, points: roadPoints, surface: surfaceType, size: brush }
+    if (save(appendEdit(map, stroke))) {
       chooseTool('select')
       setFeatureId(map.cursor)
       setContour({ id: map.cursor, index: 0 })
@@ -733,8 +766,11 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     }
     if (isFeatureTool(stroke.kind)) {
       ctx.clearRect(0, 0, width, height)
+      ctx.save()
+      if (stroke.kind === 'forest' && map.political && map.layers.borders) ctx.globalAlpha = .5
       drawFeature(ctx, { ...stroke, kind: stroke.kind, id: map.cursor,
         points: target && !end ? [...coords.slice(0, -2), target.x, target.y] : coords }, map.style, undefined, terrain)
+      ctx.restore()
       return
     }
     ctx.fillStyle = ctx.strokeStyle = palettes[map.style][stroke.kind === 'land' ? 4 : 0]
@@ -808,12 +844,13 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     setContour(undefined)
     const pin = target.closest<HTMLElement>('[data-place]')
     setSection(undefined)
+    setRiverEdit(undefined)
     const place = pin && places.find(item => item.key === pin.dataset.place)
     if (plotting && !pan && event.button === 0 && (target === surface.current || place)) {
       event.preventDefault()
       event.currentTarget.focus({ preventScroll: true })
       const p = position(event)
-      const to = place || roadTarget(p) || p
+      const to = tool === 'mountain' ? p : place || roadTarget(p) || p
       if (roadPoints.at(-2) !== to.x || roadPoints.at(-1) !== to.y) setRoadPoints([...roadPoints, to.x, to.y])
       else finishSpline()
       return
@@ -890,7 +927,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
       const stroke: Paint = tool === 'biome' ? { ...baseStroke, kind: tool, biome }
         : tool === 'road' ? { ...baseStroke, kind: tool, surface: surfaceType }
         : tool === 'mountain' ? { ...baseStroke, kind: tool, mountain }
-        : tool === 'forest' ? { ...baseStroke, kind: tool, closed: forestArea, forest }
+        : tool === 'forest' ? { ...baseStroke, kind: tool, closed: forestArea, forest, density, treeSize }
         : tool === 'territory' ? { ...baseStroke, kind: tool, region, outline, layer: region ? undefined : eraseLayer(position(event)) }
         : { ...baseStroke, kind: tool }
       gesture.current = { ...base, kind: 'paint', stroke }
@@ -916,7 +953,9 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
       paint(g.stroke, p)
     }
     if (g.kind === 'drag') setDragged(moveFeature(map, g.feature, p.x - g.anchor.x, p.y - g.anchor.y))
-    if (g.kind === 'knot') setDragged({ ...g.feature, reshaped: true, points: setPathPoint(g.points, g.index, knotPosition(g, p), g.insert) })
+    if (g.kind === 'knot') setDragged({ ...g.feature, reshaped: true,
+      ridgeWidths: g.insert ? insertRidgeWidth(g.feature.ridgeWidths, g.index) : g.feature.ridgeWidths,
+      points: setPathPoint(g.points, g.index, knotPosition(g, p), g.insert) })
     if (g.kind === 'pan') {
       if (g.inspect && Math.hypot(event.clientX - g.start.x, event.clientY - g.start.y) > 4) g.inspect = false
       if (!g.inspect) center(g.left + (g.start.x - event.clientX) / w, g.top + (g.start.y - event.clientY) / h)
@@ -1040,6 +1079,15 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     : 'Тяните от руки. Для правки выберите дорогу и нажмите «Сплайн».')}</p>
   </>
   const forestChoices = forestTypes.map(([id, title]) => <option key={id} value={id}>{t(title)}</option>)
+  const ridgeOptions = <label className="map-road-type">{t('Построение хребта')}
+    <select aria-label={t('Построение хребта')} value={ridgeSpline ? 'spline' : 'free'} onChange={e => {
+      setRidgeSpline(e.target.value === 'spline')
+      setRoadPoints([])
+    }}>
+      <option value="free">{t('От руки')}</option>
+      <option value="spline">{t('Сплайн по точкам')}</option>
+    </select>
+  </label>
   const forestOptions = <>
     <label className="map-road-type">{t('Вид леса')}
       <select aria-label={t('Вид леса')} value={forest} onChange={e => setForest(e.target.value as ForestKind)}>
@@ -1052,6 +1100,10 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         <option value="brush">{t('Кисть')}</option>
       </select>
     </label>
+    <label className="map-road-type">{t('Плотность леса')} · {density}%
+      <input type="range" aria-label={t('Плотность леса')} min="1" max="100" value={density} onChange={e => setDensity(e.target.valueAsNumber)} /></label>
+    <label className="map-road-type">{t('Размер деревьев')} · {treeSize}%
+      <input type="range" aria-label={t('Размер деревьев')} min="40" max="250" value={treeSize} onChange={e => setTreeSize(e.target.valueAsNumber)} /></label>
     <p className="cartographer-tool-hint">{t(forestArea ? 'Обведите участок и отпустите кнопку мыши. Лес заполнит всю область.'
       : 'Проведите кистью по суше. Соседние штрихи образуют сплошной лес.')}</p>
   </>
@@ -1070,6 +1122,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
       }
       if (event.code === 'Escape' && linking !== undefined) { setLinking(undefined); return }
       if (event.code === 'Escape' && range) { setSection(undefined); return }
+      if (event.code === 'Escape' && riverEdit) { setRiverEdit(undefined); return }
       if (event.code === 'Escape' && palette) { setPalette(false); return }
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
       if (plotting && roadPoints.length && !(event.target instanceof HTMLButtonElement)) {
@@ -1168,6 +1221,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             {map.layers.grid && <MapGrid width={width} height={height} />}
             <MapObjects map={map} features={features} dragged={draftRoad ?? (draggedRoad ? undefined : dragged)} metrics={metrics} terrain={terrain} />
+            {widthPoint && <circle cx={widthPoint.x} cy={widthPoint.y} r={6 / scale} strokeWidth={2 / scale} fill="#ffcc61" stroke="#332411" />}
             {segment && <g data-layer="road-section" stroke="#ffe2a4" strokeWidth={2 / scale} fill="#17382d">
               <path d={'M' + segment.join(' ')} fill="none" strokeOpacity=".26" strokeWidth={active!.size + 8 / scale} />
               <circle cx={segment[0]} cy={segment[1]} r={6 / scale} />
@@ -1177,9 +1231,11 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
             {ghost && <PlacementPreview map={map} stroke={ghost} metrics={metrics} terrain={terrain} />}
           </svg>
           <canvas ref={preview} width={texture.width} height={texture.height} className="cartographer-preview" />
-          {snapping && (snap || roadPoints.length > 0) && <svg viewBox={'0 0 ' + width + ' ' + height}
+          {(snapping || plotting && !pan) && (snap || roadPoints.length > 0) && <svg viewBox={'0 0 ' + width + ' ' + height}
             className="cartographer-symbols" data-layer="road-guide" aria-hidden="true">
-            {plotting && draftPoints.length >= 4 && <g fill="none" strokeLinejoin="round" strokeLinecap="round">
+            {plotting && tool === 'mountain' && draftPoints.length >= 4 &&
+              <path d={pathGuide(draftPoints, true).d} stroke="#ffe2a4" strokeWidth={2 / scale} strokeDasharray={5 / scale} fill="none" />}
+            {plotting && tool === 'road' && draftPoints.length >= 4 && <g fill="none" strokeLinejoin="round" strokeLinecap="round">
               <path d={pathGuide(draftPoints, true).d} stroke="#17382d" strokeWidth={brush + 3 / scale} opacity=".78" />
               <path d={pathGuide(draftPoints, true).d} stroke="#ffe2a4" strokeWidth={brush} opacity=".82" />
             </g>}
@@ -1275,7 +1331,9 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         <button type="button" aria-label={t('Закрыть')} onClick={() => setInfo(undefined)}>×</button>
         <small>{info.type} · X {info.point.x} · Y {info.point.y}</small>
         <h3>{info.name}</h3>
-        <p>{t('Карточка не привязана.')}</p>
+        <TradeSummary trade={info.trade} />
+        {info.card ? <button type="button" onClick={() => info.card && openCard(info.card)}>{t('Открыть полную запись')} ↗</button>
+          : <p>{t('Карточка не привязана.')}</p>}
       </aside>}
       {!viewing && <div className="cartographer-tools" role="group" aria-label={t('Инструменты карты')}>
         {tools.map(([id, title]) => isStamp(id) || id === 'biome' || id === 'territory' ? null : <button key={id} type="button" title={t(title)} aria-label={t(title)}
@@ -1314,6 +1372,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
           <p>{t('Выберите слой и нажмите на карту, чтобы добавить название.')}</p>
           {nameLayers}
         </>}
+        {palette === 'mountain' && ridgeOptions}
         {palette === 'mountain' && <MountainPicker value={mountain} theme={map.style} select={id => {
           setMountain(id)
           chooseTool('mountain')
@@ -1328,7 +1387,8 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
           choose={pickStamp} report={setError} upload={asset => pickStamp(asset.id, { ...map, assets: [...(map.assets ?? []), asset] })} />}
         {palette === 'territory' && <RegionPicker regions={regions} value={tool === 'territory' ? region : undefined}
           fill={fill} startFill={startFill} preview={previewRegion}
-          organizations={organizations} edit={pickedRegion?.region} labels={regionLabels} extent={Math.min(width, height)}
+          goods={records.filter(card => card.type === 'item').map(card => card.title)}
+          organizations={organizations} edit={pickedRegion?.region} labels={shownLabels} extent={Math.min(width, height)}
           outline={outline} setOutline={setOutline} select={pickRegion} update={r => pickRegion(r.key, appendEdit(map, r))}
           retire={key => {
             if (save(appendEdit(map, { kind: 'retire', key }))) chooseTool('select')
@@ -1341,7 +1401,17 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         <button type="button" disabled={roadPoints.length < 4} onClick={finishSpline}><Icon name="check" />{t('Построить')}</button>
       </div>}
       {nodes && <div className="cartographer-picked cartographer-node-actions">
-        <span>{t('Перетаскивайте точки. Нажмите + для добавления.')}</span>
+        {active?.kind === 'mountain' && contour ? <label className="map-ridge-width">
+          {t('Толщина в точке')} · {active.ridgeWidths?.[contour.index / 2] ?? 100}%
+          <input type="range" aria-label={t('Толщина в точке')} min="20" max="250"
+            value={active.ridgeWidths?.[contour.index / 2] ?? 100}
+            onChange={e => {
+              const ridgeWidths = nodes.filter((_, i) => i % 2 === 0).map((_, i) => active.ridgeWidths?.[i] ?? 100)
+              ridgeWidths[contour.index / 2] = e.target.valueAsNumber
+              setDragged({ ...active, points: nodes, reshaped: true, ridgeWidths })
+            }} onPointerUp={finishRidgeWidth} onKeyUp={finishRidgeWidth} onBlur={finishRidgeWidth}
+            onPointerCancel={() => setDragged(undefined)} />
+        </label> : <span>{t('Перетаскивайте точки. Нажмите + для добавления.')}</span>}
         <button type="button" disabled={nodes.length <= 4} onClick={removePoint} title={t('Удалить точку')} aria-label={t('Удалить точку')}>
           <StudyIcon name="trash" />
         </button>
@@ -1375,7 +1445,10 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         </label>
         <button type="button" aria-label={t('Закрыть')} onClick={() => setLinking(undefined)}>×</button>
       </div>}
-      {active && !nodes && !range && linking !== active.id && <div className="cartographer-picked" role="group" aria-label={t('Выбранный объект')}>
+      {active && selectedRiver && riverEdit && <RiverEditor key={active.id} route={selectedRiver} at={riverEdit.at}
+        mark={at => setRiverEdit({ id: active.id, at })} cancel={() => setRiverEdit(undefined)}
+        apply={(size, profile) => { if (adjust({ ...active, profile }, size)) setRiverEdit(undefined) }} />}
+      {active && !selectedRiver && !nodes && !range && linking !== active.id && <div className="cartographer-picked" role="group" aria-label={t('Выбранный объект')}>
         <Icon name={active.kind} />
         {active.kind === 'road' ? <>
           <select aria-label={t('Вид дороги')} value={roadSections(active).length === 1 ? roadSections(active)[0].surface : ''}
@@ -1427,6 +1500,11 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
           aria-label={t('Изменить контур')} title={t('Изменить контур')} onClick={() => setContour({ id: active.id, index: 0 })}>
           <Icon name="nodes" /><output>{t(active.kind === 'road' ? 'Сплайн' : 'Контур')}</output>
         </button>}
+        {active.kind === 'river' && <button type="button" title={t('Ширина русла')} aria-label={t('Ширина русла')}
+          onClick={() => {
+            const length = waterMask?.routes.find(r => r.id === active.id)?.profile?.mouthLength ?? 0
+            setRiverEdit({ id: active.id, at: clamp(99 - length, 0, 50) })
+          }}><Icon name="river" /><output>{t('Ширина русла')}</output></button>}
         {active.kind === 'river' && <button type="button" title={t('Назвать реку')} aria-label={t('Назвать реку')}
           onClick={() => nameRiver(active.id)}><Icon name="label" /><output>{t('Назвать реку')}</output></button>}
         {isStamp(active.kind) && <button type="button" aria-label={t(active.kind === 'bridge' ? 'Повернуть мост' : 'Повернуть объект')}
@@ -1492,10 +1570,13 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
       {showPanel && tool === 'road' && roadOptions}
       {showPanel && tool === 'forest' && forestOptions}
       {showPanel && tool === 'mountain' && <>
+        {ridgeOptions}
         <div className="cartographer-options-title"><h3>{t('Вид гор')}</h3></div>
         <MountainPicker value={mountain} theme={map.style} select={setMountain} />
       </>}
-      {tool === 'mountain' && <p className="cartographer-tool-hint">{t('Нажмите для одной вершины или проведите линию хребта. Форму можно изменить через «Выбор» → «Контур».')}</p>}
+      {tool === 'mountain' && <p className="cartographer-tool-hint">{t(ridgeSpline
+        ? 'Ставьте точки щелчками. Нажмите Enter, выберите точку и настройте толщину хребта.'
+        : 'Нажмите для одной вершины или проведите линию хребта. Форму можно изменить через «Выбор» → «Контур».')}</p>}
       {(tool === 'biome' || tool === 'territory' || tool === 'stamp') &&
         <button type="button" className="map-current" onClick={() => togglePalette(tool)}>
           {tool === 'stamp' ? <StampIcon kind="stamp" stamp={stamp} assets={map.assets} theme={map.style} />

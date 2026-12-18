@@ -1,3 +1,4 @@
+import type { Trade } from './trade.ts'
 // Stable keys are saved in map history. Keep display names separate from the artwork.
 export const biomes = [
   ['meadow', 'Луга', '#85b658'], ['steppe', 'Степи', '#c9ae5c'],
@@ -8,6 +9,8 @@ export type Biome = typeof biomes[number][0]
 export const emblems = ['star', 'oak', 'crown', 'sun', 'moon', 'peaks', 'tower', 'wave'] as const
 export type Emblem = typeof emblems[number]
 export type Region = { kind: 'region'; key: string; name: string; color: string; crest: Emblem; parent: string
+  labelAngle?: number; labelBend?: number; labelSpan?: number
+  trade?: Trade
   fontSize?: number; showShield?: boolean; organization?: string; localCrest?: boolean; province?: boolean }
 export function isProvince(region: Region) {
   return Boolean(region.parent || region.province)

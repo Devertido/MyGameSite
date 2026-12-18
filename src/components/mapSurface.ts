@@ -1,4 +1,5 @@
-import { mapFeatures, type MapSize, type MapStyle, type Place, type WorldMap } from '../domain/cartographer.ts'
+import { mapFeatures, type MapFeature, type MapSize, type MapStyle, type Place, type WorldMap } from '../domain/cartographer.ts'
+import type { ForestTerrain } from './mapForests.ts'
 import { drawFeature, drawParts } from './mapSymbols.ts'
 import { placeCenterY, placeSize } from '../domain/mapPlaces.ts'
 import { roadLayers, withBridges } from '../domain/mapRoads.ts'
@@ -117,7 +118,7 @@ function coastDistance(land: Uint8Array, w: number, distance = new Uint16Array(l
   return distance
 }
 
-function shoreColors(style: MapStyle) {
+function shoreColors(style: MapStyle, foamLines = true) {
   const [ocean, shallow, ink, beach, grass] = palettes[style].map(hex =>
     [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16)))
   const blend = (a: number[], b: number[], k: number) => a.map((c, i) => c + (b[i] - c) * k)
@@ -129,7 +130,7 @@ function shoreColors(style: MapStyle) {
     }
     const sea = blend(ocean, shallow, Math.exp(-d / 26))
     const foam = d < 2 ? .85 : Math.abs(d - 8) < .85 ? .45 : Math.abs(d - 15) < .7 ? .23 : 0
-    return blend(sea, [255, 254, 225], foam)
+    return foamLines ? blend(sea, [255, 254, 225], foam) : sea
   })
 }
 
@@ -195,6 +196,7 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
   const rivers = mapFeatures(map).filter(f => f.kind === 'river' && f.id !== skipRiver)
   const ground = landscape(map, texture, land, rivers)
   const colors = shoreColors(map.style)
+  const streamColors = rivers.length ? shoreColors(map.style, false) : colors
   const distanceScale = 2 / (3 * unit)
   const distance = (map.layers.coast || rivers.length) && land.includes(1) ? coastDistance(land, width) : null
   const dry = distance && ground.cutChannels()
@@ -235,7 +237,8 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
       // Outside it, tint the ground first so biomes can follow the new banks.
       if (compose && channel) compose(pixels, j, i, shore / 2, grain, 0)
       if (mix) {
-        const bank = colors[map.layers.coast ? (channel ? 0 : 256) + d : 255]
+        // Ocean foam from both banks would cover the entire width of a narrow outlet.
+        const bank = channel ? streamColors[d] : colors[256 + d]
         const noise = channel ? light[k] * .82 : grain
         for (let component = 0; component < 3; component++) {
           const value = bank[component] + noise * (component === 2 ? .8 : 1)
@@ -290,6 +293,32 @@ export function drawPlaces(pen: ArtContext, map: WorldMap, places: Place[], imag
   ctx.restore()
 }
 
+export function drawObjects(ctx: Context, features: MapFeature[], map: WorldMap, images: Map<string, ImageBitmap> | undefined, terrain: ForestTerrain) {
+  const forests = features.filter(f => f.kind === 'forest')
+  // Composite the whole canopy once, so overlapping trees never conceal a border.
+  if (forests.length && map.political && map.layers.borders) {
+    const { width, height } = ctx.canvas
+    const band = Math.min(height, 1024)
+    const buffer = typeof OffscreenCanvas === 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(width, band)
+    buffer.width = width
+    buffer.height = band
+    const forest = buffer.getContext('2d') as Context
+    const { a, d } = ctx.getTransform()
+    ctx.save()
+    ctx.resetTransform()
+    ctx.globalAlpha = .5
+    for (let top = 0; top < height; top += band) {
+      forest.resetTransform()
+      forest.clearRect(0, 0, width, band)
+      forest.setTransform(a, 0, 0, d, 0, -top)
+      for (const f of forests) drawFeature(forest, f, map.style, images, terrain)
+      ctx.drawImage(buffer, 0, top)
+    }
+    ctx.restore()
+  } else for (const f of forests) drawFeature(ctx, f, map.style, images, terrain)
+  for (const f of roadLayers(features)) if (f.kind !== 'river' && f.kind !== 'forest') drawFeature(ctx, f, map.style, images, terrain)
+}
+
 export async function mapPng(canvas: HTMLCanvasElement | OffscreenCanvas, map: WorldMap, places: Place[], size: MapSize, terrainOnly = false) {
   const ground = renderTerrain(canvas, map, mapTexture(map, size))
   const { labels, routes } = ground
@@ -298,7 +327,7 @@ export async function mapPng(canvas: HTMLCanvasElement | OffscreenCanvas, map: W
     const assets = await loadAssets(map.assets)
     try {
       const terrain = { width: map.width, height: map.height, water: ground }
-      for (const feature of roadLayers(withBridges(map, mapFeatures(map), ground))) if (feature.kind !== 'river') drawFeature(ctx, feature, map.style, assets, terrain)
+      drawObjects(ctx, withBridges(map, mapFeatures(map), ground), map, assets, terrain)
       drawRegionLabels(ctx, map, labels, assets)
       drawMapLabels(ctx, map, visibleLabels(mapLabels(map)), routes)
       drawPlaces(ctx, map, places, assets)

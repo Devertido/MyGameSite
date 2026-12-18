@@ -29,7 +29,7 @@ function canopy(feature: MapFeature, terrain: ForestTerrain) {
   const { points, size, closed, forest = 'mixed' } = feature
   const { width, height, water } = terrain
   const bounds = featureBounds(feature)
-  const step = Math.max(Math.max(width, height) / 400, Math.min(width, height) / 220)
+  const step = Math.max(Math.max(width, height) / 400, Math.min(width, height) / 220) * (feature.treeSize ?? 100) / 100
   const dx = Math.max(Math.min(step, size / 3), (bounds.right - bounds.left) / 450, (bounds.bottom - bounds.top) / 450)
   const dy = dx * .82
   const left = Math.floor(Math.max(0, bounds.left - size / 2) / dx) - 1
@@ -58,6 +58,9 @@ function canopy(feature: MapFeature, terrain: ForestTerrain) {
       if (!coverage) continue
       const i = col + left, j = row + top
       const seed = noise(i, j)
+      // Guarantee one tree for a small brush tap even at the lowest density.
+      if (feature.density && (points.length > 2 || paths[1].length) &&
+          noise(i + feature.id * 31, j - 19) % 100 >= feature.density) continue
       if (coverage < 22 + (seed & 0xcf)) continue
       const x = i * 16 + 5 + (j & 1) * 6 + ((seed >>> 8) & 7) - 3
       const y = Math.round((j + .5) * 16 * .82) + ((seed >>> 11) & 7) - 3
@@ -98,7 +101,7 @@ function canopy(feature: MapFeature, terrain: ForestTerrain) {
     trunks: trunks.join(''), highlights: highlights.join('') }
 }
 
-type CachedForest = { count: number; size: number; closed?: boolean; forest?: MapFeature['forest']; art: ReturnType<typeof canopy> }
+type CachedForest = { count: number; size: number; closed?: boolean; forest?: MapFeature['forest']; density?: number; treeSize?: number; id: number; art: ReturnType<typeof canopy> }
 // Editing the coast or a river replaces the mask. Never retain old terrain through saved strokes.
 const forests = new WeakMap<WaterMask, WeakMap<number[], CachedForest>>()
 
@@ -109,10 +112,11 @@ export function forestArtwork(feature: MapFeature, terrain: ForestTerrain) {
     cache = new WeakMap()
     forests.set(terrain.water, cache)
   }
-  const { points, size, closed, forest } = feature
+  const { points, size, closed, forest, density, treeSize, id } = feature
   let entry = cache.get(points)
-  if (!entry || entry.count !== points.length || entry.size !== size || entry.closed !== closed || entry.forest !== forest) {
-    entry = { count: points.length, size, closed, forest, art: canopy(feature, terrain) }
+  if (!entry || entry.count !== points.length || entry.size !== size || entry.closed !== closed || entry.forest !== forest ||
+      entry.density !== density || entry.treeSize !== treeSize || entry.id !== id) {
+    entry = { count: points.length, size, closed, forest, density, treeSize, id, art: canopy(feature, terrain) }
     cache.set(points, entry)
   }
   return entry.art

@@ -20,6 +20,8 @@ import { RelativePicker } from './RelativePicker'
 import { ImageField } from './ImageField'
 import { LocationNameField } from './LocationNameField'
 import { LocationPopulation } from './LocationPopulation'
+import { readTrade } from '../domain/trade'
+import { TradeFields, TradeSummary } from './TradeGoods'
 import { validPopulation } from '../domain/population'
 import type { LocationLink, LocationLinks } from '../domain/locationLinks'
 import { cardKey } from '../domain/referenceCards'
@@ -28,17 +30,17 @@ import type { ArchiveEntry, Timeline } from '../domain/timeline'
 
 function readPopulation(fields: FormData) {
   const counts = fields.getAll('populationCount')
+  const creatures = fields.getAll('populationCreature')
   const rows = fields.getAll('populationRace').map((name, i) => ({
+    ...(creatures[i] ? { creatureId: String(creatures[i]) } : {}),
     race: String(name), count: counts[i] ? Number(counts[i]) : NaN,
   }))
   if (!validPopulation(rows)) throw new Error(t('Проверьте численность населения.'))
   return rows.length ? rows : undefined
 }
 
-const locationTypes = [
-  'Ферма', 'Деревня', 'Город', 'Метрополия', 'Мегаполис', 'Пещера',
-  'Лес', 'Луг', 'Холм', 'Переправа', 'Фактория',
-] as const
+const inhabited = ['Ферма', 'Деревня', 'Город', 'Метрополия', 'Мегаполис', 'Фактория', 'Поселение', 'Государство', 'Провинция']
+const locationTypes = [...inhabited, 'Пещера', 'Лес', 'Луг', 'Холм', 'Переправа']
 
 const rarities = ['Обычный', 'Необычный', 'Редкий', 'Эпический', 'Легендарный']
 
@@ -63,6 +65,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
   const [importing, setImporting] = useState(false)
   const [draft, setDraft] = useState<ArchiveEntry | 'new' | null>(onCancelCreate ? 'new' : null)
   const [itemType, setItemType] = useState<string>('Прочее')
+  const [locationType, setLocationType] = useState('')
   const [deleting, setDeleting] = useState<ArchiveEntry | null>(null)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
@@ -110,7 +113,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
         ...(chronicle
           ? { chronicleIds: original?.chronicleIds, eventIds: fields.getAll('events').map(String), characterIds: fields.getAll('characters').map(String) }
           : location ? { type: read('type'), image: read('image') || undefined, mapImage: mapImage || undefined,
-            mapPlan: mapImage ? mapPlan : undefined, population: readPopulation(fields) }
+            mapPlan: mapImage ? mapPlan : undefined, population: readPopulation(fields), trade: readTrade(fields) }
           : { type: read('type'), rarity: read('rarity'), ownerId: read('ownerId') || undefined, image: read('image') || undefined,
             material: itemMaterials.find((material) => material === read('material')),
             massKg: read('massKg') ? Number(read('massKg').replace(',', '.')) : undefined,
@@ -151,12 +154,15 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
               : <label>{t("Название")}<input name="title" defaultValue={original?.title} required />
                 {linkedMaps && <small>{t('Метка на карте')} · {linkedMaps.join(', ')}</small>}
               </label>}
-            {location && <label>{t('Тип')}<select name="type" defaultValue={original?.type ?? ''} required>
+            {location && <label>{t('Тип')}<select name="type" defaultValue={original?.type ?? ''} required
+              onChange={e => setLocationType(e.target.value)}>
               <option value="" disabled>{t('Выберите тип локации')}</option>
               {locationTypes.map((type) => <option key={type} value={type}>{t(type)}</option>)}
               {original?.type && !locationTypes.some((type) => type === original.type) && <option value={original.type}>{original.type}</option>}
             </select></label>}
             {location && <LocationPopulation timeline={timeline} initial={original?.population} editing />}
+            {location && (inhabited.includes(locationType) || original?.trade) &&
+              <TradeFields initial={original?.trade} options={timeline.items?.map(item => item.title)} />}
             {!chronicle && (
               <>
                 <ImageField name="image" label={location ? t("Изображение локации") : t("Изображение предмета")} initial={original?.image} />
@@ -215,6 +221,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
               <h2>{selected.title}</h2>
               {location && <p className="item-rarity">{[selected.type && t(selected.type), selected.rarity && t(selected.rarity)].filter(Boolean).join(' · ')}</p>}
               {location && <LocationPopulation timeline={timeline} initial={selected.population} navigate={navigate} />}
+              {location && <TradeSummary trade={selected.trade} />}
               {selected.summary && <p className="archive-copy"><WikiText text={selected.summary} /></p>}
               {location && <LoreLinks timeline={timeline} kind="locations" id={selected.id} />}
               {location && selected.mapImage && <section>
@@ -255,7 +262,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
                   ))}</ul>
                 </section>
               ) : null}
-              <button type="button" onClick={() => { setItemType(selected.type || 'Прочее'); setDraft(selected) }} aria-label={t("Редактировать")} title={t("Редактировать")}><EditIcon /></button>{' '}
+              <button type="button" onClick={() => { setItemType(selected.type || 'Прочее'); setLocationType(selected.type ?? ''); setDraft(selected) }} aria-label={t("Редактировать")} title={t("Редактировать")}><EditIcon /></button>{' '}
               <button type="button" aria-label={t("Удалить запись")} title={t("Удалить запись")}
                 onClick={() => { setError(''); setDeleting(selected) }}><TrashIcon /></button>
             </article>
@@ -266,7 +273,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
         <section className={`directory-table${kind === 'items' ? ' items-directory-panel' : ''}`} aria-label={title}>
           <div className={kind === 'items' ? 'items-list-heading' : 'directory-actions'}>
             {kind === 'items' && <h2>{t('Список предметов')}</h2>}
-            <button type="button" onClick={() => { setItemType('Прочее'); setDraft('new') }}>{location ? t('Добавить локацию') : chronicle ? t('Создать летопись') : t('Добавить предмет')}</button>
+            <button type="button" onClick={() => { setItemType('Прочее'); setLocationType(''); setDraft('new') }}>{location ? t('Добавить локацию') : chronicle ? t('Создать летопись') : t('Добавить предмет')}</button>
             {chronicle && <button type="button" onClick={() => setImporting(true)}>{t("Импорт из Obsidian")}</button>}
           </div>
           {kind === 'items' ? <label className="items-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10" cy="10" r="6.5" /><path d="m15 15 6 6" /></svg><input type="search" aria-label={t('Поиск предмета')} placeholder={t('Найти предмет…')} value={query} onChange={event => setQuery(event.currentTarget.value)} /></label> : entries.length > 0 && <label>{t("Поиск ")}<input type="search" value={query} onChange={(event) => setQuery(event.currentTarget.value)} /></label>}

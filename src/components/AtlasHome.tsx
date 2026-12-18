@@ -47,11 +47,11 @@ const archives = [
 const folderDragType = 'application/x-atlas-home-folder'
 const objectDragType = 'application/x-atlas-home-object'
 const documentOptions = [
-  { id: 'wall', button: 'Создать стену', name: 'Название стены', icon: 'desk' },
+  { id: 'wall', button: 'Создать стену', name: 'Название стены', icon: 'board' },
   { id: 'cartographer', button: 'Картограф', name: 'Название карты', icon: 'compass' },
   { id: 'skills', button: 'Создать дерево навыков', name: 'Название дерева навыков', icon: 'skills' },
-  { id: 'tasks', button: 'Создать список задач', name: 'Название списка задач', icon: 'archive' },
-  { id: 'story', button: 'Создать ветки сюжета', name: 'Название сюжета', icon: 'tree' },
+  { id: 'tasks', button: 'Создать список задач', name: 'Название списка задач', icon: 'checklist' },
+  { id: 'story', button: 'Создать ветки сюжета', name: 'Название сюжета', icon: 'storyFork' },
 ] as const
 const HomeWall = lazy(() => import('./Wall').then(module => ({ default: module.WallWorkspace })))
 const Cartographer = lazy(() => import('./Cartographer'))
@@ -475,6 +475,15 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         }} onClose={close} />
     } else if (item.id === catalogDocument.id) {
       content = <AtlasHomeCatalog cards={[...cards, ...characterCards, ...records]} type={catalogType} query={catalogQuery}
+        covers={reference?.catalogCovers} onCover={(id, image) => {
+          const latest = readReference()
+          const list = referenceCards(latest)
+          const catalogCovers = (latest.catalogCovers ?? []).filter(({ key }) => key !== id && findLinkedCard(list, key)?.id !== id)
+          if (image) catalogCovers.push({ key: id, image })
+          const next = { ...latest, catalogCovers }
+          writeReference(next)
+          setReference(next)
+        }}
         view={appearance.catalogView ?? 'grid'} onView={catalogView => changeAppearance({ ...appearance, catalogView })}
         onType={setCatalogType} onQuery={setCatalogQuery} onOpen={id => openCard(id, pane.id)} />
     } else if (item.kind === 'lore') {
@@ -582,7 +591,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
           <StudyIcon name="folderPlus" viewBox="2 3 20 20" />
         </button>
         <button type="button" popoverTarget="atlas-home-card-types" aria-label={t('Создать карточку')}>
-          <StudyIcon name="book" viewBox="1 1 22 22" />
+          <StudyIcon name="newCard" />
         </button>
         {documentOptions.map(option => <button key={option.id} type="button" popoverTarget={`atlas-home-new-${option.id}`}
           aria-label={t(option.button)} onClick={() => setDocumentError('')}><StudyIcon name={option.icon} /></button>)}

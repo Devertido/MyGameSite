@@ -13,6 +13,30 @@ const area = { kind: 'territory', region: province.key, size: 130, outline: true
 const spot = { kind: 'stamp', size: 48, points: [123,456] }
 const restore = map => parseWorldMaps(JSON.stringify([map]))[0]
 
+test('a country keeps its own title even if all land is occupied by provinces', () => {
+  const map = [country, province, area].reduce(appendEdit, blank())
+  const ctx = { save() {}, restore() {}, measureText: () => ({ width: 110 }) }
+  for (const split of [3000, 6000]) {
+    const layout = { width: 100, regions: [country, province],
+      grid: new Uint16Array(6000).fill(1).fill(2, 0, split), countryGrid: new Uint16Array(6000).fill(1) }
+    const boxes = regionBoxes(ctx, map, layout)
+    const state = boxes.find(box => box.region.key === country.key)
+    const district = boxes.find(box => box.region.key === province.key)
+    assert.ok(Math.abs(state.y - district.y) > Math.max(state.size, district.size))
+    assert.equal(regionAt(layout, map, { x: 500, y: 100 }).parent, country.key)
+  }
+})
+
+test('territorial goods and curved name settings persist with the owner after a transfer', () => {
+  const second = { ...country, key: 'r3', name: 'Юг' }
+  const trade = { exports: ['Лес'], imports: ['Мёд'], production: ['Зерно'] }
+  const district = { ...province, trade, labelAngle: 24, labelBend: 10, labelSpan: 90, showShield: false }
+  const map = [country, second, district, area].reduce(appendEdit, blank())
+  const next = restore(fillRegion(map, province.key, { color: second.color, owner: second.key }))
+  assert.deepEqual(mapRegions(next).find(r => r.key === province.key), { ...district, parent: second.key })
+  assert.equal(validWorldMap(appendEdit(next, { ...district, trade: { ...trade, imports: [null] } })), false)
+})
+
 test('catalog symbols are unique, resolvable and individually rotatable; custom data stays in one copy', () => {
   assert.equal(stampCatalog.length, 100)
   assert.equal(new Set(stampCatalog.map(e => e.id)).size, 100)

@@ -1,6 +1,7 @@
 import { itemMaterials, parseDamageFormula } from '../domain/itemDamage.ts'
 import { validLocationMapPlan } from '../domain/locationMapPlan.ts'
 import { validPopulation } from '../domain/population.ts'
+import { validTrade } from '../domain/trade.ts'
 import { validLovers, validSpouses } from '../domain/houseTree.ts'
 import { t } from '../i18n.ts'
 import { validAbilityScores } from '../domain/abilities.ts'
@@ -139,7 +140,10 @@ function parseTimeline(value: unknown): Timeline | null {
     if (!Array.isArray(organizations) || !organizations.every((item: unknown): item is Organization =>
       isRecord(item) && typeof item.id === 'string' && Boolean(item.id.trim()) &&
       validMetadata(item) && typeof item.name === 'string' && typeof item.type === 'string' &&
-      typeof item.startYear === 'number' && (!('endYear' in item) || typeof item.endYear === 'number') &&
+      (!('startYear' in item) || typeof item.startYear === 'number') && (!('endYear' in item) || typeof item.endYear === 'number') &&
+      (!('government' in item) || typeof item.government === 'string') &&
+      (item.trade === undefined || validTrade(item.trade)) &&
+      (!('memberCount' in item) || typeof item.memberCount === 'number') &&
       Array.isArray(item.memberIds) && item.memberIds.every((id: unknown) => typeof id === 'string') &&
       (!('emblem' in item) || isStoredImage(item.emblem)) &&
       (!('description' in item) || typeof item.description === 'string') &&
@@ -173,6 +177,12 @@ function parseTimeline(value: unknown): Timeline | null {
   const locationIds = new Set(timeline.locations?.map(({ id }) => id))
   if (timeline.organizations?.some(({ locationIds: linked }) => linked?.some((id) => !locationIds.has(id)))) return null
 
+  if (value.catalogCovers !== undefined) {
+    if (!Array.isArray(value.catalogCovers) || !value.catalogCovers.every(entry =>
+      isRecord(entry) && typeof entry.key === 'string' && entry.key.trim() && isStoredImage(entry.image)) ||
+      new Set(value.catalogCovers.map(entry => entry.key)).size !== value.catalogCovers.length) return null
+    timeline.catalogCovers = value.catalogCovers
+  }
   if (value.cardAliases !== undefined) {
     if (!Array.isArray(value.cardAliases) || !value.cardAliases.every(entry => entry &&
       typeof entry.section === 'string' && typeof entry.id === 'string' && Array.isArray(entry.names) &&
@@ -224,6 +234,7 @@ function isArchiveEntry(entry: unknown): entry is ArchiveEntry {
     (!('image' in entry) || isStoredImage(entry.image)) &&
     (entry.mapImage === undefined || isStoredImage(entry.mapImage)) &&
     (entry.population === undefined || validPopulation(entry.population)) &&
+    (entry.trade === undefined || validTrade(entry.trade)) &&
     (entry.mapPlan === undefined || (isStoredImage(entry.mapImage) && validLocationMapPlan(entry.mapPlan))) &&
     (entry.material === undefined || itemMaterials.some((material) => material === entry.material)) &&
     (entry.massKg === undefined || (typeof entry.massKg === 'number' && Number.isFinite(entry.massKg) && entry.massKg >= 0)) &&

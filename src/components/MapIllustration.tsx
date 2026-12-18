@@ -24,10 +24,15 @@ export const MapObjects = memo(function MapObjects({ map, metrics, features, dra
   terrain: ForestTerrain
   map: WorldMap; metrics: CanvasRenderingContext2D; features: MapFeature[]; dragged?: MapFeature
 }) {
+  const symbol = (feature: MapFeature) =>
+    <SymbolGroup key={feature.id + (feature.roadPass ?? '')} feature={feature.id === dragged?.id ? { ...dragged, roadPass: feature.roadPass } : feature}
+      theme={map.style} metrics={metrics} assets={map.assets} terrain={feature.kind === 'forest' || feature.kind === 'river' ? terrain : undefined} />
   return <g data-layer="objects">
-    {roadLayers(features).map(feature => feature.kind !== 'river' || feature.id === dragged?.id
-      ? <SymbolGroup key={feature.id + (feature.roadPass ?? '')} feature={feature.id === dragged?.id ? { ...dragged, roadPass: feature.roadPass } : feature}
-        theme={map.style} metrics={metrics} assets={map.assets} terrain={feature.kind === 'forest' || feature.kind === 'river' ? terrain : undefined} /> : null)}
+    {dragged?.kind === 'river' && symbol(dragged)}
+    <g data-layer="forest" opacity={map.political && map.layers.borders ? .5 : 1}>
+      {features.filter(f => f.kind === 'forest').map(symbol)}
+    </g>
+    {roadLayers(features).filter(f => f.kind !== 'forest' && f.kind !== 'river').map(symbol)}
   </g>
 })
 
@@ -39,8 +44,14 @@ export function PlacementPreview({ map, stroke, metrics, terrain }: {
   const { kind, size, stamp, mountain, angle, points } = stroke
   const feature = useMemo(() => ({ kind, size, stamp, mountain, angle, id: map.cursor, points: [0, 0] }),
     [kind, size, stamp, mountain, angle, map.cursor])
-  if (kind === 'forest') return <g data-layer="placement-preview" opacity=".82">
-    <SymbolGroup feature={{ ...feature, points, forest: stroke.forest }} theme={map.style} metrics={metrics} terrain={terrain} />
+  if (kind === 'mountain' && stroke.spline) return <g data-layer="placement-preview" opacity=".88">
+    <SymbolGroup feature={{ ...feature, points, reshaped: true }} theme={map.style} metrics={metrics} />
+  </g>
+  if (kind === 'forest') return <g data-layer="placement-preview">
+    <g opacity={map.political && map.layers.borders ? .5 : .82}>
+      <SymbolGroup feature={{ ...stroke, id: map.cursor }} theme={map.style} metrics={metrics} terrain={terrain} />
+    </g>
+    <circle cx={points[0]} cy={points[1]} r={size / 2} fill="none" stroke="#ffedac" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
   </g>
   return <g data-layer="placement-preview" opacity=".82" transform={`translate(${points[0]} ${points[1]})`}>
     <SymbolGroup feature={feature} theme={map.style} metrics={metrics} assets={map.assets} />

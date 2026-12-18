@@ -1,6 +1,7 @@
 import { clamp, isStamp, mapFeatures, mapPlaces, regionLabelPositions, type MapPoint, type MapSize, type WorldMap } from '../domain/cartographer.ts'
 import { isProvince, type Emblem, type Region } from '../domain/mapCatalog.ts'
-import { inkText, shape, type ArtContext, type Context } from './mapArt.ts'
+import { shape, type ArtContext, type Context } from './mapArt.ts'
+import { regionAxes } from './mapRegionAxes.ts'
 
 export const crests: Record<Emblem, string> = {
   star: 'M0-12L3-3 11 0 3 3 0 12-3 3-11 0-3-3Z',
@@ -52,7 +53,7 @@ export function regionCenters(grid: Uint16Array, width: number, regions: Region[
 }
 
 type RegionGrid = { grid: Uint16Array; width: number }
-export type LabelLayout = RegionGrid & { regions: Region[]; hitGrid?: RegionGrid }
+export type LabelLayout = RegionGrid & { regions: Region[]; hitGrid?: RegionGrid; countryGrid?: Uint16Array }
 
 export function regionAt(layout: LabelLayout | undefined, map: MapSize, p: MapPoint) {
   if (!layout || p.x < 0 || p.y < 0 || p.x > map.width || p.y > map.height) return
@@ -88,18 +89,21 @@ export function layoutRegions(map: WorldMap, { grid, width, regions }: LabelLayo
   return [...candidates, ...regionCenters(grid, width, regions, map).filter(item => !visible.has(item.region.key))]
 }
 
-export type RegionBox = MapPoint & { region: Region; width: number; size: number; fixed: boolean }
+export type RegionBox = MapPoint & { region: Region; width: number; size: number; fixed: boolean; angle: number; bend: number }
 
 function regionFont(region: Region, size: number) {
   return (isProvince(region) ? 'italic ' : '') + 'bold ' + size + 'px Georgia, serif'
 }
 
-export function regionPosition(map: MapSize, { width, size, region }: Pick<RegionBox, 'width' | 'size' | 'region'>, p: MapPoint) {
-  const margin = Math.max(width / 2 + size * .1, size * .85)
+export function regionPosition(map: MapSize, { width, size, region, angle, bend }: Omit<RegionBox, 'x' | 'y' | 'fixed'>, p: MapPoint) {
+  const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle))
   const hidden = region.showShield === false
+  const depth = Math.abs(bend) + size * (hidden ? .65 : 1.65)
+  const margin = Math.max(width / 2 * cos + depth * sin + size * .1, size * .85)
+  const vertical = Math.max(size * (hidden ? .7 : 1.55), width / 2 * sin + depth * cos)
   return {
     x: clamp(Math.round(p.x), Math.ceil(margin), Math.floor(map.width - margin)),
-    y: clamp(Math.round(p.y), Math.ceil(size * (hidden ? .7 : 1.55)), Math.floor(map.height - size * (hidden ? .7 : 1.65))),
+    y: clamp(Math.round(p.y), Math.ceil(vertical), Math.floor(map.height - vertical)),
   }
 }
 
@@ -107,27 +111,51 @@ export function regionPosition(map: MapSize, { width, size, region }: Pick<Regio
 export function regionBoxes(ctx: Context, map: WorldMap, layout?: LabelLayout): RegionBox[] {
   if (!layout) return []
   const positions = regionLabelPositions(map)
+  const axes = regionAxes(map, layout)
+  // Prefer uncovered land so the national title doesn't run through a provincial title.
+  // Fall back to the union of provinces for a fully subdivided country.
+  const national = layout.countryGrid && { ...layout, grid: layout.countryGrid, countryGrid: undefined }
+  const centers = layoutRegions(map, layout)
+  const exposed = new Set(centers.map(c => c.region.key))
+  const covered = national ? layoutRegions(map, national).filter(c => !isProvince(c.region) && !exposed.has(c.region.key)) : []
+  const placed = [...covered, ...centers]
   const unit = Math.min(map.width, map.height) / 1000
   ctx.save()
-  const boxes = layoutRegions(map, layout).map(({ region, x, y, radius }) => {
+  const boxes = placed.map(({ region, x, y, radius }) => {
     const auto = Math.min(isProvince(region) ? 23 : 31, Math.max(14, radius / unit * .46)) * unit
-    const size = region.fontSize ? Math.min(region.fontSize, 100 * unit) : auto
-    ctx.font = regionFont(region, size)
-    const width = Math.min(ctx.measureText(region.name).width, map.width - size * .3,
-      region.fontSize ? Infinity : Math.min(Math.max(radius * 2.6, size * 4), size * 11))
+    const country = !exposed.has(region.key) && national
+    const axis = (country ? regionAxes(map, country) : axes).get(layout.regions.indexOf(region) + 1)!
+    const angle = (region.labelAngle ?? axis.angle) * Math.PI / 180
+    const curve = (region.labelBend ?? axis.bend) / 100
+    const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle))
     const fixed = positions.get(region.key)
-    return { region, size, width, fixed: !!fixed, ...regionPosition(map, { width, size, region }, fixed ?? { x, y }) }
+    const anchor = fixed ?? (regionAt({ ...(country || layout), hitGrid: undefined }, map, axis)?.key === region.key ? axis : { x, y })
+    const roomX = fixed ? 2 * Math.min(fixed.x, map.width - fixed.x) : map.width
+    const roomY = fixed ? 2 * Math.min(fixed.y, map.height - fixed.y) : map.height
+    const width = Math.max(1, Math.min(axis.length * (region.labelSpan ?? 82) / 100,
+      Math.max(1, roomX - auto * .3) / (cos + 2 * Math.abs(curve) * sin || 1e-6),
+      Math.max(1, roomY - auto * .3) / (sin + 2 * Math.abs(curve) * cos || 1e-6)))
+    ctx.font = regionFont(region, auto)
+    const size = region.fontSize ? Math.min(region.fontSize, 100 * unit)
+      : Math.min(auto, Math.max(4, auto * width / Math.max(ctx.measureText(region.name).width, 1)))
+    const box = { region, size, width, angle, bend: width * curve }
+    const offset = !fixed && country ? -Math.min(size * 1.8, radius * .45)
+      : !fixed && national && region.parent && !exposed.has(region.parent) ? Math.min(size, radius * .35) : 0
+    return { ...box, fixed: !!fixed, ...regionPosition(map, box,
+      { x: anchor.x - Math.sin(angle) * offset, y: anchor.y + Math.cos(angle) * offset }) }
   })
   ctx.restore()
   return boxes
 }
 
 export function hitRegion(boxes: RegionBox[], p: MapPoint, tolerance: number) {
-  return boxes.findLast(({ x, y, width, size, region }) => {
-    const dx = Math.abs(p.x - x), dy = p.y - y
-    if (region.showShield === false) return dx <= width / 2 + tolerance && Math.abs(dy) <= size * .64 + tolerance
-    return (dx <= width / 2 + tolerance && Math.abs(dy - .95 * size) <= size * .64 + tolerance) ||
-      (dx <= size * .83 + tolerance && Math.abs(dy + .51 * size) <= size * .88 + tolerance)
+  return boxes.findLast(({ x, y, width, size, region, angle, bend }) => {
+    const cos = Math.cos(angle), sin = Math.sin(angle)
+    const dx = (p.x - x) * cos + (p.y - y) * sin, dy = (p.y - y) * cos - (p.x - x) * sin
+    const icon = region.showShield !== false
+    const baseline = (icon ? size * .95 : 0) + bend * (2 * dx / width) ** 2
+    return (Math.abs(dx) <= width / 2 + tolerance && Math.abs(dy - baseline) <= size * .68 + tolerance) ||
+      (icon && Math.abs(dx) <= size * .95 + tolerance && Math.abs(dy + .51 * size) <= size * .95 + tolerance)
   })
 }
 
@@ -153,21 +181,43 @@ function drawEmblem(pen: ArtContext, region: Region, x: number, y: number, size:
   } else drawShield(pen, region, x, y, size)
 }
 
+const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 export function paintRegions(pen: ArtContext, boxes: RegionBox[], moving?: RegionBox, images?: Map<string, ImageBitmap>) {
   const ctx = 'metrics' in pen ? pen.metrics : pen
   ctx.save()
   ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
+  ctx.textBaseline = 'middle'
   ctx.lineJoin = 'round'
   for (const box of boxes) {
-    const { region, size, width, x: cx, y: cy } = moving?.region.key === box.region.key ? moving : box
+    const { region, size, width, angle, bend, x: cx, y: cy } = moving?.region.key === box.region.key ? moving : box
     ctx.font = regionFont(region, size)
     const shield = region.showShield !== false
-    if (shield) drawEmblem(pen, region, cx, cy - size * .51, size * 1.75, images)
+    const cos = Math.cos(angle), sin = Math.sin(angle)
+    if (shield) drawEmblem(pen, region, cx + sin * size * .51, cy - cos * size * .51, size * 1.75, images)
     ctx.lineWidth = size / 5
     ctx.strokeStyle = '#312012'
     ctx.fillStyle = '#fff4c9'
-    inkText(pen, region.name, cx, cy + size * (shield ? 1.27 : .32), width)
+    const chars = Array.from(letters.segment(region.name), part => part.segment)
+    const widths = chars.map(c => ctx.measureText(c).width)
+    const natural = widths.reduce((sum, w) => sum + w, 0)
+    const scale = Math.min(1, width / Math.max(1, natural))
+    const gap = (width - natural * scale) / Math.max(1, chars.length - 1)
+    let cursor = -width / 2
+    const glyphs = widths.map(w => {
+      const u = chars.length === 1 ? 0 : cursor + w * scale / 2
+      cursor += w * scale + gap
+      const v = (shield ? .95 * size : 0) + bend * (2 * u / width) ** 2
+      return { x: cx + u * cos - v * sin, y: cy + u * sin + v * cos, angle: angle + Math.atan(8 * u * bend / (width * width)) }
+    })
+    if ('metrics' in pen) pen.curvedText(chars, glyphs, scale)
+    else for (const method of ['strokeText', 'fillText'] as const) glyphs.forEach((g, i) => {
+      ctx.save()
+      ctx.translate(g.x, g.y)
+      ctx.rotate(g.angle)
+      ctx.scale(scale, 1)
+      ctx[method](chars[i], 0, 0)
+      ctx.restore()
+    })
   }
   ctx.restore()
 }

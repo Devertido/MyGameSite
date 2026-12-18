@@ -140,6 +140,10 @@ export function HomeTreeRows({ folders, objects, active, dropTarget, onStartDrag
       <details>
         <summary {...rowProps(item)}>
           <svg viewBox="0 0 16 16" style={{ color: accent }} aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
+          <svg className="tree-folder-icon" viewBox="0 0 24 24" style={{ color: item.color ?? defaultFolderColor }} aria-hidden="true">
+            <path d="M2 6q0-2 2-2h6l3 3h7q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z" fill="currentColor" stroke="none" />
+            <path d="M3 9h18" stroke="#fff" opacity=".38" strokeWidth="1.2" />
+          </svg>
           <span>{item.name}</span>
         </summary>
         {children && <ul className="atlas-home-tree-list"

@@ -32,6 +32,8 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
   const [deleteError, setDeleteError] = useState('')
   const eventPickerRef = useRef<HTMLDialogElement>(null)
   const [eventPickerError, setEventPickerError] = useState('')
+  const currentYear = useRef(0)
+  const [timelineDraft, setTimelineDraft] = useState<{ year: number; event?: TimelineEvent }>()
   const deleteDialogRef = useRef<HTMLDialogElement>(null)
   const createButtonRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -419,7 +421,8 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
     const addCalendarControl = selected && <button className="calendar-action" type="button" title={t("Создать календарь в текущем таймлайне")} onClick={() => openForm(selected, selected.timeline.calendars.length)}>{t("Добавить календарь")}</button>
     const addEventControl = selected && <button className="calendar-action chronicle-add-event" type="button" title={t("Выбрать событие для шкалы")} onClick={() => {
               setEventPickerError('')
-              eventPickerRef.current?.showModal()
+              if (embeddedTimeline && !selected.timeline.events?.length) setTimelineDraft({ year: currentYear.current })
+              else eventPickerRef.current?.showModal()
             }}>{t("Добавить событие")}</button>
     const managementControls = <>
           {selected && !embeddedTimeline && (
@@ -465,10 +468,22 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
           <>
             <TimelineScale
               chronicle={chronicle}
+              onYearChange={embeddedTimeline && (year => { currentYear.current = year })}
+              editEvent={embeddedTimeline && (id => {
+                const event = selected.timeline.events?.find(item => item.id === id)
+                if (event) setTimelineDraft({ year: event.year, event })
+              })}
               key={selected.id}
               timeline={selected.timeline}
               calendar={selected.timeline.calendars[calendarIndex] ?? selected.timeline.calendars[0]}
             />
+            {timelineDraft && <EventsPage timelineDraft={timelineDraft} timeline={selected.timeline}
+              calendar={selected.timeline.calendars[calendarIndex] ?? selected.timeline.calendars[0]}
+              onCancelCreate={() => setTimelineDraft(undefined)}
+              save={events => {
+                saveSelectedContent(timeline => ({ ...timeline, events }))
+                setTimelineDraft(undefined)
+              }} />}
             <div className="timeline-maps">
               
               <TimelineLocationMap key={selected.id} locations={selected.timeline.locations} />
@@ -497,7 +512,11 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
                 </li>
               ))}
             </ul>
-          ) : <p className="event-picker-empty">{t("Перейдите во вкладку «События».")}</p>)}
+          ) : !embeddedTimeline && <p className="event-picker-empty">{t("Перейдите во вкладку «События».")}</p>)}
+          {embeddedTimeline && <button type="button" onClick={() => {
+            eventPickerRef.current?.close()
+            setTimelineDraft({ year: currentYear.current })
+          }}>{t('Новое событие')}</button>}
           {eventPickerError && <p role="alert">{eventPickerError}</p>}
           <button type="button" onClick={() => eventPickerRef.current?.close()}>{t("Закрыть")}</button>
         </dialog>

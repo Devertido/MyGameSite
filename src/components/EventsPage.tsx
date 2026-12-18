@@ -14,21 +14,22 @@ import { toCalendarYear } from '../domain/calendarYear'
 import type { Timeline, TimelineCalendar, TimelineCharacter, TimelineEvent } from '../domain/timeline'
 import { calendarDay, eventDays, eventTypes, validateEvent, type EventType, type EventDays, type EventEndpoint } from '../domain/timeline'
 
-export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCancelCreate }: {
+export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCancelCreate, timelineDraft }: {
   timeline: Timeline
   calendar: TimelineCalendar
   yearFilter?: number
   eventId?: string
   onCancelCreate?: () => void
+  timelineDraft?: { year: number; event?: TimelineEvent }
   save: (events: TimelineEvent[]) => void
 }) {
   const characterDialog = useRef<HTMLDialogElement>(null)
   const [activeCharacter, setActiveCharacter] = useState<TimelineCharacter | null>(null)
   const events = timeline.events ?? []
   const matchesStatus = useStatusMatch()
-  const [draft, setDraft] = useState<TimelineEvent | 'new' | null>(onCancelCreate ? 'new' : null)
+  const [draft, setDraft] = useState<TimelineEvent | 'new' | null>(timelineDraft?.event ?? (onCancelCreate ? 'new' : null))
   const [deleting, setDeleting] = useState<TimelineEvent | null>(null)
-  const [period, setPeriod] = useState(false)
+  const [period, setPeriod] = useState(!!timelineDraft?.event?.end)
   const [error, setError] = useState('')
   const characters = timeline.characters ?? []
   const [selectedId, setSelectedId] = useState(eventId)
@@ -44,7 +45,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCa
     .filter(({ year, end }) => (!from || (end?.year ?? year) >= Number(from)) && (!to || year <= Number(to)))
     .sort((left, right) => left.year - right.year || (left.date?.first ?? 1) - (right.date?.first ?? 1))
   const selected = sorted.find(({ id }) => id === selectedId) ?? sorted[0]
-  const initialYear = original?.year ??
+  const initialYear = original?.year ?? timelineDraft?.year ??
     (yearFilter !== undefined && yearFilter >= timeline.startYear && yearFilter <= timeline.endYear
       ? yearFilter
       : undefined)
@@ -63,7 +64,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCa
   function cancelDraft() {
     setDraft(null)
     setError('')
-    if (draft === 'new') onCancelCreate?.()
+    if (draft === 'new' || timelineDraft) onCancelCreate?.()
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -109,7 +110,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCa
       setError(t('Введите название каждой стороны.'))
       return
     }
-    const entry = { id: original?.id ?? crypto.randomUUID(), ...details, ...readEntryMetadata(fields), characterIds, sides, onTimeline: original ? original.onTimeline !== false : false }
+    const entry = { id: original?.id ?? crypto.randomUUID(), ...details, ...readEntryMetadata(fields), characterIds, sides, onTimeline: original ? original.onTimeline !== false : !!timelineDraft }
     persist(original ? events.map((item) => item.id === original.id ? entry : item) : [...events, entry])
   }
 
@@ -134,46 +135,48 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCa
     )
   }
 
+  const editor = draft !== null && (
+    <CreationDialog onCancel={cancelDraft}>
+      <form onSubmit={submit} onInput={() => setError('')}>
+        <h2 id="creation-dialog-title">{original ? t('Редактировать событие') : t('Новое событие')}</h2>
+        <p><label>{t("Название")}<br /><input className="event-title-input" name="title" size={32} defaultValue={original?.title} required /></label></p>
+        <p>
+          <label>{t("Системный год")}<br />
+            <input name="year" type="number" step={1} min={timeline.startYear}
+              max={timeline.endYear} defaultValue={initialYear} required />
+          </label>
+        </p>
+        <DateFields prefix="start" months={calendar.months} previous={original?.date} />
+        <p><label><input type="checkbox" checked={period} onChange={(event) => setPeriod(event.currentTarget.checked)} />{t(" Указать конец периода")}</label></p>
+        {period && (
+          <fieldset>
+            <legend>{t("Конец периода")}</legend>
+            <p><label>{t("Конечный системный год ")}<input name="endYear" type="number" step={1}
+              min={timeline.startYear} max={timeline.endYear} defaultValue={original?.end?.year ?? initialYear} required /></label></p>
+            <DateFields prefix="end" months={calendar.months} previous={original?.end?.date} />
+          </fieldset>
+        )}
+        <p><label>{t("Тип события ")}<select name="type" defaultValue={original?.type ?? "other"}>
+          {Object.entries(eventTypes).map(([key, type]) => <option key={key} value={key}>{t(type.label)}</option>)}
+        </select></label></p>
+        <p><label>{t("Описание")}<br /><textarea name="description" defaultValue={original?.description} rows={4} /></label></p>
+        <EntryFields entry={original} beforeStatus={
+          <label>{t("Цвет события ")}<input name="color" type="color" defaultValue={original?.color ?? '#174b43'} /></label>
+        } />
+        <EventParticipants characters={characters} organizations={timeline.organizations ?? []} original={original} />
+        {error && <p role="alert">{error}</p>}
+        <button type="submit">{t("Сохранить")}</button>{' '}
+        <button type="button" onClick={cancelDraft}>{t("Отмена")}</button>
+      </form>
+    </CreationDialog>
+  )
+  if (timelineDraft) return editor
   return (
     <main className="section-page atlas-events-page">
       <h1>{yearFilter === undefined ? t('События') : `${t("События за системный год ")}${yearFilter}`}</h1>
       {(yearFilter !== undefined || eventId !== undefined) && <p><a href="#events">{t("Все события")}</a></p>}
       <p>{timeline.name}{t(" · системные годы ")}{timeline.startYear} — {timeline.endYear}</p>
-      {draft !== null && (
-        <CreationDialog onCancel={cancelDraft}>
-          <form onSubmit={submit} onInput={() => setError('')}>
-            <h2 id="creation-dialog-title">{original ? t('Редактировать событие') : t('Новое событие')}</h2>
-            <p><label>{t("Название")}<br /><input className="event-title-input" name="title" size={32} defaultValue={original?.title} required /></label></p>
-            <p>
-              <label>{t("Системный год")}<br />
-                <input name="year" type="number" step={1} min={timeline.startYear}
-                  max={timeline.endYear} defaultValue={initialYear} required />
-              </label>
-            </p>
-            <DateFields prefix="start" months={calendar.months} previous={original?.date} />
-            <p><label><input type="checkbox" checked={period} onChange={(event) => setPeriod(event.currentTarget.checked)} />{t(" Указать конец периода")}</label></p>
-            {period && (
-              <fieldset>
-                <legend>{t("Конец периода")}</legend>
-                <p><label>{t("Конечный системный год ")}<input name="endYear" type="number" step={1}
-                  min={timeline.startYear} max={timeline.endYear} defaultValue={original?.end?.year ?? initialYear} required /></label></p>
-                <DateFields prefix="end" months={calendar.months} previous={original?.end?.date} />
-              </fieldset>
-            )}
-            <p><label>{t("Тип события ")}<select name="type" defaultValue={original?.type ?? "other"}>
-              {Object.entries(eventTypes).map(([key, type]) => <option key={key} value={key}>{t(type.label)}</option>)}
-            </select></label></p>
-            <p><label>{t("Описание")}<br /><textarea name="description" defaultValue={original?.description} rows={4} /></label></p>
-            <EntryFields entry={original} beforeStatus={
-              <label>{t("Цвет события ")}<input name="color" type="color" defaultValue={original?.color ?? '#174b43'} /></label>
-            } />
-            <EventParticipants characters={characters} organizations={timeline.organizations ?? []} original={original} />
-            {error && <p role="alert">{error}</p>}
-            <button type="submit">{t("Сохранить")}</button>{' '}
-            <button type="button" onClick={cancelDraft}>{t("Отмена")}</button>
-          </form>
-        </CreationDialog>
-      )}
+      {editor}
 
       {deleting && (
         <CreationDialog titleId="delete-event-heading" onCancel={() => { setDeleting(null); setError('') }}>

@@ -1,5 +1,5 @@
 import { removeLoreEntry, removeMissingLoreLinks } from './lore.ts'
-import { cardSections, referenceCards } from './referenceCards.ts'
+import { cardKey, cardSections, referenceCards } from './referenceCards.ts'
 import type { Timeline } from './timeline.ts'
 import { withTimelineCharacters } from './timelineCharacters.ts'
 
@@ -13,6 +13,8 @@ export function deleteReferenceCard(timeline: Timeline, key: string) {
   let next: Timeline = { ...timeline,
     cardAliases: timeline.cardAliases?.filter(row => row.section !== section || row.id !== id),
   }
+  if (timeline.catalogCovers) next.catalogCovers = timeline.catalogCovers.filter(cover =>
+    cover.key !== key && !card?.aliases.some(name => cardKey(card.type, name) === cover.key))
   switch (section) {
     case 'characters':
       next = withTimelineCharacters(next, (timeline.characters ?? []).filter(entry => entry.id !== id))

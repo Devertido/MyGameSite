@@ -1,5 +1,5 @@
 import type { MapFeature, MapPoint } from '../domain/cartographer.ts'
-import { sampleRange } from '../domain/mapPaths.ts'
+import { course, hitPath, ridgeWidthAt, sampleRange } from '../domain/mapPaths.ts'
 import { shape, type ArtContext, type Ink } from './mapArt.ts'
 
 const xy = (p: MapPoint) => Math.round(p.x * 100) / 100 + ',' + Math.round(p.y * 100) / 100
@@ -11,9 +11,10 @@ const mix = (a: MapPoint, b: MapPoint, t: number) => ({ x: a.x + (b.x - a.x) * t
 export function drawRidge(ctx: ArtContext, ink: Ink, feature: MapFeature,
   detail: (ctx: ArtContext, ink: Ink, main: boolean) => void) {
   const { size, mountain = 'snow' } = feature
-  const path = sampleRange(feature.points, size)
+  const path = sampleRange(hitPath(feature), size)
   if (!path.length) return false
   const last = path.length - 1
+  const total = feature.reshaped ? course(feature).at(-1)!.distance : 0
   const snow = mountain === 'snow', green = mountain === 'green', mesa = mountain === 'mesa'
   const lava = mountain === 'volcano', crags = mountain === 'crags'
   const base = green ? ink.pine : mesa ? ink.tile : lava || crags ? ink.slate : ink.stone
@@ -25,15 +26,16 @@ export function drawRidge(ctx: ArtContext, ink: Ink, feature: MapFeature,
     return (seed >>> 0) / 4294967296
   }
   const sections = path.map((p, i) => {
+    const local = ridgeWidthAt(feature, total * i / last)
     const a = path[Math.max(0, i - 3)], b = path[Math.min(last, i + 3)]
     const length = Math.hypot(b.x - a.x, b.y - a.y) || 1
     const nx = (a.y - b.y) / length, ny = (b.x - a.x) / length
     const taper = Math.min(1, Math.sqrt(Math.min(i, last - i) / 5))
     const foot = (side: number) => {
-      const w = side * size * taper * (.1 + noise() * .14 + Math.sin(i * .4) * .04)
-      return { x: p.x + nx * w, y: p.y + ny * w + .12 * size * taper }
+      const w = side * local * taper * (.1 + noise() * .14 + Math.sin(i * .4) * .04)
+      return { x: p.x + nx * w, y: p.y + ny * w + .12 * local * taper }
     }
-    return { p, feet: [foot(-1), foot(1)] }
+    return { p, local, feet: [foot(-1), foot(1)] }
   })
   const edge = [...sections.map(s => s.feet[0]), ...sections.map(s => s.feet[1]).reverse()]
   const outline = line(...edge) + 'Z'
@@ -52,18 +54,18 @@ export function drawRidge(ctx: ArtContext, ink: Ink, feature: MapFeature,
   // The front slopes overlap the far peaks even on a north-south or looping range.
   const spurs: { x: number; y: number; h: number; w: number; main: boolean }[] = []
   for (let i = 2; i <= last - 2;) {
-    const { p, feet } = sections[i]
-    const scale = size * Math.min(1, .58 + Math.min(i, last - i) * .09)
+    const { p, feet, local } = sections[i]
+    const scale = local * Math.min(1, .58 + Math.min(i, last - i) * .09)
     const gap = (crags ? 4 : 5) + Math.floor(noise() * 4)
     const width = scale * (.39 + gap * .023)
     const height = scale * ((green ? .41 : .57) + noise() * .36)
     const offset = noise() * .18 - .09
-    spurs.push({ x: p.x + offset * size, y: p.y + size * (.2 + noise() * .08), w: width, h: height, main: true })
+    spurs.push({ x: p.x + offset * local, y: p.y + local * (.2 + noise() * .08), w: width, h: height, main: true })
     const side = feet[noise() > .5 ? 1 : 0]
     const next = path[Math.min(last, i + Math.floor(gap / 2))]
-    spurs.push({ x: next.x + side.x - p.x, y: next.y + size * (.18 + noise() * .17),
+    spurs.push({ x: next.x + side.x - p.x, y: next.y + local * (.18 + noise() * .17),
       w: width * .68, h: height * (.42 + noise() * .28), main: false })
-    i += gap
+    i += Math.max(1, Math.round(gap * Math.min(1.35, local / size)))
   }
   for (const { x, y, h, w, main } of spurs.sort((a, b) => a.y - b.y)) {
     if (mesa || lava || green) {

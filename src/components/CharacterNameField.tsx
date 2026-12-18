@@ -59,7 +59,7 @@ export function CharacterNameField({ initial = '', sex }: { initial?: string; se
           setActive(index => event.key === 'ArrowDown' ? (index + 1) % matches.length : (index <= 0 ? matches.length : index) - 1)
         } else if (event.key === 'Enter' && expanded && active >= 0 && matches[active]) {
           event.preventDefault(); choose(matches[active])
-        } else if (event.key === 'Escape' && open) {
+        } else if (event.key === 'Escape' && expanded) {
           event.preventDefault(); event.stopPropagation(); setOpen(false); setActive(-1)
         }
       }} /></label>

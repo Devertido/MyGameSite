@@ -3,7 +3,7 @@ import { useStatusMatch } from './entryMetadata'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { toCalendarYear } from '../domain/calendarYear'
 import { centerChronicleWindow, chronicleLabelSide, chroniclePosition, chronicleRows, chronicleScaleWindow, chronicleYearTicks, initialChronicleWindow, nearestChronicleEvent } from '../domain/chronicle'
-import { defaultOrganizationColor, type Timeline, type TimelineCalendar, type TimelineEvent } from '../domain/timeline'
+import { defaultOrganizationColor, type Organization, type Timeline, type TimelineCalendar, type TimelineEvent } from '../domain/timeline'
 import { WikiText } from './WikiText'
 import { EventSideLink } from './EventSideLink'
 
@@ -11,15 +11,20 @@ const zoomLevels = [1, 2, 4, 8, 16, 32, 64, 128]
 const baseIntervals = 4
 const chronicleEventRowRem = 5.25
 
-export function TimelineScale({ timeline, calendar, chronicle = false }: { timeline: Timeline; calendar: TimelineCalendar; chronicle?: boolean }) {
+export function TimelineScale({ timeline, calendar, chronicle = false, onYearChange, editEvent }: {
+  timeline: Timeline; calendar: TimelineCalendar; chronicle?: boolean
+  onYearChange?: (year: number) => void; editEvent?: (id: string) => void
+}) {
   const matchesStatus = useStatusMatch()
   const visibleEvents = (timeline.events ?? []).filter(event => event.onTimeline !== false && matchesStatus(event))
   const initialYear = Math.max(timeline.startYear, Math.min(timeline.endYear, 0))
   const initialEvent = chronicle ? nearestChronicleEvent(visibleEvents, initialYear) : undefined
   const [eventId, setEventId] = useState(initialEvent?.id ?? '')
+  const datedOrganizations = (timeline.organizations ?? []).filter((org): org is Organization & { startYear: number } =>
+    !!org.onTimeline && org.startYear !== undefined && matchesStatus(org))
   const authoredDates = [...visibleEvents.flatMap(event => event.end ? [event.year, event.end.year] : [event.year]),
     ...(timeline.characters ?? []).filter(matchesStatus).flatMap(character => [character.birth?.year, character.death?.year].filter((year): year is number => year !== undefined)),
-    ...(timeline.organizations ?? []).filter(organization => organization.onTimeline && matchesStatus(organization)).flatMap(organization => organization.endYear === undefined ? [organization.startYear] : [organization.startYear, organization.endYear])]
+    ...datedOrganizations.flatMap(organization => organization.endYear === undefined ? [organization.startYear] : [organization.startYear, organization.endYear])]
   const fullBounds = { startYear: timeline.startYear, endYear: timeline.endYear }
   const initialWindow = initialChronicleWindow(fullBounds, authoredDates)
   const initialFocusYear = initialEvent?.year ?? Math.max(initialWindow.startYear, Math.min(initialWindow.endYear, initialYear))
@@ -42,6 +47,7 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
   const totalDays = (span + 1n) * daysPerYear
   const bounds = { startYear: scaleStart, endYear: scaleEnd, daysPerYear: timeline.daysPerYear }
   const selectedYear = Math.max(timeline.startYear, Math.min(timeline.endYear, markerYear ?? target?.year ?? timeline.startYear))
+  useLayoutEffect(() => { onYearChange?.(selectedYear) }, [onYearChange, selectedYear])
   const selectedEvent = visibleEvents.find(event => event.id === eventId) ?? (chronicle ? nearestChronicleEvent(visibleEvents, selectedYear) : undefined)
 
   function positionOf(year: bigint, elapsedDays = 0) {
@@ -161,7 +167,7 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
   const periodMarkers = chronicleRows(eventPositions.filter(event => event.end), axisMinWidth, chronicle ? 0 : 5, false, 0, chronicle ? 0 : .5)
   const currentPeriod = visibleEvents.filter(event => event.end && event.year <= selectedYear && event.end.year >= selectedYear)
     .sort((left, right) => (left.end!.year - left.year) - (right.end!.year - right.year))[0]
-  const organizationPeriods = chronicleRows((timeline.organizations ?? []).filter(organization => organization.onTimeline && matchesStatus(organization) && organization.startYear <= scaleEnd && (organization.endYear ?? timeline.endYear) >= scaleStart).map(organization => {
+  const organizationPeriods = chronicleRows(datedOrganizations.filter(organization => organization.startYear <= scaleEnd && (organization.endYear ?? timeline.endYear) >= scaleStart).map(organization => {
     const position = positionOf(BigInt(organization.startYear))
     const end = positionOf(BigInt(organization.endYear ?? timeline.endYear) + 1n)
     return { ...organization, position, width: Math.max(0, end - position) }
@@ -218,7 +224,15 @@ export function TimelineScale({ timeline, calendar, chronicle = false }: { timel
   if (!chronicle) return <section className="timeline-view" aria-labelledby="timeline-title">
     <h1 id="timeline-title">{timeline.name}</h1>{navigation}{yearPlaque}
     <div ref={scrollRef} className="timeline-scroll" tabIndex={0} role="region" aria-label={t('Шкала системных лет')}><div className="timeline-track" style={{ width: `${100 * zoom}%`, minWidth: `${36 * zoom}rem` }}>
-      {markers.length > 0 && <ul className="timeline-markers" style={{ height: `${rowCount(markers) * 2.5}rem` }} aria-label={t('События на шкале')}>{markers.map(({ id, year, title, position, width, row, end, color }) => <li key={id} className={end ? 'timeline-period' : undefined} style={{ width: end ? `${width}%` : undefined, left: `${position}%`, bottom: `${row * 2.5 + .4}rem` }}><a href={`#events?event=${encodeURIComponent(id)}`} data-highlighted={year === highlightedYear} style={color ? { backgroundColor: color, color: markerTextColor(color) } : undefined} aria-label={`${title}${t(', системный год ')}${year}`}>{title}</a></li>)}</ul>}
+      {markers.length > 0 && <ul className="timeline-markers" style={{ height: `${rowCount(markers) * 2.5}rem` }} aria-label={t('События на шкале')}>
+        {markers.map(({ id, year, title, position, width, row, end, color }) =>
+          <li key={id} className={end ? 'timeline-period' : undefined} style={{ width: end ? `${width}%` : undefined, left: `${position}%`, bottom: `${row * 2.5 + .4}rem` }}>
+            <a href={`#events?event=${encodeURIComponent(id)}`} data-highlighted={year === highlightedYear}
+              onClick={editEvent && (e => { e.preventDefault(); editEvent(id) })}
+              style={color ? { backgroundColor: color, color: markerTextColor(color) } : undefined}
+              aria-label={`${title}${t(', системный год ')}${year}`}>{title}</a>
+          </li>)}
+      </ul>}
       {axis}{slider}{organizationPeriods.length > 0 && <ul className="timeline-organizations" aria-label={t('Периоды существования организаций')}>{organizationPeriods.map(({ id, name, startYear, endYear, color = defaultOrganizationColor, position, width }) => <li key={id}><a href={'#organizations?organization=' + encodeURIComponent(id)} style={{ left: `${position}%`, width: `${width}%`, backgroundColor: color, color: markerTextColor(color) }}>{name} · {startYear} — {endYear ?? '…'}</a></li>)}</ul>}
     </div></div>
   </section>

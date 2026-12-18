@@ -1,12 +1,41 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { appendEdit, createWorldMap, hitFeature, mapFeatures, moveFeature, sweepFeatures, validWorldMap } from '../src/domain/cartographer.ts'
-import { controlPath, hitPath, pathGuide, sampleRange, setPathPoint } from '../src/domain/mapPaths.ts'
+import { controlPath, course, hitPath, insertRidgeWidth, pathGuide, ridgeWidthAt, sampleRange, setPathPoint } from '../src/domain/mapPaths.ts'
 import { parseWorldMaps } from '../src/data/cartographer.ts'
 
 const ridge = { kind: 'mountain', size: 60, points: [20, 80, 350, 80] }
 const knots = [20, 80, 150, 300, 350, 80]
 const change = { kind: 'adjust', target: 0, size: 60, x: 20, y: 80, points: knots }
+
+test('ridge knot sizes interpolate along the spline and survive inserting and moving a knot', () => {
+  const widths = [50, 200, 100]
+  const base = appendEdit(createWorldMap('Горы', 600, 500), ridge)
+  const edited = appendEdit(base, { ...change, ridgeWidths: widths })
+  const [feature] = mapFeatures(edited)
+  const path = course(feature)
+  assert.equal(ridgeWidthAt(feature, 0), 30)
+  assert.equal(ridgeWidthAt(feature, path.find(p => p.x === 150 && p.y === 300).distance), 120)
+  assert.equal(ridgeWidthAt(feature, path.at(-1).distance), 60)
+  const points = setPathPoint(knots, 2, { x: 70, y: 150 }, true)
+  const ridgeWidths = insertRidgeWidth(widths, 2)
+  const next = appendEdit(edited, { ...change, points, ridgeWidths })
+  const [saved] = parseWorldMaps(JSON.stringify([next]))
+  assert.deepEqual(mapFeatures(saved)[0].ridgeWidths, [50, 125, 200, 100])
+  assert.deepEqual(mapFeatures({ ...saved, cursor: 2 })[0].ridgeWidths, [50, 200, 100])
+  assert.equal(validWorldMap(appendEdit(edited, { ...change, points, ridgeWidths: widths })), false)
+})
+
+test('forest brush settings survive storage and reject invalid density or tree size', () => {
+  const base = createWorldMap('Лес', 600, 500)
+  const grove = { kind: 'forest', size: 70, density: 43, treeSize: 147, points: [120, 180] }
+  const [saved] = parseWorldMaps(JSON.stringify([appendEdit(base, grove)]))
+  assert.equal(mapFeatures(saved)[0].density, 43)
+  assert.equal(mapFeatures(saved)[0].treeSize, 147)
+  for (const invalid of [{ density: 101 }, { treeSize: 0 }]) {
+    assert.equal(validWorldMap(appendEdit(base, { ...grove, ...invalid })), false)
+  }
+})
 
 test('forest species persist on new and older groves, including after moving or undoing', () => {
   const world = createWorldMap('Леса', 600, 500)

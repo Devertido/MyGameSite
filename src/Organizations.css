@@ -1,4 +1,11 @@
 /* The organization detail is a section, so it needs its own outer book page. */
+.organization-form :is(input, textarea)::placeholder,
+.organization-form select[data-missing=true], .organization-form option[value=""],
+.organization-form .event-participant:has(input:not(:checked)), .organizations-page .organization-missing {
+  color: #706e69;
+  opacity: 1;
+}
+.organization-form select option:not([value=""]) { color: #352515; }
 .organizations-page > p {
   color: #f0dfba;
 }

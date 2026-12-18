@@ -189,6 +189,13 @@
   color: inherit;
 }
 .atlas-home-rail button:is(:hover, [aria-expanded=true]) { background: var(--home-hover); }
+@media (min-width: 2048px), (min-width: 1638px) and (min-resolution: 1.25dppx), (min-width: 1366px) and (min-resolution: 1.5dppx) {
+  .atlas-home { --rail-width: 42px; }
+  .atlas-home .atlas-home-rail .atlas-home-rail-panel > button { width: 34px; height: 36px; }
+  .atlas-home .atlas-home-rail .atlas-home-rail-panel > button > svg { inset: 6px 5px; width: 24px; height: 24px; }
+  .atlas-home #atlas-home-object-tree { --tree-row-height: 32px; --tree-gutter: 22px; }
+  .atlas-home .atlas-home-tree-list [data-tree-row] > svg { height: 20px; }
+}
 .atlas-home-rail .atlas-home-rail-panel > button {
   position: relative;
   box-sizing: border-box;

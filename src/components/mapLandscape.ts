@@ -95,6 +95,7 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
   const scaleX = width / map.width, scaleY = height / map.height
   const ids = new Map(regions.map((r, i) => [r.key, i + 1]))
   const provinces = new Set(regions.filter(isProvince).map(r => r.key))
+  const owner = [0, ...regions.map((r, i) => ids.get(r.parent) ?? i + 1)]
   // Draw independent masks so erasing a province exposes the country beneath it.
   const layerStrokes = (layer: 'borders' | 'provinces') => borders.filter(stroke =>
     stroke.kind === 'territory' && (stroke.region ? provinces.has(stroke.region) === (layer === 'provinces')
@@ -107,7 +108,9 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
   const colors = regions.map(r => rgb(r.color))
   const gridW = Math.min(map.width, 480), gridH = Math.max(1, Math.round(gridW * map.height / map.width))
   const grid = new Uint16Array(gridW * gridH)
-  const labels: LabelLayout | undefined = borders.length ? { grid, width: gridW, regions } : undefined
+  const countryGrid = map.layers.borders && map.layers.provinces && regions.some(r => r.parent)
+    ? new Uint16Array(grid.length) : undefined
+  const labels: LabelLayout | undefined = borders.length ? { grid, width: gridW, regions, countryGrid } : undefined
 
   function prepare(ctx: Context, top: number) {
     ctx.resetTransform()
@@ -176,6 +179,7 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
       if (iy < 0 || iy >= rows) continue
       for (let x = 0; x < gridW; x++) {
         grid[y * gridW + x] = area[(iy + pad) * width + Math.floor((x + .5) * width / gridW)]
+        if (countryGrid) countryGrid[y * gridW + x] = owner[grid[y * gridW + x]]
       }
     }
     return area
@@ -216,11 +220,15 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
             const r = regions[id - 1]
             const x = at % width
             const province = isProvince(r)
-            const edge = province ? Math.max(1, Math.round(border / 2)) : border
+            const external = map.layers.borders && (owner[area[at - border * width]] !== owner[id] ||
+              owner[area[at + border * width]] !== owner[id] ||
+              (x >= border && owner[area[at - border]] !== owner[id]) ||
+              (x + border < width && owner[area[at + border]] !== owner[id]))
+            const edge = external ? border : Math.max(1, Math.round(border / 2))
             const other = area[at - edge * width] !== id || area[at + edge * width] !== id ||
               (x >= edge && area[at - edge] !== id) || (x + edge < width && area[at + edge] !== id)
             const color = colors[id - 1]
-            const strength = other ? (province ? .72 : .94) : province ? .48 : .59
+            const strength = other ? (external ? .94 : .62) : province ? .48 : .59
             for (let c = 0; c < 3; c++) {
               const tone = other ? color[c] * .42 : color[c] + grain
               pixels[j + c] += (tone - pixels[j + c]) * strength

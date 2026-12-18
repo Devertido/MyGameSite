@@ -1,0 +1,9 @@
+.trade-fields { min-width: 0; padding: 10px; border: 1px solid #aa894c99; border-radius: 6px; }
+.trade-field { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 6px; margin-bottom: 8px; }
+.trade-field label { display: grid; gap: 4px; min-width: 0; }
+.trade-field input[type=text] { width: 100%; min-width: 0; box-sizing: border-box; }
+.trade-field > div { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 6px; }
+.trade-field span { display: inline-flex; align-items: center; gap: 6px; padding-left: 7px; overflow-wrap: anywhere; background: #bc9c6136; border-radius: 6px; }
+.trade-field span button { width: 26px; padding: 3px; }
+.trade-summary { overflow-wrap: anywhere; margin-block: 10px; }
+.trade-summary p { margin: 5px 0; }

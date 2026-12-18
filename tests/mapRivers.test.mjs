@@ -7,6 +7,26 @@ const map = { width: 500, height: 300 }
 const water = { ...map, land: Uint8Array.from({ length: 150000 }, (_, i) => +(i % 500 > 20)) }
 const main = { kind: 'river', id: 1, size: 40, points: [0, 100, 300, 100] }
 
+test('a sea-bound distributary and the downstream trunk keep their width throughout the delta', () => {
+  const arm = { ...main, id: 2, size: 12, points: [120, 100, 0, 210] }
+  for (const routes of [[main, arm], [arm, main]]) {
+    const rivers = profileRivers(routes, map, water)
+    const trunk = rivers.find(r => r.id === 1)
+    const fork = rivers.find(r => r.id === 2)
+    assert.deepEqual([0, .5, 1].map(t => riverWidth(fork, t)), [12, 12, 12])
+    assert.deepEqual([0, .2, .4, 1].map(t => riverWidth(trunk, t)), [40, 40, 40, 8])
+  }
+})
+
+test('width controls measure from the source regardless of the direction of drawing', () => {
+  const profile = { sourceWidth: 5, mouthLength: 25, widths: [{ at: 50, width: 18 }] }
+  for (const points of [main.points, [300, 100, 0, 100]]) {
+    const [river] = profileRivers([{ ...main, points, profile }], map, water)
+    assert.deepEqual([0, .25, .5, .75, 1].map(t => riverWidth(river, river.mouth ? t : 1 - t)), [5, 11.5, 18, 40, 40])
+    assert.doesNotMatch(riverPath(river), /NaN|Infinity/)
+  }
+})
+
 test('mouth on either end of a river, tapered banks and precise picking', () => {
   const [r] = profileRivers([main], map, water)
   assert.deepEqual(r.riverWidths, [40, 8])

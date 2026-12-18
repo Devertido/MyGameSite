@@ -61,7 +61,8 @@
   stroke-linejoin: round;
   opacity: .8;
 }
-.atlas-home-tree-list details[open] > summary > svg { transform: rotate(90deg); }
+.atlas-home-tree-list details[open] > summary > svg:first-child { transform: rotate(90deg); }
+.atlas-home-tree-list summary > svg.tree-folder-icon { opacity: 1; filter: drop-shadow(0 0 1px #fff3); }
 #atlas-home-object-tree [data-tree-row]:is(:hover,:focus-visible) {
   background: color-mix(in srgb, var(--home-hover) 70%, transparent);
 }

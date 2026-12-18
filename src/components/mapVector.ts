@@ -85,7 +85,7 @@ export class SvgPen {
     this.append(label)
     return label
   }
-  curvedText(chars: string[], glyphs: { x: number; y: number; angle: number }[]) {
+  curvedText(chars: string[], glyphs: { x: number; y: number; angle: number }[], scale = 1) {
     // Keep a single editable title in SVG, with a separate positioned chunk per grapheme.
     const label = this.text('', 0, 0)
     label.setAttribute('text-anchor', 'start')
@@ -93,10 +93,14 @@ export class SvgPen {
     label.style.whiteSpace = 'pre'
     glyphs.forEach(({ x, y, angle }, i) => {
       // SVG rotates around the typographic origin. Canvas rotates around the centre.
-      const half = this.metrics.measureText(chars[i]).width / 2
+      const half = this.metrics.measureText(chars[i]).width * scale / 2
       const span = svgElement('tspan', { x: x - half * Math.cos(angle), y: y - half * Math.sin(angle),
         rotate: angle * 180 / Math.PI })
       span.textContent = chars[i]
+      if (scale < 1 && half > 0) {
+        span.setAttribute('textLength', String(2 * half))
+        span.setAttribute('lengthAdjust', 'spacingAndGlyphs')
+      }
       label.append(span)
     })
   }
@@ -156,6 +160,7 @@ export async function exportSvg(map: WorldMap, places: Place[], ground: WaterMas
   }
   if (map.layers.grid) layer('grid').append(svgElement('path', { d: gridPath(map), fill: 'none', stroke: '#f5ecd955' }))
   for (const feature of roadLayers(withBridges(map, mapFeatures(map), ground))) if (feature.kind !== 'river') object(feature)
+  if (map.political && map.layers.borders) groups.get('forest')?.setAttribute('opacity', '0.5')
   if (ground.labels) drawRegionLabels(new SvgPen(layer('regions', t('Территории')), metrics, map.assets), map, ground.labels)
   const names = mapLabels(map, t('Основной'))
   const labels = new Map<string, MapLabel[]>()

@@ -58,6 +58,7 @@ export function traceRoute(ctx: RoutePen, p: number[], reshaped = false) {
 
 export type Sample = MapPoint & { distance: number }
 const cache = new WeakMap<number[], { count: number; reshaped?: boolean; path: Sample[] }>()
+const knotDistances = new WeakMap<Sample[], number[]>()
 
 export function appendSample(path: Sample[], x: number, y: number) {
   const last = path.at(-1)
@@ -74,6 +75,7 @@ export function course(route: Pick<MapFeature, 'points' | 'reshaped'>) {
   // A live stroke appends to the same array until pointer-up.
   if (cached?.count === route.points.length && cached.reshaped === route.reshaped) return cached.path
   const path: Sample[] = []
+  const knots = [0]
   function cubic(a: number, b: number, c: number, d: number, x: number, y: number) {
     const start = path.at(-1)!
     const steps = Math.max(4, Math.ceil(Math.sqrt(Math.hypot(a - start.x, b - start.y) +
@@ -83,6 +85,7 @@ export function course(route: Pick<MapFeature, 'points' | 'reshaped'>) {
       appendSample(path, u ** 3 * start.x + 3 * u * t * (u * a + t * c) + t ** 3 * x,
         u ** 3 * start.y + 3 * u * t * (u * b + t * d) + t ** 3 * y)
     }
+    if (route.reshaped) knots.push(path.at(-1)!.distance)
   }
   traceRoute({
     beginPath() {},
@@ -95,7 +98,30 @@ export function course(route: Pick<MapFeature, 'points' | 'reshaped'>) {
     },
   }, route.points, route.reshaped)
   cache.set(route.points, { count: route.points.length, reshaped: route.reshaped, path })
+  if (route.reshaped) knotDistances.set(path, knots)
   return path
+}
+
+export function ridgeWidthAt(feature: MapFeature, distance: number) {
+  const widths = feature.ridgeWidths
+  if (!widths || !feature.reshaped) return feature.size
+  const knots = knotDistances.get(course(feature))!
+  let low = 0, high = knots.length - 1
+  while (high - low > 1) {
+    const mid = (high + low) >> 1
+    if (knots[mid] > distance) high = mid
+    else low = mid
+  }
+  const t = Math.max(0, Math.min(1, (distance - knots[low]) / (knots[high] - knots[low] || 1)))
+  return feature.size * ((widths[low] ?? 100) + ((widths[high] ?? 100) - (widths[low] ?? 100)) * t * t * (3 - 2 * t)) / 100
+}
+
+export function insertRidgeWidth(widths: number[] | undefined, index: number) {
+  if (!widths) return
+  const result = widths.slice()
+  const i = index / 2
+  result.splice(i, 0, Math.round(((widths[i - 1] ?? 100) + (widths[i] ?? 100)) / 2))
+  return result
 }
 
 export function pointAt(path: Sample[], d: number): MapPoint {
@@ -134,7 +160,8 @@ export function pathGuide(p: number[], curved: boolean, closed = false) {
 // Reuse the same curve for picking and the eraser, which can test one stroke many times.
 const samples = new WeakMap<Sample[], number[]>()
 export function hitPath({ kind, points, reshaped }: MapFeature) {
-  if ((kind !== 'road' && !(kind === 'river' && reshaped)) || points.length <= 4) return points
+  if ((kind !== 'road' && !((kind === 'river' || kind === 'mountain') && reshaped)) ||
+    (points.length <= 4 && kind !== 'mountain')) return points
   const line = course({ points, reshaped })
   const cached = samples.get(line)
   if (cached) return cached

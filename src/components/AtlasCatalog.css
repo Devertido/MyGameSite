@@ -31,7 +31,12 @@
 .catalog-art { display: block; width: 100%; aspect-ratio: 16 / 9.25; object-fit: cover; object-position: center 30%; }
 .catalog-art[data-power=true] { object-fit: contain; background: #101318; }
 .catalog-art[src^="data:image/svg+xml"] { object-fit: contain; padding: 8px 0; background: var(--home-hover); }
-span.catalog-art { background-image: url('../assets/atlas/catalog.png'); background-size: 400% 300%; }
+.catalog-entry { position: relative; display: grid; min-width: 0; }
+.catalog-entry > button { width: 100%; }
+.atlas-home-catalog svg.catalog-silhouette { width: 100%; height: auto; background: linear-gradient(#637d76,#d3c79a 70%); }
+.catalog-cover-tools { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; }
+.atlas-home-catalog .catalog-cover-tools button { width: 30px; height: 30px; background: #102921e6; color: #ffe3a1; border: 1px solid #dfc79085; border-radius: 7px; align-items: center; justify-content: center; }
+.atlas-home-catalog .catalog-cover-tools svg { width: 17px; height: 17px; }
 .catalog-info { padding: 12px 14px; align-items: flex-start; gap: 10px; }
 .catalog-info svg { width: 22px; height: 22px; }
 .catalog-info strong { display: block; font: bold clamp(16px,1.34cqw,21px)/1.18 Georgia,serif; overflow-wrap: anywhere; }

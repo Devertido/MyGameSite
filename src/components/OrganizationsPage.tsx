@@ -10,12 +10,16 @@ import { ImageField } from './ImageField'
 import { lazy, Suspense, useState, type FormEvent } from 'react'
 import type { Banner } from '../domain/banner'
 import { BannerImage } from './BannerImage'
+import { readTrade } from '../domain/trade'
+import { TradeFields, TradeSummary } from './TradeGoods'
 import { StudyIcon } from './StudyIcon'
-import { displayOrganizationType, organizationTypes as types, defaultOrganizationColor, validateOrganization, type Organization, type Timeline } from '../domain/timeline'
+import { displayOrganizationType, organizationTypes as types, governments, defaultOrganizationColor, validateOrganization, type Organization, type Timeline } from '../domain/timeline'
 import '../Organizations.css'
 
 
 const BannerStudio = lazy(() => import('./BannerStudio'))
+const stateType = (type: string) => ['Государство', t('Государство')].some(value =>
+  type.trim().toLowerCase() === value.toLowerCase())
 
 export function OrganizationsPage({ timeline, save, organizationId, onCancelCreate, navigate, startWithBanner }: {
   timeline: Timeline
@@ -32,13 +36,18 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
   const [studio, setStudio] = useState<'launcher' | 'draft' | 'card' | null>(startWithBanner ? 'launcher' : null)
   const [banner, setBanner] = useState<Banner>()
   const [newType, setNewType] = useState('')
+  const [linked, setLinked] = useState(0)
+  const [government, setGovernment] = useState('')
+  const missing = (label = 'Не указано') => <span className="organization-missing">{t(label)}</span>
   const [deleting, setDeleting] = useState<Organization | null>(null)
   const [error, setError] = useState('')
   const original = draft === 'new' ? null : draft
 
   function startDraft(item: Organization | 'new', design?: Banner, type = '') {
     setBanner(item === 'new' ? design : item.banner)
-    setNewType(type)
+    setNewType(displayOrganizationType(item === 'new' ? type : item.type))
+    setGovernment(item === 'new' ? '' : item.government ?? '')
+    setLinked(item === 'new' ? 0 : item.memberIds.length)
     setDraft(item)
   }
 
@@ -64,13 +73,18 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
     const end = String(fields.get('endYear') ?? '')
+    const start = String(fields.get('startYear') ?? '')
+    const count = String(fields.get('memberCount') ?? '')
     const type = String(fields.get('type') ?? '').trim()
     const organization = {
       ...readEntryMetadata(fields),
       id: original?.id ?? crypto.randomUUID(),
       name: String(fields.get('name') ?? '').trim(),
       type: types.find((preset) => t(preset) === type) ?? type,
-      startYear: Number(fields.get('startYear')),
+      ...(start ? { startYear: Number(start) } : {}),
+      ...(stateType(type) && government ? { government } : {}),
+      trade: readTrade(fields),
+      ...(count ? { memberCount: Number(count) } : {}),
       ...(end ? { endYear: Number(end) } : {}),
       ...(fields.get('emblem') ? { emblem: String(fields.get('emblem')) } : {}),
       ...(banner ? { banner } : {}),
@@ -111,13 +125,24 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
       </Suspense>}
       {draft !== null && (
         <CreationDialog onCancel={cancelDraft}>
-          <form onSubmit={submit} onInput={() => setError('')}>
+          <form className="organization-form" onSubmit={submit} onInput={() => setError('')}>
             <h2 id="creation-dialog-title">{original ? t('Редактировать организацию') : t('Новая организация')}</h2>
             <p><label>{t("Название ")}<input name="name" defaultValue={original?.name} required /></label></p>
             <p>
-              <label>{t("Тип организации ")}<input name="type" list="organization-types" defaultValue={displayOrganizationType(original?.type ?? newType)} required /></label>
+              <label>{t("Тип организации ")}<input name="type" list="organization-types" value={newType}
+                onChange={e => setNewType(e.target.value)} placeholder={t('Не указан')} /></label>
               <datalist id="organization-types">{types.map((type) => <option key={type} value={t(type)} />)}</datalist>
             </p>
+            {stateType(newType) && <p><label>{t('Форма правления')}
+              <select name="government" value={government} data-missing={!government} onChange={e => setGovernment(e.target.value)}>
+                <option value="">{t('Не указана')}</option>
+                {governments.map(value => <option key={value} value={value}>{t(value)}</option>)}
+              </select></label></p>}
+            <p><label>{t('Количество членов')}
+              <input type="number" name="memberCount" min={linked} step="1" defaultValue={original?.memberCount}
+                placeholder={linked ? t('Авто') + ' · ' + linked : t('Не указано')} /></label></p>
+            {(stateType(newType) || newType === t('Провинция') || original?.trade) &&
+              <TradeFields initial={original?.trade} options={timeline.items?.map(item => item.title)} />}
             <fieldset className="organization-banner-field">
               <legend>{t('Знамя')}</legend>
               <div className="organization-banner-tools">
@@ -128,9 +153,9 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
               </div>
             </fieldset>
             <ImageField name="emblem" label={t("Эмблема")} initial={original?.emblem} />
-            <p><label>{t("Описание")}<br /><textarea name="description" rows={4} defaultValue={original?.description} /></label></p>
-            <p><label>{t("Системный год основания ")}<input name="startYear" type="number" step="1" defaultValue={original?.startYear} required /></label></p>
-            <p><label>{t("Системный год окончания ")}<input name="endYear" type="number" step="1" defaultValue={original?.endYear} /></label></p>
+            <p><label>{t("Описание")}<br /><textarea name="description" rows={4} placeholder={t('Не указано')} defaultValue={original?.description} /></label></p>
+            <p><label>{t("Системный год основания ")}<input name="startYear" type="number" step="1" placeholder={t('Не указан')} defaultValue={original?.startYear} /></label></p>
+            <p><label>{t("Системный год окончания ")}<input name="endYear" type="number" step="1" placeholder={t('Не указан')} defaultValue={original?.endYear} /></label></p>
             <p>{t("Оставьте год окончания пустым, если организация существует или дата её окончания неизвестна.")}</p>
             <p><label>{t("Цвет фракции на таймлайне ")}<input type="color" name="color"
               defaultValue={original?.color ?? defaultOrganizationColor} /></label></p>
@@ -144,10 +169,11 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
               )) : <p>{t("Добавьте записи во вкладке «Локации».")}</p>}
             </fieldset>
             <fieldset>
-              <legend>{t("Члены организации")}</legend>
+              <legend>{t("Члены организации")} · {linked}</legend>
               {timeline.characters?.length ? timeline.characters.map(({ id, name }) => (
                 <label className="event-participant" key={id}>
-                  <input type="checkbox" name="members" value={id} defaultChecked={original?.memberIds.includes(id)} /> {name}
+                  <input type="checkbox" name="members" value={id} defaultChecked={original?.memberIds.includes(id)}
+                    onChange={e => setLinked(e.target.form!.querySelectorAll('input[name=members]:checked').length)} /> {name}
                 </label>
               )) : <p>{t("Добавьте персонажей во вкладке «Персонажи».")}</p>}
             </fieldset>
@@ -166,12 +192,15 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
                 alt={t('Знамя') + ' · ' + selected.name} />}
               {selected.emblem && <img className="atlas-entry-image organization-emblem" src={selected.emblem} alt={t('Эмблема · ') + selected.name} />}
               <h2><span className="atlas-color" style={{ backgroundColor: selected.color ?? defaultOrganizationColor }} aria-hidden="true" />{selected.name}</h2>
-              <p className="organization-dates">{displayOrganizationType(selected.type)} · {selected.startYear} — {selected.endYear ?? t('год окончания не указан')}</p>
+              <p className="organization-dates">{displayOrganizationType(selected.type) || missing('Не указан')} · {selected.startYear ?? missing('год основания не указан')} — {selected.endYear ?? missing('год окончания не указан')}</p>
+              {stateType(selected.type) && <p><strong>{t('Форма правления')}</strong> · {selected.government ? t(selected.government) : missing('Не указана')}</p>}
+              <p><strong>{t('Количество членов')}</strong> · {selected.memberCount ?? (selected.memberIds.length || missing())}</p>
+              <TradeSummary trade={selected.trade} />
               <div className="organization-banner-tools">
                 <button type="button" onClick={() => setStudio('card')}><StudyIcon name="flag" />
                   {t(selected.banner ? 'Изменить знамя' : 'Создать знамя')}</button>
               </div>
-              {selected.description && <p><WikiText text={selected.description} /></p>}
+              <p>{selected.description ? <WikiText text={selected.description} /> : missing('Описание не указано')}</p>
               <EntryStatusLabel entry={selected} />
               <EntryGallery key={selected.id} entry={selected} />
               <LoreLinks timeline={timeline} kind="organizations" id={selected.id} />
@@ -234,8 +263,8 @@ export function OrganizationsPage({ timeline, save, organizationId, onCancelCrea
                       <a href={'#organizations?organization=' + encodeURIComponent(id)}
                         aria-current={id === selected?.id ? 'true' : undefined}>{name}</a>
                     </td>
-                    <td>{displayOrganizationType(type)}</td>
-                    <td>{startYear} — {endYear ?? '…'}</td>
+                    <td>{displayOrganizationType(type) || missing('Не указан')}</td>
+                    <td>{startYear ?? missing('…')} — {endYear ?? missing('…')}</td>
                   </tr>
                 ))}
               </tbody>

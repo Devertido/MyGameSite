@@ -1,5 +1,6 @@
 import type { LocationMapPlan } from './locationMapPlan.ts'
 import type { Population } from './population.ts'
+import type { Trade } from './trade.ts'
 import { isBanner, type Banner } from './banner.ts'
 import { t } from '../i18n.ts'
 import type { AbilityScores } from './abilities.ts'
@@ -13,6 +14,7 @@ export type EntryMetadata = { status?: EntryStatus; gallery?: GalleryImage[] }
 
 export type Timeline = {
   cardAliases?: { section: string; id: string; names: string[] }[]
+  catalogCovers?: { key: string; image: string }[]
   lore?: WorldLore
   name: string
   startYear: number
@@ -177,7 +179,10 @@ export type Organization = EntryMetadata & {
   id: string
   name: string
   type: string
-  startYear: number
+  government?: string
+  trade?: Trade
+  memberCount?: number
+  startYear?: number
   endYear?: number
   memberIds: string[]
 }
@@ -189,11 +194,15 @@ export function isAtlasColor(value: unknown): value is string {
 export function validateOrganization(organization: Organization, timeline: Timeline): string | null {
   if (organization.banner !== undefined && !isBanner(organization.banner)) return t('Проверьте параметры знамени.')
   if (organization.color !== undefined && !isAtlasColor(organization.color)) return t('Выберите допустимый цвет организации.')
-  if (!organization.name.trim() || !organization.type.trim()) return t('Укажите название и тип организации.')
-  if (!Number.isSafeInteger(organization.startYear) || organization.startYear < timeline.startYear ||
-      organization.startYear > timeline.endYear || (organization.endYear !== undefined &&
-      (!Number.isSafeInteger(organization.endYear) || organization.endYear > timeline.endYear ||
-      organization.endYear < organization.startYear))) {
+  if (!organization.name.trim()) return t('Укажите название организации.')
+  if (organization.memberCount !== undefined &&
+      (!Number.isSafeInteger(organization.memberCount) || organization.memberCount < organization.memberIds.length)) {
+    return t('Количество членов не может быть меньше числа выбранных персонажей.')
+  }
+  const { startYear, endYear } = organization
+  const validYear = (year: number) => Number.isSafeInteger(year) && year >= timeline.startYear && year <= timeline.endYear
+  if ((startYear !== undefined && !validYear(startYear)) || (endYear !== undefined && !validYear(endYear)) ||
+      (startYear !== undefined && endYear !== undefined && endYear < startYear)) {
     return t('Укажите годы в пределах таймлайна. Окончание должно быть не раньше основания.')
   }
   const ids = new Set(timeline.characters?.map(({ id }) => id))
@@ -210,6 +219,7 @@ export type ArchiveEntry = EntryMetadata & {
   mapImage?: string
   mapPlan?: LocationMapPlan
   population?: Population
+  trade?: Trade
   chronicleIds?: string[]
   image?: string
   eventIds?: string[]
@@ -223,7 +233,9 @@ export type ArchiveEntry = EntryMetadata & {
   rarity?: string
 }
 
-export const organizationTypes = ['Государство', 'Банда', 'Орден', 'Клан', 'Гильдия', 'Союз', 'Фракция']
+export const organizationTypes = ['Государство', 'Провинция', 'Банда', 'Орден', 'Клан', 'Гильдия', 'Союз', 'Фракция']
+export const governments = ['Монархия', 'Абсолютная монархия', 'Конституционная монархия', 'Выборная монархия',
+  'Республика', 'Парламентская республика', 'Президентская республика', 'Теократия', 'Олигархия', 'Диктатура', 'Племенной совет']
 
 export function displayOrganizationType(type: string): string {
   return organizationTypes.includes(type) ? t(type) : type

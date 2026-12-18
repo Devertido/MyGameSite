@@ -1,10 +1,22 @@
 import type { MapFeature, MapPoint, MapSize } from './cartographer.ts'
-import { course } from './mapPaths.ts'
+import { course, pointAt } from './mapPaths.ts'
 import type { WaterMask } from './mapRoads.ts'
 
 export function riverWidth(route: MapFeature, at: number) {
   const [start, end] = route.riverWidths ?? [route.size, route.size]
-  return start + (end - start) * at
+  if (!route.profile) return start + (end - start) * at
+  const reversed = route.mouth === 0
+  const position = 100 * (reversed ? 1 - at : at)
+  const plateau = 100 - route.profile.mouthLength
+  const outlet = reversed ? start : end
+  if (position >= plateau) return outlet
+  let before = 0, width = reversed ? end : start
+  for (const stop of route.profile.widths) {
+    if (position <= stop.at) return width + (stop.width - width) * (position - before) / (stop.at - before)
+    before = stop.at
+    width = stop.width
+  }
+  return width + (outlet - width) * (position - before) / (plateau - before)
 }
 
 export function projectRiver(route: MapFeature, point: MapPoint, tolerance = Infinity) {
@@ -27,8 +39,10 @@ export function profileRivers(routes: MapFeature[], map: MapSize, water?: Pick<W
   const pending = new Set(result)
   const queue: typeof result = []
   function orient(r: typeof result[number], mouth: number, width = r.size) {
+    r.mouth = mouth
+    if (r.profile) width = r.size
     r.riverWidths[mouth] = width
-    r.riverWidths[1 - mouth] = width * .2
+    r.riverWidths[1 - mouth] = r.profile?.mouthLength === 100 ? width : r.profile?.sourceWidth ?? width * .2
     pending.delete(r)
     queue.push(r)
   }
@@ -44,8 +58,29 @@ export function profileRivers(routes: MapFeature[], map: MapSize, water?: Pick<W
   }
   for (const r of result) {
     const first = wet(end(r, 0)), last = wet(end(r, 1))
+    if (first && last && !r.profile && !r.source) r.profile = { mouthLength: 100, widths: [] }
     if (r.source) orient(r, r.source === 'last' ? 0 : 1)
     else if (first || last) orient(r, first && !last ? 0 : 1)
+  }
+  // A distributary starts on a second sea-bound channel. Keep its entire
+  // course and the main channel downstream of the fork at their outlet widths.
+  const outlets = queue.filter(r => wet(end(r, r.mouth!)))
+  const forks = new Map<typeof result[number], number>()
+  for (const arm of outlets) {
+    const origin = end(arm, 1 - arm.mouth!)
+    if (wet(origin)) continue
+    for (const trunk of outlets) {
+      if (trunk === arm) continue
+      const join = projectRiver(trunk, origin, arm.size / 2)
+      if (!join) continue
+      const length = Math.round(100 * (trunk.mouth ? 1 - join.at : join.at))
+      forks.set(arm, 100)
+      forks.set(trunk, Math.max(length, forks.get(trunk) ?? 0))
+    }
+  }
+  for (const [r, length] of forks) if (!r.profile && length) {
+    r.profile = { mouthLength: length, widths: [] }
+    if (length === 100) r.riverWidths[1 - r.mouth!] = r.size
   }
   let next = 0
   while (pending.size) {
@@ -56,7 +91,7 @@ export function profileRivers(routes: MapFeature[], map: MapSize, water?: Pick<W
       orient(main, 1)
     }
     const downstream = queue[next++]
-    const source = downstream.riverWidths[0] < downstream.riverWidths[1] ? 0 : 1
+    const source = 1 - downstream.mouth!
     const tip = end(downstream, source)
     for (const r of pending) {
       const a = projectRiver(downstream, end(r, 0), r.size / 2)
@@ -67,7 +102,8 @@ export function profileRivers(routes: MapFeature[], map: MapSize, water?: Pick<W
       const distance = Math.hypot(tip.x - join.x, tip.y - join.y)
       if (distance <= (downstream.size + r.size) / 2) {
         // Two end-to-end strokes share a width and a centre at their junction.
-        const width = Math.min(r.size, downstream.riverWidths[1 - source] * .65)
+        const width = downstream.profile ? downstream.riverWidths[source]
+          : r.profile ? r.size : Math.min(r.size, downstream.riverWidths[1 - source] * .65)
         downstream.riverWidths[source] = width
         if (distance > 0) r.points = mouth ? [...r.points, tip.x, tip.y] : [tip.x, tip.y, ...r.points]
         orient(r, mouth, width)
@@ -82,12 +118,22 @@ export function profileRivers(routes: MapFeature[], map: MapSize, water?: Pick<W
 // A single non-zero fill joins the rounded segments even on tight bends. Width
 // follows distance along the smoothed channel, independent of pointer speed.
 export function riverPath(route: MapFeature, factor = 1, minimum = 0) {
-  const path = course(route), total = path.at(-1)!.distance
+  const samples = course(route), total = samples.at(-1)!.distance
+  let path = samples
+  if (route.profile) {
+    const stops = [...route.profile.widths.map(w => w.at), 100 - route.profile.mouthLength]
+    const extra = stops.filter(at => at > 0 && at < 100).map(at => {
+      const distance = total * (route.mouth === 0 ? 100 - at : at) / 100
+      return { ...pointAt(samples, distance), distance }
+    })
+    if (extra.length) path = [...samples, ...extra].sort((a, b) => a.distance - b.distance)
+  }
   const round = (n: number) => Math.round(n * 100) / 100
   const radius = (d: number) => Math.max(minimum, riverWidth(route, d / total)) * factor / 2
   let d = ''
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1], b = path[i], length = b.distance - a.distance
+    if (length < 1e-6) continue
     const nx = (a.y - b.y) / length, ny = (b.x - a.x) / length
     const ra = radius(a.distance), rb = radius(b.distance)
     const side = (p: MapPoint, r: number) => round(p.x + nx * r) + ' ' + round(p.y + ny * r)
