@@ -1,6 +1,6 @@
-import { isStamp, mapFeatures, mapPlaces, type MapSize, type WorldMap } from '../domain/cartographer.ts'
-import type { Emblem, Region } from '../domain/mapCatalog.ts'
-import { inkText, shape, type ArtContext } from './mapArt.ts'
+import { clamp, isStamp, mapFeatures, mapPlaces, regionLabelPositions, type MapPoint, type MapSize, type WorldMap } from '../domain/cartographer.ts'
+import { isProvince, type Emblem, type Region } from '../domain/mapCatalog.ts'
+import { inkText, shape, type ArtContext, type Context } from './mapArt.ts'
 
 export const crests: Record<Emblem, string> = {
   star: 'M0-12L3-3 11 0 3 3 0 12-3 3-11 0-3-3Z',
@@ -51,7 +51,17 @@ export function regionCenters(grid: Uint16Array, width: number, regions: Region[
   return [...centers.values()].map(item => ({ ...item, radius: item.radius * map.width / (3 * width) }))
 }
 
-export type LabelLayout = { grid: Uint16Array; width: number; regions: Region[] }
+type RegionGrid = { grid: Uint16Array; width: number }
+export type LabelLayout = RegionGrid & { regions: Region[]; hitGrid?: RegionGrid }
+
+export function regionAt(layout: LabelLayout | undefined, map: MapSize, p: MapPoint) {
+  if (!layout || p.x < 0 || p.y < 0 || p.x > map.width || p.y > map.height) return
+  const { grid, width } = layout.hitGrid ?? layout
+  const height = grid.length / width
+  const x = Math.min(width - 1, Math.floor(p.x / map.width * width))
+  const y = Math.min(height - 1, Math.floor(p.y / map.height * height))
+  return layout.regions[grid[y * width + x] - 1]
+}
 
 // The coarse ownership grid stays cached with the terrain. Reflow labels as symbols move.
 export function layoutRegions(map: WorldMap, { grid, width, regions }: LabelLayout) {
@@ -78,24 +88,86 @@ export function layoutRegions(map: WorldMap, { grid, width, regions }: LabelLayo
   return [...candidates, ...regionCenters(grid, width, regions, map).filter(item => !visible.has(item.region.key))]
 }
 
-export function drawRegionLabels(pen: ArtContext, map: WorldMap, layout?: LabelLayout) {
-  if (!layout) return
+export type RegionBox = MapPoint & { region: Region; width: number; size: number; fixed: boolean }
+
+function regionFont(region: Region, size: number) {
+  return (isProvince(region) ? 'italic ' : '') + 'bold ' + size + 'px Georgia, serif'
+}
+
+export function regionPosition(map: MapSize, { width, size, region }: Pick<RegionBox, 'width' | 'size' | 'region'>, p: MapPoint) {
+  const margin = Math.max(width / 2 + size * .1, size * .85)
+  const hidden = region.showShield === false
+  return {
+    x: clamp(Math.round(p.x), Math.ceil(margin), Math.floor(map.width - margin)),
+    y: clamp(Math.round(p.y), Math.ceil(size * (hidden ? .7 : 1.55)), Math.floor(map.height - size * (hidden ? .7 : 1.65))),
+  }
+}
+
+// Compute sizes once per layout. A drag updates just the anchor, never the land grid.
+export function regionBoxes(ctx: Context, map: WorldMap, layout?: LabelLayout): RegionBox[] {
+  if (!layout) return []
+  const positions = regionLabelPositions(map)
+  const unit = Math.min(map.width, map.height) / 1000
+  ctx.save()
+  const boxes = layoutRegions(map, layout).map(({ region, x, y, radius }) => {
+    const auto = Math.min(isProvince(region) ? 23 : 31, Math.max(14, radius / unit * .46)) * unit
+    const size = region.fontSize ? Math.min(region.fontSize, 100 * unit) : auto
+    ctx.font = regionFont(region, size)
+    const width = Math.min(ctx.measureText(region.name).width, map.width - size * .3,
+      region.fontSize ? Infinity : Math.min(Math.max(radius * 2.6, size * 4), size * 11))
+    const fixed = positions.get(region.key)
+    return { region, size, width, fixed: !!fixed, ...regionPosition(map, { width, size, region }, fixed ?? { x, y }) }
+  })
+  ctx.restore()
+  return boxes
+}
+
+export function hitRegion(boxes: RegionBox[], p: MapPoint, tolerance: number) {
+  return boxes.findLast(({ x, y, width, size, region }) => {
+    const dx = Math.abs(p.x - x), dy = p.y - y
+    if (region.showShield === false) return dx <= width / 2 + tolerance && Math.abs(dy) <= size * .64 + tolerance
+    return (dx <= width / 2 + tolerance && Math.abs(dy - .95 * size) <= size * .64 + tolerance) ||
+      (dx <= size * .83 + tolerance && Math.abs(dy + .51 * size) <= size * .88 + tolerance)
+  })
+}
+
+export function drawRegionLabels(pen: ArtContext, map: WorldMap, layout?: LabelLayout, images?: Map<string, ImageBitmap>) {
+  paintRegions(pen, regionBoxes('metrics' in pen ? pen.metrics : pen, map, layout), undefined, images)
+}
+
+function drawEmblem(pen: ArtContext, region: Region, x: number, y: number, size: number, images?: Map<string, ImageBitmap>) {
+  const id = region.organization
+  if (id && 'image' in pen && pen.assets.some(asset => asset.id === id)) {
+    pen.save()
+    pen.translate(x, y)
+    pen.scale(size / 98, size / 98)
+    pen.image(id)
+    pen.restore()
+    return
+  }
+  const image = id && images?.get(id)
+  if (image && image.width && 'drawImage' in pen) {
+    const scale = size / Math.max(image.width, image.height)
+    const w = image.width * scale, h = image.height * scale
+    pen.drawImage(image, x - w / 2, y - h / 2, w, h)
+  } else drawShield(pen, region, x, y, size)
+}
+
+export function paintRegions(pen: ArtContext, boxes: RegionBox[], moving?: RegionBox, images?: Map<string, ImageBitmap>) {
   const ctx = 'metrics' in pen ? pen.metrics : pen
   ctx.save()
   ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
   ctx.lineJoin = 'round'
-  for (const { region, x, y, radius } of layoutRegions(map, layout)) {
-    const unit = Math.min(map.width, map.height) / 1000
-    const size = Math.min(region.parent ? 23 : 31, Math.max(14, radius / unit * .46)) * unit
-    ctx.font = (region.parent ? 'italic ' : '') + 'bold ' + size + 'px Georgia, serif'
-    const width = Math.min(ctx.measureText(region.name).width, Math.max(radius * 2.6, size * 4), size * 11, map.width)
-    const cx = Math.max(width / 2, Math.min(map.width - width / 2, x))
-    const cy = Math.max(size * 1.55, Math.min(map.height - size * 1.45, y))
-    drawShield(pen, region, cx, cy - size * .51, size * 1.75)
+  for (const box of boxes) {
+    const { region, size, width, x: cx, y: cy } = moving?.region.key === box.region.key ? moving : box
+    ctx.font = regionFont(region, size)
+    const shield = region.showShield !== false
+    if (shield) drawEmblem(pen, region, cx, cy - size * .51, size * 1.75, images)
     ctx.lineWidth = size / 5
     ctx.strokeStyle = '#312012'
     ctx.fillStyle = '#fff4c9'
-    inkText(pen, region.name, cx, cy + size * 1.27, width)
+    inkText(pen, region.name, cx, cy + size * (shield ? 1.27 : .32), width)
   }
   ctx.restore()
 }

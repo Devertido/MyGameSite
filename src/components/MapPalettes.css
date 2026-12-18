@@ -110,6 +110,13 @@
 .map-current span { margin-right: auto; overflow-wrap: anywhere; }
 .map-region-form { display: grid; gap: 9px; }
 .map-region-form label { display: grid; gap: 5px; }
+.map-region-form label.map-shield-toggle, .map-card-emblem { display: flex; align-items: center; gap: 8px; }
+.map-region-form .map-shield-toggle input[type=checkbox] { width: 16px; height: 16px; padding: 0; margin: 0; }
+.map-region-form input { accent-color: var(--gold); }
+.map-region-form { grid-template-columns: minmax(0, 1fr); }
+.map-picker-territory img.map-crest { object-fit: contain; }
+.map-card-emblem { overflow-wrap: anywhere; color: var(--gold); }
+.map-card-emblem img.map-crest { width: 56px; height: 56px; }
 .map-color, .map-region-list > div { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .map-region-form .map-color input[type=color] { width: 52px; height: 32px; padding: 1px 4px; cursor: pointer; }
 .map-swatches, .map-crests { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
@@ -118,6 +125,10 @@
 .map-crests { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .map-picker-territory .map-crest { width: 34px; height: 34px; flex-shrink: 0; }
 .map-region-list { overflow-y: auto; min-height: 62px; scrollbar-width: thin; }
+.map-region-list:empty { display: none; }
+.map-region-swatch { width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0; border: 1px solid var(--border); }
+.map-picker .map-modes.map-territory-tools { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.map-region-form .map-swatches button { min-width: 0; }
 .map-region-list .map-province { padding-left: 18px; font-size: 13px; border-left: 1px solid var(--border); }
 .map-region-list button:first-child { flex: 1; justify-content: start; text-align: left; overflow-wrap: anywhere; }
 .map-region-list button:last-child { color: var(--gold); font-size: 18px; }

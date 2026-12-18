@@ -1,8 +1,9 @@
-import { biomes, type AreaStroke } from '../domain/mapCatalog.ts'
+import { biomes, isProvince, type AreaStroke } from '../domain/mapCatalog.ts'
 import { mapRegions, type MapFeature, type MapSize, type WorldMap } from '../domain/cartographer.ts'
 import { drawStroke, inks, type Context } from './mapArt.ts'
 import type { mapTexture } from './mapSurface.ts'
-import { traceRoute } from './mapSymbols.ts'
+import type { LabelLayout } from './mapHeraldry.ts'
+import { profileRivers, riverPath } from '../domain/mapRivers.ts'
 
 type Texture = ReturnType<typeof mapTexture>
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
@@ -34,7 +35,7 @@ export function joinedRiver(points: number[], size: number, map: MapSize, bounds
     const direction = Math.atan2(y - points[j + 1], x - points[j])
     const wet = (u: number, v: number) => u >= 0 && u < map.width && v >= 0 && v < map.height &&
       !land[Math.floor(v * sy) * bounds.width + Math.floor(u * sx)]
-    // Continue a short distance into the water so the fade is not cut off by a round cap.
+    // Bury the round cap beyond the shoreline.
     function outlet(dx: number, dy: number, d: number) {
       const limit = d + short * .012
       while (d + 1 / sx < limit && wet(x + dx * (d + 1 / sx), y + dy * (d + 1 / sx))) d += 1 / sx
@@ -68,14 +69,14 @@ function scratch(width: number, height: number) {
 
 export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, rivers: MapFeature[]) {
   const { width, height, rows, unit, minStroke } = texture
-  const regions = map.political ? mapRegions(map) : []
+  const regions = map.political && (map.layers.borders || map.layers.provinces) ? mapRegions(map) : []
   const paints: AreaStroke[] = [], borders: AreaStroke[] = []
   for (let i = 0; i < map.cursor; i++) {
     const edit = map.edits[i]
     if (edit.kind === 'biome' && map.layers.biomes) paints.push(edit)
     if (edit.kind === 'territory' && regions.length) borders.push(edit)
   }
-  const routes = rivers.map(f => {
+  const routes = profileRivers(rivers.map(f => {
     // Remove dense pointer samples before fitting the curves. Preserve both endpoints.
     const p = f.points, path = [p[0], p[1]]
     const gap = f.reshaped ? 0 : Math.min(f.size * 1.3, Math.min(map.width, map.height) * .019)
@@ -84,7 +85,7 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
     }
     path.push(p.at(-2)!, p.at(-1)!)
     return { ...f, points: joinedRiver(path, f.size, map, texture, land) }
-  })
+  }), map, { width, height, land })
   const ink = inks[map.style], banks = rgb(ink.river), water = rgb(ink.water)
   const blur = Math.max(.75, unit * 7), border = Math.max(1, Math.round(unit * 1.6))
   const pad = paints.length ? Math.ceil(blur * 4) : border + 2
@@ -93,9 +94,20 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
   const soft = paints.length ? scratch(width, rows) : null
   const scaleX = width / map.width, scaleY = height / map.height
   const ids = new Map(regions.map((r, i) => [r.key, i + 1]))
+  const provinces = new Set(regions.filter(isProvince).map(r => r.key))
+  // Draw independent masks so erasing a province exposes the country beneath it.
+  const layerStrokes = (layer: 'borders' | 'provinces') => borders.filter(stroke =>
+    stroke.kind === 'territory' && (stroke.region ? provinces.has(stroke.region) === (layer === 'provinces')
+      : !stroke.layer || stroke.layer === layer))
+  const countries = map.layers.borders ? layerStrokes('borders') : []
+  const districts = provinces.size ? layerStrokes('provinces') : []
+  if (!map.layers.provinces) for (const r of regions) {
+    if (isProvince(r)) ids.set(r.key, ids.get(r.parent) ?? 0)
+  }
   const colors = regions.map(r => rgb(r.color))
   const gridW = Math.min(map.width, 480), gridH = Math.max(1, Math.round(gridW * map.height / map.width))
   const grid = new Uint16Array(gridW * gridH)
+  const labels: LabelLayout | undefined = borders.length ? { grid, width: gridW, regions } : undefined
 
   function prepare(ctx: Context, top: number) {
     ctx.resetTransform()
@@ -105,10 +117,35 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
     ctx.globalCompositeOperation = 'source-over'
   }
 
-  function territories(ctx: Context, top: number) {
+  // Reuse the vector outlines across all bands of a large export.
+  const channels = routes.map(r => new Path2D(riverPath(r, 1, minStroke / 2)))
+  const streams = routes.map(r => new Path2D(riverPath(r, .69, minStroke / 2)))
+  function fillRivers(ctx: Context, paths: Path2D[], color: string) {
+    ctx.fillStyle = color
+    for (const path of paths) ctx.fill(path)
+  }
+
+  // Join all channels to the unmodified sea and lakes before computing shore contours.
+  // Use the same smoothed paths for the cut and the inland ink, including edited bends.
+  function cutChannels() {
+    if (!ctx || !routes.length) return
+    const dry = land.slice()
+    for (let top = 0; top < height; top += rows) {
+      prepare(ctx, top)
+      fillRivers(ctx, channels, '#fff')
+      const mask = ctx.getImageData(0, pad, width, Math.min(rows, height - top)).data
+      for (let j = 3, i = top * width; j < mask.length; j += 4, i++) {
+        if (mask[j] >= 128) dry[i] = 0
+      }
+    }
+    return dry
+  }
+
+  function territoryMask(ctx: Context, top: number, strokes: AreaStroke[], area: Uint16Array) {
+    if (!strokes.length) return
     prepare(ctx, top)
     const decode = new Map<number, number>()
-    for (const stroke of borders) {
+    for (const stroke of strokes) {
       if (stroke.kind !== 'territory') continue
       const id = ids.get(stroke.region)
       if (stroke.region && !id) continue
@@ -119,13 +156,21 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
       areaPath(ctx, stroke, minStroke)
     }
     const data = ctx.getImageData(0, 0, width, rows + 2 * pad).data
-    const area = new Uint16Array(data.length / 4)
     for (let i = 0; i < area.length; i++) {
       const k = i * 4
       if (data[k + 3] < 128 || !land[i + (top - pad) * width]) continue
       const code = data[k] * 65536 + data[k + 1] * 256 + data[k + 2]
-      area[i] = decode.get(code) ?? area[i - 1] ?? 0
+      const id = decode.get(code) ?? area[i - 1]
+      if (id) area[i] = id
     }
+  }
+
+  function territories(ctx: Context, top: number) {
+    const area = new Uint16Array(width * (rows + 2 * pad))
+    territoryMask(ctx, top, countries, area)
+    territoryMask(ctx, top, districts, area)
+    // Reuse the preview mask for precise clicks near borders. Keep only the coarse grid for tiled exports.
+    if (labels && rows === height) labels.hitGrid = { width, grid: area.subarray(pad * width, (pad + height) * width) }
     for (let y = 0; y < gridH; y++) {
       const iy = Math.floor((y + .5) * height / gridH) - top
       if (iy < 0 || iy >= rows) continue
@@ -138,7 +183,7 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
 
   function band(top: number) {
     if (!ctx) return
-    let terrain: Uint8ClampedArray | undefined, channels: Uint8ClampedArray | undefined
+    let terrain: Uint8ClampedArray | undefined, riverPixels: Uint8ClampedArray | undefined
     const area = borders.length ? territories(ctx, top) : null
     if (soft) {
       prepare(ctx, top)
@@ -155,19 +200,11 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
     }
     if (routes.length) {
       prepare(ctx, top)
-      // Three nested coverages: estuary, banks and channel. All rivers share each pass.
-      for (const [factor, color] of [[2.1, '#400'], [1.85, '#800'], [1.6, '#c00'], [1.35, '#f00'],
-        [1, '#ff0'], [.69, '#fff']] as const) {
-        ctx.strokeStyle = color
-        for (const { size, points, reshaped } of routes) {
-          traceRoute(ctx, points, reshaped)
-          ctx.lineWidth = Math.max(size, minStroke) * factor
-          ctx.stroke()
-        }
-      }
-      channels = ctx.getImageData(0, pad, width, rows).data
+      fillRivers(ctx, channels, '#000')
+      fillRivers(ctx, streams, '#fff')
+      riverPixels = ctx.getImageData(0, pad, width, rows).data
     }
-    return (pixels: Uint8ClampedArray, j: number, i: number, d: number, grain: number) => {
+    return (pixels: Uint8ClampedArray, j: number, i: number, d: number, grain: number, estuary: number) => {
       if (land[i]) {
         if (terrain && terrain[j + 3]) {
           const strength = terrain[j + 3] / 255 * smooth((d - 1) / 8) * (map.style === 'paper' ? .72 : .94)
@@ -178,10 +215,12 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
           if (id && d > 1) {
             const r = regions[id - 1]
             const x = at % width
-            const other = area[at - border * width] !== id || area[at + border * width] !== id ||
-              (x >= border && area[at - border] !== id) || (x + border < width && area[at + border] !== id)
+            const province = isProvince(r)
+            const edge = province ? Math.max(1, Math.round(border / 2)) : border
+            const other = area[at - edge * width] !== id || area[at + edge * width] !== id ||
+              (x >= edge && area[at - edge] !== id) || (x + edge < width && area[at + edge] !== id)
             const color = colors[id - 1]
-            const strength = other ? .94 : r.parent ? .48 : .59
+            const strength = other ? (province ? .72 : .94) : province ? .48 : .59
             for (let c = 0; c < 3; c++) {
               const tone = other ? color[c] * .42 : color[c] + grain
               pixels[j + c] += (tone - pixels[j + c]) * strength
@@ -189,13 +228,9 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
           }
         }
       }
-      if (channels && channels[j + 3]) {
-        const near = 1 - smooth(d / (land[i] ? 17 : 11))
-        const mask = channels[j + 3] / 255
-        const flare = smooth(near + channels[j] / 255 - 1) * (land[i] ? 1 : near)
-        const main = channels[j + 1] / 255, inner = channels[j + 2] / 255
-        const alpha = mask * (land[i] ? main + flare * (1 - main) : flare)
-        const depth = inner + near * (1 - inner)
+      if (land[i] && riverPixels && riverPixels[j + 3]) {
+        const alpha = (1 - estuary) * riverPixels[j + 3] / 255
+        const depth = riverPixels[j] / 255
         for (let c = 0; c < 3; c++) {
           const tone = banks[c] + (water[c] - banks[c]) * depth + grain * .4
           pixels[j + c] += (tone - pixels[j + c]) * alpha
@@ -203,5 +238,5 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
       }
     }
   }
-  return { band, routes, labels: borders.length ? { grid, width: gridW, regions } : undefined }
+  return { band, cutChannels, routes, labels }
 }

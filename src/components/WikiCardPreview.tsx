@@ -9,7 +9,7 @@ const fallback: Record<string, string> = { Персонажи: 'characters', С�
 export function WikiCardPreview({ entries, previews, children }: {
   entries?: Map<string, WikiTarget>; previews?: ReadonlyMap<string, MiniCardPreview>; children: ReactNode
 }) {
-  const [active, setActive] = useState<({ entry: WikiTarget } | { preview: MiniCardPreview }) & { x: number; y: number } | null>(null)
+  const [active, setActive] = useState<({ entry: WikiTarget } | { preview: MiniCardPreview }) & { x: number; y: number; container: HTMLElement } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
   function leave() { clearTimeout(timer.current); timer.current = setTimeout(() => setActive(null), 180) }
@@ -21,13 +21,16 @@ export function WikiCardPreview({ entries, previews, children }: {
     const preview = previews?.get(key)
     const entry = entries?.get(key)
     if (!preview && !entry) return
+    // A modal dialog is above portals mounted in the document body.
+    const container = anchor.closest('dialog') ?? document.body
     clearTimeout(timer.current)
     const box = anchor.getBoundingClientRect()
-    const x = Math.max(12, Math.min(box.left, window.innerWidth - (preview ? 190 : 340) - 12))
+    const beside = preview && anchor.closest('.population-row') && box.right + 214 <= window.innerWidth
+    const x = beside ? box.right + 12 : Math.max(12, Math.min(box.left, window.innerWidth - (preview ? 190 : 340) - 12))
     const height = preview ? 266 : 365
-    const y = Math.max(12, Math.min(box.bottom + 7 + height <= window.innerHeight ? box.bottom + 7 : box.top - height - 7, window.innerHeight - height - 12))
-    if (preview) setActive({ preview, x, y })
-    else if (entry) setActive({ entry, x, y })
+    const y = Math.max(12, Math.min(beside ? box.top : box.bottom + 7 + height <= window.innerHeight ? box.bottom + 7 : box.top - height - 7, window.innerHeight - height - 12))
+    if (preview) setActive({ preview, x, y, container })
+    else if (entry) setActive({ entry, x, y, container })
   }
   return <div style={{ display: 'contents' }} onPointerOver={event => show(event.target)} onPointerOut={event => {
     if ((event.target as Element).closest?.('a[href], [data-card-preview]')) leave()
@@ -40,6 +43,6 @@ export function WikiCardPreview({ entries, previews, children }: {
       : <aside data-wiki-preview className="wiki-card-preview" role="dialog" aria-label={`Кратко: ${active.entry.name}`} style={{ left: active.x, top: active.y }} onPointerEnter={() => clearTimeout(timer.current)} onPointerLeave={leave} onFocus={() => clearTimeout(timer.current)} onBlur={leave}>
       <img src={active.entry.image || `${import.meta.env.BASE_URL}reference-art/${fallback[active.entry.section] ?? 'locations'}.png`} alt="" />
       <h3>{active.entry.name}</h3><p>{shortWikiDescription(active.entry.description) || active.entry.section}</p><a href={active.entry.href} onClick={() => setActive(null)}>Открыть статью →</a>
-    </aside>, document.body)}
+    </aside>, active.container)}
   </div>
 }

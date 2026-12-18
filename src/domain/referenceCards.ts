@@ -1,12 +1,13 @@
 import { atlasCardTypes, type AtlasCard, type AtlasCardType } from './atlasCards.ts'
 import { parseAtlasRoute, type AtlasSection } from './atlasRoute.ts'
-import { glossaryDescription } from './lore.ts'
+import { formatRaceMeasure, glossaryDescription } from './lore.ts'
+import { populationTotal } from './population.ts'
 import type { Banner } from './banner'
 import type { Timeline, TimelineCharacter } from './timeline'
 
 export const cardSections = {
   character: 'characters', ability: 'abilities', item: 'items', spell: 'spells',
-  location: 'locations', creature: 'bestiary', culture: 'cultures', class: 'classes',
+  location: 'locations', creature: 'bestiary', culture: 'cultures', class: 'classes', race: 'races',
   surname: 'surnames', event: 'events', organization: 'organizations', background: 'backgrounds',
 } as const satisfies Record<AtlasCardType, AtlasSection>
 
@@ -64,7 +65,8 @@ export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
     ...(timeline?.items ?? []).map(item => card('item', item.id, item.title, item.summary, item.image || item.gallery?.[0]?.image,
       [['Тип', item.type], ['Редкость', item.rarity], ['Материал', item.material]])),
     ...(timeline?.locations ?? []).map(item => card('location', item.id, item.title, item.summary,
-      item.image || item.mapImage || item.gallery?.[0]?.image, [['Тип', item.type]])),
+      item.image || item.mapImage || item.gallery?.[0]?.image, [['Тип', item.type],
+        ['Население', item.population?.length ? populationTotal(item.population).toLocaleString('ru-RU') : undefined]])),
     ...(timeline?.events ?? []).map(item => card('event', item.id, item.title, item.description, item.gallery?.[0]?.image,
       [['Год', item.end ? `${item.year}–${item.end.year}` : item.year]])),
     ...(timeline?.organizations ?? []).map(item => ({
@@ -76,6 +78,12 @@ export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
       [['Вид', item.type], ['Уровень', item.combat?.level], ['Опасность', item.combat?.challenge]])),
     ...(lore?.cultures ?? []).map(item => card('culture', item.id, item.name, item.fields.find(Boolean), undefined,
       [['Языки', item.fields[0]], ['Обычаи', item.fields[1]]])),
+    ...(lore?.races ?? []).map(name => {
+      const race = lore?.raceDetails?.find(item => item.name === name)
+      return card('race', name, name, glossaryDescription(lore, 'races', name), race?.image,
+        race && [['Срок жизни', formatRaceMeasure(race.lifespan, 'lifespan')],
+          ['Рост', formatRaceMeasure(race.height, 'height')], ['Размер', race.size]])
+    }),
     ...(['ability', 'spell', 'class', 'surname'] as const).flatMap(type => {
       const section = cardSections[type]
       return (lore?.[section] ?? []).map(name => {

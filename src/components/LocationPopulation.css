@@ -1,0 +1,55 @@
+.location-population {
+  min-width: 0;
+  margin: .5rem 0;
+  border: 1px solid #b992577d;
+  border-radius: 6px;
+  padding: .5rem .9rem .75rem;
+  font-variant-numeric: tabular-nums;
+}
+.location-population legend { padding: 0 .3rem; }
+.population-row, .population-total {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: .35rem 0;
+}
+.population-row > :first-child { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+.location-population .population-row button.population-name,
+.creation-dialog .location-population .population-row button.population-name:enabled:hover {
+  color: inherit;
+  padding: .3rem 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-shadow: none;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: .24em;
+  cursor: pointer;
+  user-select: none;
+}
+.location-population .population-row button.population-name:enabled:hover { text-decoration-style: solid; }
+.location-population .population-row input[type=number] { flex: 0 0 min(43%, 12rem); min-width: 0; text-align: right; }
+.location-population .population-row input[type=number] + button { flex: none; }
+.location-population .population-total { border-top: 1px solid #b992577d; margin: .6rem 0 0; padding-top: .55rem; }
+.population-total output { font-weight: bold; }
+.location-population .creation-dialog > .lore-magic-card {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: .5rem;
+  color: #352515;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.location-population .creation-dialog .race-detail-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  border-block: 1px solid #b992577d;
+  padding: .85rem 0;
+}
+.location-population .race-detail-facts :is(h3, p) { margin: .2rem 0; color: #352515; }
+.location-population .race-detail-art img { max-width: 100%; max-height: 40vh; object-fit: contain; }

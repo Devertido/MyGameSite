@@ -114,8 +114,8 @@ test('home documents, folders and theme survive full export and restore alongsid
   ]))
   const json = await exportFullAtlasBackup({ storage: memoryStorage(initial), music: memoryMusic() })
   const preview = previewFullAtlasBackup(json)
-  // The catalog combines the character, event and class from the reference with the older item.
-  assert.deepEqual([preview.folders, preview.homeCards, preview.taskLists, preview.skills, preview.stories], [1, 4, 1, 1, 1])
+  // The catalog combines the character, event, race and class from the reference with the older item.
+  assert.deepEqual([preview.folders, preview.homeCards, preview.taskLists, preview.skills, preview.stories], [1, 5, 1, 1, 1])
   assert.equal(preview.worldMaps, 1)
   const storage = memoryStorage()
   await restoreFullAtlasBackup(json, { storage, music: memoryMusic() })

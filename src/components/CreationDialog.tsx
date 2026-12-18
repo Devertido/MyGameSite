@@ -20,6 +20,8 @@ export function CreationDialog({ onCancel, children, wide = false, titleId = 'cr
     <dialog ref={dialogRef} className={wide ? 'creation-dialog creation-dialog-wide' : 'creation-dialog'} aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault()
+        // React also sends cancel to parent dialogs. Only close the topmost one.
+        event.stopPropagation()
         onCancel()
       }}>
       {children}

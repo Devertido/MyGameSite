@@ -8,6 +8,19 @@ const ridge = { kind: 'mountain', size: 60, points: [20, 80, 350, 80] }
 const knots = [20, 80, 150, 300, 350, 80]
 const change = { kind: 'adjust', target: 0, size: 60, x: 20, y: 80, points: knots }
 
+test('forest species persist on new and older groves, including after moving or undoing', () => {
+  const world = createWorldMap('Леса', 600, 500)
+  const grove = { kind: 'forest', size: 60, points: [20, 80] }
+  for (const forest of [undefined, 'mixed', 'oak', 'fir', 'birch']) {
+    const initial = appendEdit(world, { ...grove, forest })
+    const moved = appendEdit(initial, { kind: 'adjust', target: 0, x: 120, y: 160, size: 75, forest: 'birch' })
+    const [saved] = parseWorldMaps(JSON.stringify([moved]))
+    assert.equal(mapFeatures(saved)[0].forest, 'birch')
+    assert.equal(mapFeatures({ ...saved, cursor: 1 })[0].forest, forest)
+  }
+  assert.equal(validWorldMap(appendEdit(world, { ...grove, forest: 'unknown' })), false)
+})
+
 test('a click creates a single peak, and ridge density depends on distance, not pointer speed', () => {
   assert.deepEqual(sampleRange([10, 20], 60), [])
   assert.deepEqual(sampleRange([10, 20, 12, 21], 60), [])
@@ -45,6 +58,27 @@ test('reshaped paths survive moving, saving, undo and hiding the layer', () => {
     assert.deepEqual(mapFeatures({ ...restored, cursor: 1 }), mapFeatures(original))
     assert.deepEqual(mapFeatures({ ...restored, layers: { ...restored.layers, [kind]: false } }), [])
   }
+})
+
+test('a forest area closes its last edge, fills concave contours and leaves water accessible', () => {
+  const woods = { kind: 'forest', size: 12, closed: true, points: [50,40, 390,40, 390,140, 150,140, 150,350, 50,350] }
+  const map = appendEdit(createWorldMap('Роща', 500, 400), woods)
+  const [saved] = parseWorldMaps(JSON.stringify([map]))
+  const features = mapFeatures(saved)
+  const point = { x: 100, y: 225 }
+  assert.equal(hitFeature(features, point, 1)?.kind, 'forest')
+  assert.equal(hitFeature(features, { x: 225, y: 225 }, 1), undefined)
+  assert.equal(hitFeature(features, { x: 46, y: 175 }, 1)?.kind, 'forest')
+  assert.equal(hitFeature(features, point, 1, () => false), undefined)
+  assert.equal(hitFeature([{ ...features[0], closed: false }], point, 1), undefined)
+  assert.deepEqual(pathGuide(woods.points, false, true).midpoints.at(-1), { x: 50, y: 195 })
+  const targets = new Set()
+  sweepFeatures(features, point, point, 3, targets)
+  assert.deepEqual([...targets], [0])
+  const moved = appendEdit(saved, { kind: 'adjust', target: 0, size: 20, x: 98, y: 50 })
+  assert.equal(mapFeatures(moved)[0].closed, true)
+  assert.equal(hitFeature(mapFeatures(moved), { x: 148, y: 235 }, 0)?.id, 0)
+  assert.equal(validWorldMap(appendEdit(saved, { ...woods, closed: 'no' })), false)
 })
 
 test('roads and rivers pass through edited points and can be selected and erased along the bend', () => {

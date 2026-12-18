@@ -6,14 +6,14 @@ import { combinedNameEntries, isCharacterName, nameGenderLabels } from '../data/
 import { ElfNameGenerator } from './ElfNameGenerator'
 import './CharacterNameField.css'
 
-export function CharacterNameField({ initial = '' }: { initial?: string }) {
+export function CharacterNameField({ initial = '', sex }: { initial?: string; sex: string }) {
   const { library, error, change } = useNameLibrary()
   const [name, setName] = useState(initial)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const [message, setMessage] = useState('')
   const [people, setPeople] = useState('')
-  const [gender, setGender] = useState('')
+  const gender = sex === 'Муж' ? 'male' : sex === 'Жен' ? 'female' : undefined
   const [generatedEntry, setGeneratedEntry] = useState<NameEntry | null>(null)
   const listId = useId()
   const helpId = useId()
@@ -30,13 +30,13 @@ export function CharacterNameField({ initial = '' }: { initial?: string }) {
   }
   function chooseElfName(entry: NameEntry) {
     choose(entry.name)
-    setPeople('Эльфы'); setGender(''); setGeneratedEntry(entry)
+    setPeople('Эльфы'); setGeneratedEntry(entry)
   }
   function remember() {
     let added = 0
     const saved = change(current => {
       const merged = mergeNameEntries(current.entries, [{ name, kind: 'given',
-        ...(people ? { people } : {}), ...(gender ? { gender: gender as 'male'|'female'|'unisex' } : {}),
+        ...(people ? { people } : {}), ...(gender ? { gender } : {}),
         ...(generatedEntry?.name === name && generatedEntry.note ? { note: generatedEntry.note } : {}),
       }])
       added = merged.added
@@ -71,9 +71,8 @@ export function CharacterNameField({ initial = '' }: { initial?: string }) {
     </ul>}
     </div>
     <small id={helpId}>{t('Подсказки из вашей таблицы и личных дополнений.')} {t('Управление: Настройки → База имён.')}</small>
-    <details className="character-name-filters"><summary>{t('Народ и пол для подсказок')}</summary><div>
+    <details className="character-name-filters"><summary>{t('Народ для подсказок')}</summary><div>
       <select aria-label={t('Народ для подсказок')} value={people} onChange={event => { setPeople(event.currentTarget.value); setActive(-1) }}><option value="">{t('Все народы')}</option>{peoples.map(value => <option key={value}>{value}</option>)}</select>
-      <select aria-label={t('Пол для подсказок')} value={gender} onChange={event => { setGender(event.currentTarget.value); setActive(-1) }}><option value="">{t('Любой пол')}</option>{Object.entries(nameGenderLabels).map(([value,label]) => <option key={value} value={value}>{t(label)}</option>)}</select>
     </div></details>
     <details className="elf-name-generator-details"><summary>{t('Эльфийское имя из двух частей')}</summary>
       <ElfNameGenerator onChoose={chooseElfName} successMessage={t('Имя подставлено в поле персонажа.')} />

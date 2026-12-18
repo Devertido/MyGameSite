@@ -56,6 +56,8 @@
   font: 14px/1.4 "Segoe UI", sans-serif;
 }
 .cartographer .map-name-fields input[type=range] { padding: 0; cursor: pointer; accent-color: var(--gold); }
+.map-name-fields label.map-river-bind { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.cartographer .map-river-bind input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--gold); }
 .map-name-fields small { color: #ffb19d; }
 .map-name-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
 .cartographer .map-name-actions button { font-size: 13px; padding: 5px 7px; }

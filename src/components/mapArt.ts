@@ -3,6 +3,22 @@ import type { SvgPen } from './mapVector.ts'
 export type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 export type ArtContext = Context | SvgPen
 
+// The ring is centred at (50, 76) in this 100-unit icon. All renderers share these paths.
+export const locationPin = [
+  { d: 'M20 65C2 69 1 79 23 84C39 88 61 88 77 84C99 79 98 69 80 65C105 71 105 83 78 89C62 93 38 93 22 89C-5 83-5 71 20 65Z', fill: '#39393b' },
+  { d: 'M34 76a16 4 0 1 0 32 0a16 4 0 1 0-32 0Z', fill: '#39393b' },
+  { d: 'M50 75C45 68 28 41 28 30a22 22 0 1 1 44 0C72 41 55 68 50 75Z', fill: '#c12526' },
+  { d: 'M38 29a12 12 0 1 0 24 0a12 12 0 1 0-24 0Z', fill: '#fff' },
+]
+
+export function drawLocationPin(pen: ArtContext, x: number, y: number, size: number) {
+  pen.save()
+  pen.translate(x - size / 2, y - size * .76)
+  pen.scale(size / 100, size / 100)
+  for (const { d, fill } of locationPin) shape(pen, d, fill)
+  pen.restore()
+}
+
 export function drawStroke(ctx: Context, stroke: { size: number; points: number[] }, minStroke = 0) {
   const { points } = stroke
   ctx.lineWidth = Math.max(stroke.size, minStroke)

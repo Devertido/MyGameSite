@@ -8,6 +8,7 @@ export type LabelStyle = typeof labelStyles[number][0]
 export type LabelLayer = { kind: 'labelLayer'; key: string; name: string; visible: boolean }
 export type MapLabel = MapPoint & {
   kind: 'label'; key: string; layer: string; name: string; style: LabelStyle; size: number; rotation: number
+  river?: { id: number; at: number; offset: number }
 }
 export type LabelEdit = LabelLayer | MapLabel | { kind: 'removeLabel' | 'removeLabelLayer'; key: string }
 
@@ -44,6 +45,9 @@ export function applyLabelEdit(state: LabelState, edit: LabelEdit, map: MapSize)
       for (const [key, label] of labels) if (label.layer === edit.key) labels.delete(key)
       return true
     case 'label':
+      if (edit.river !== undefined && (!edit.river || edit.style !== 'river' ||
+        !integer(edit.river.id, 0, Number.MAX_SAFE_INTEGER) || !integer(edit.river.offset, -2048, 2048) ||
+        !Number.isFinite(edit.river.at) || edit.river.at < 0 || edit.river.at > 1)) return false
       if (!layers.has(edit.layer) || !text(edit.name, 120) || !labelStyles.some(([id]) => id === edit.style) ||
         !integer(edit.x, 0, map.width) || !integer(edit.y, 0, map.height) ||
         !integer(edit.size, 4, 1024) || !integer(edit.rotation, -90, 90)) return false
@@ -59,6 +63,12 @@ export function mapLabels(map: WorldMap, defaultName?: string) {
   for (let index = 0; index < map.cursor; index++) {
     const edit = map.edits[index]
     if (isLabelEdit(edit)) applyLabelEdit(state, edit, map)
+    if (edit.kind === 'erase' || edit.kind === 'eraseGroup') {
+      const targets = new Set(edit.kind === 'erase' ? [edit.target] : edit.targets)
+      for (const [key, label] of state.labels) {
+        if (label.river && targets.has(label.river.id)) state.labels.delete(key)
+      }
+    }
   }
   return state
 }

@@ -1,6 +1,7 @@
 import { sameHouse } from './houseTree.ts'
 import { updateAbilityNames } from './lore.ts'
 import { previousNames } from './referenceCards.ts'
+import { renamePopulation } from './population.ts'
 import type { Timeline } from './timeline.ts'
 
 export type LoreRename = { from: string; to: string; section: 'dynasties' | 'abilities' | 'races' | 'classes' }
@@ -59,5 +60,7 @@ export function applyLoreRename(timeline: Timeline, rename?: LoreRename): Timeli
       ...(section === 'classes' && lore.classProgression ? { classProgression: renameNamed(lore.classProgression) } : {}),
     }
   }
-  return { ...timeline, ...(characters ? { characters } : {}), ...(lore ? { lore } : {}) }
+  const locations = section === 'races' && timeline.locations?.map(entry => entry.population?.some(row => row.race === from)
+    ? { ...entry, population: renamePopulation(entry.population, from, to) } : entry)
+  return { ...timeline, ...(characters ? { characters } : {}), ...(lore ? { lore } : {}), ...(locations ? { locations } : {}) }
 }

@@ -62,8 +62,6 @@
   opacity: .8;
 }
 .atlas-home-tree-list details[open] > summary > svg { transform: rotate(90deg); }
-.atlas-home-card-row > svg { opacity: 0; }
-.atlas-home-card-row:is(:hover,:focus-visible) > svg { opacity: 1; }
 #atlas-home-object-tree [data-tree-row]:is(:hover,:focus-visible) {
   background: color-mix(in srgb, var(--home-hover) 70%, transparent);
 }

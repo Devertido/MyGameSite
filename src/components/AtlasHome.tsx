@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type DragEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { version } from '../../package.json'
 import { archiveCabinetVersion, archiveWorkspaceHash, archiveWorkspaceVersion } from '../domain/atlasRoute'
 import { t } from '../i18n'
@@ -15,7 +15,9 @@ import { AtlasTaskList } from './AtlasTaskList'
 import { readSkillTrees, saveSkillTree } from '../data/skillTrees'
 import { readTaskLists, saveTaskList, taskProgress } from '../data/taskLists'
 import { readWorldMaps, saveWorldMap } from '../data/cartographer'
-import { createWorldMap, mapPresets, mapSize } from '../domain/cartographer'
+import { saveLinkedLocation } from '../data/locationLinks'
+import { locationIndex, type LocationLinks } from '../domain/locationLinks'
+import { createWorldMap, mapPresets, mapScopes, mapSize } from '../domain/cartographer'
 import type { WallSettingsProps } from './WallSettings'
 import { createWallProject, deleteWallProject, listWallProjects, renameWallProject } from '../data/wallProjects'
 import { readWallVaults, saveWallVaults } from '../data/wallVaults'
@@ -47,7 +49,6 @@ const objectDragType = 'application/x-atlas-home-object'
 const documentOptions = [
   { id: 'wall', button: 'Создать стену', name: 'Название стены', icon: 'desk' },
   { id: 'cartographer', button: 'Картограф', name: 'Название карты', icon: 'compass' },
-  { id: 'map', button: 'Создать эскиз карты', name: 'Название карты', icon: 'map' },
   { id: 'skills', button: 'Создать дерево навыков', name: 'Название дерева навыков', icon: 'skills' },
   { id: 'tasks', button: 'Создать список задач', name: 'Название списка задач', icon: 'archive' },
   { id: 'story', button: 'Создать ветки сюжета', name: 'Название сюжета', icon: 'tree' },
@@ -81,7 +82,13 @@ function startTreeDrag(event: DragEvent<HTMLElement>, type: string, id: string) 
 }
 
 export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
-  const [treeOpen, setTreeOpen] = useState(false)
+  // Restore only the workspace the user explicitly reloaded, never an older session.
+  const [resume] = useState(() => window.history.state?.atlasReload as
+    { treeOpen: boolean; layout: PaneLayout; activePane: string } | undefined)
+  useEffect(() => {
+    if (resume) window.history.replaceState({ ...window.history.state, atlasReload: undefined }, '')
+  }, [resume])
+  const [treeOpen, setTreeOpen] = useState(resume?.treeOpen ?? false)
   const [appearance, setAppearance] = useState(readAppearance)
   const [themesOpen, setThemesOpen] = useState(false)
   const [appearanceError, setAppearanceError] = useState(false)
@@ -103,10 +110,15 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   const [walls, setWalls] = useState(() => readCanvases(homeWallVault))
   const [maps, setMaps] = useState(() => readCanvases(homeMapVault))
   const [worldMaps, setWorldMaps] = useState(() => { try { return readWorldMaps() } catch { return [] } })
+  const [mapViews] = useState(() => new Map<string, { zoom: number; x: number; y: number }>())
+  const locationLinks: LocationLinks = {
+    index: useMemo(() => locationIndex(worldMaps, reference?.locations), [worldMaps, reference?.locations]),
+    save: (timeline, link) => setWorldMaps(saveLinkedLocation(timeline, worldMaps, link)),
+  }
   const [skillTrees, setSkillTrees] = useState(() => { try { return readSkillTrees() } catch { return [] } })
   const [taskLists, setTaskLists] = useState(() => { try { return readTaskLists() } catch { return [] } })
-  const [layout, setLayout] = useState<PaneLayout>(() => makePane('main'))
-  const [activePane, setActivePane] = useState('main')
+  const [layout, setLayout] = useState<PaneLayout>(() => resume?.layout ?? makePane('main'))
+  const [activePane, setActivePane] = useState(resume?.activePane ?? 'main')
   const [creating, setCreating] = useState<AtlasCardType | 'banner' | null>(null)
   const creationType = creating === 'banner' ? 'organization' : creating
   const [catalogType, setCatalogType] = useState<AtlasCardType | ''>('')
@@ -127,7 +139,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     renameForm.current?.showPopover()
     renameForm.current?.querySelector('input')?.select()
   }, [renaming])
-  const records = referenceCards(reference)
+  const records = useMemo(() => referenceCards(reference), [reference])
   const characterCards: (AtlasCard & MiniCardPreview)[] = (reference?.characters ?? []).map(item => ({
     ...characterMiniCard(item),
     id: cardKey('character', item.id), type: 'character',
@@ -384,7 +396,9 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       const map = worldMaps.find(entry => 'cartographer:' + entry.id === item.id)
       if (!map) return null
       content = <Cartographer key={map.id} map={map} onSave={next => setWorldMaps(saveWorldMap(next, map))}
-        locations={records.filter(record => record.type === 'location')} dragType={objectDragType}
+        records={records} linked={locationLinks.index.linked} dragType={objectDragType}
+        views={mapViews} viewKey={pane.id + '/' + map.id}
+        otherCards={[...characterCards, ...cards.map(card => ({ ...card, id: 'card:' + card.id }))]}
         onOpen={key => openObject(key, pane.id)} />
     } else if (item.id.startsWith('map:')) {
       const map = maps.find(map => 'map:' + map.id === item.id)
@@ -467,7 +481,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       const record = records.find(card => card.id === item.id)
       if (!record) return <p role="alert">{t('Карточка не найдена.')}</p>
       const view = { type: record.type, id: record.entryId }
-      content = <HomeReference {...view} timeline={reference}
+      content = <HomeReference {...view} timeline={reference} locationLinks={locationLinks}
         onSave={next => updateReference(next, view, pane.id)} onNavigate={hash => navigateReference(hash, pane.id)} />
     } else if (item.id.startsWith('character:') && reference) {
       const id = item.id.slice('character:'.length)
@@ -495,26 +509,26 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       let document: PaneItem
       if (type === 'cartographer') {
         const data = new FormData(form)
-        const map = createWorldMap(name, Number(data.get('width')), Number(data.get('height')), data.get('start') === 'islands')
+        const scope = mapScopes.find(([key]) => key === data.get('scope'))?.[0]
+        const map = createWorldMap(name, Number(data.get('width')), Number(data.get('height')), data.get('start') === 'islands', scope)
         setWorldMaps(saveWorldMap(map))
         document = { kind: 'page', id: 'cartographer:' + map.id }
-      } else if (type === 'wall' || type === 'map') {
-        const vaultId = type === 'map' ? homeMapVault : homeWallVault
+      } else if (type === 'wall') {
+        const vaultId = homeWallVault
         const created = createWallProject(name)
         try {
           saveWallVaults(catalog => {
             const vault = catalog.vaults.find(item => item.id === vaultId)
             const updated = vault ? { ...vault, wallIds: [...vault.wallIds, created.id] }
-              : { id: vaultId, name: type === 'map' ? 'Карты Атласа' : 'Атлас', wallIds: [created.id], folders: [] }
+              : { id: vaultId, name: 'Атлас', wallIds: [created.id], folders: [] }
             return { ...catalog, vaults: [...catalog.vaults.filter(item => item.id !== vaultId), updated] }
           })
         } catch (issue) {
           deleteWallProject(created)
           throw issue
         }
-        if (type === 'map') setMaps(current => [...current, created])
-        else setWalls(current => [...current, created])
-        document = type === 'map' ? { kind: 'page', id: 'map:' + created.id } : { kind: 'wall', id: created.id }
+        setWalls(current => [...current, created])
+        document = { kind: 'wall', id: created.id }
       } else {
         const id = crypto.randomUUID()
         if (type === 'tasks') setTaskLists(saveTaskList({ id, name, tasks: [] }))
@@ -530,10 +544,21 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     }
   }
 
+  function reloadApp() {
+    const editing = creating || document.querySelector('.atlas-home-workspace :is(textarea, [contenteditable="true"], form input[type="text"])')
+    if (editing && !window.confirm(t('Несохранённые изменения будут потеряны. Перезагрузить приложение?'))) return
+    window.history.replaceState({ ...window.history.state, atlasReload: { treeOpen, layout, activePane } }, '')
+    window.location.reload()
+  }
+
   return <main className="atlas-home" data-background={appearance.background} data-panel-style={appearance.panels}>
     <header className="atlas-home-bar">
       <h1><span className="atlas-home-star"><StudyIcon name="spark" /></span>{t('Атлас')}</h1>
       <small className="atlas-home-version" title={t('Текущая версия')}>{version}</small>
+      <button type="button" className="atlas-home-settings" onClick={reloadApp}
+        aria-label={t('Перезагрузить приложение')} title={t('Перезагрузить приложение')}>
+        <StudyIcon name="reload" />
+      </button>
       <button type="button" className="atlas-home-settings" popoverTarget="atlas-home-versions"
         aria-label={t('Настройки')} title={t('Настройки')} onClick={() => setThemesOpen(false)}>
         <StudyIcon name="gear" />
@@ -626,7 +651,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
           {creationType === 'character'
             ? <HomeCharacter timeline={reference} id="new" onSave={characters => saveCharacters(characters, 'new', activePane)}
               onOpen={id => openObject(cardKey('character', id))} onClose={() => setCreating(null)} onNavigate={() => true} />
-            : <HomeReference type={creationType} startWithBanner={creating === 'banner'}
+            : <HomeReference type={creationType} startWithBanner={creating === 'banner'} locationLinks={locationLinks}
               timeline={reference} onCancelCreate={() => setCreating(null)}
               onSave={next => updateReference(next, { type: creationType }, activePane, true)}
               onNavigate={hash => {
@@ -701,6 +726,9 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
         {option.id === 'cartographer' && <strong>{t('Картограф')}</strong>}
         <label>{t(option.name)}<input name="name" required maxLength={120} autoFocus /></label>
         {option.id === 'cartographer' && <>
+          <label>{t('Тип карты')}<select name="scope" aria-label={t('Тип карты')}>
+            {mapScopes.map(([key, title]) => <option key={key} value={key}>{t(title)}</option>)}
+          </select></label>
           <div className="atlas-map-dimensions">
             <label>{t('Ширина, пкс')}<input type="number" name="width" defaultValue={mapSize.width} min={mapSize.min} max={mapSize.max} required /></label>
             <label>{t('Высота, пкс')}<input type="number" name="height" defaultValue={mapSize.height} min={mapSize.min} max={mapSize.max} required /></label>

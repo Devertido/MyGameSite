@@ -1,4 +1,5 @@
 import type { LocationMapPlan } from './locationMapPlan.ts'
+import type { Population } from './population.ts'
 import { isBanner, type Banner } from './banner.ts'
 import { t } from '../i18n.ts'
 import type { AbilityScores } from './abilities.ts'
@@ -208,6 +209,7 @@ export type ArchiveEntry = EntryMetadata & {
   damageFormula?: string
   mapImage?: string
   mapPlan?: LocationMapPlan
+  population?: Population
   chronicleIds?: string[]
   image?: string
   eventIds?: string[]

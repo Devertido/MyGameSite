@@ -2,7 +2,7 @@ export const atlasCardTypes = [
   ['character', 'Персонаж'], ['background', 'Предыстория'],
   ['ability', 'Способность'], ['item', 'Предмет'],
   ['spell', 'Заклинание'], ['location', 'Локация'], ['creature', 'Существо'],
-  ['culture', 'Культура'], ['class', 'Класс'], ['surname', 'Фамилия'],
+  ['culture', 'Культура'], ['race', 'Раса'], ['class', 'Класс'], ['surname', 'Фамилия'],
   ['event', 'Событие'], ['organization', 'Организация'],
 ] as const
 

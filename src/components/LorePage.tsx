@@ -5,7 +5,8 @@ import { WikiText } from './WikiText'
 import { sameHouse } from '../domain/houseTree'
 import { backgroundNameTaken, createLoreRename, type LoreRename } from '../domain/loreRename'
 import { BackgroundCard, BackgroundFields } from './BackgroundCard'
-import { AppliedAbilities, AbilityPicker } from './AbilityPicker'
+import { AbilityPicker } from './AbilityPicker'
+import { RaceCard } from './RaceCard'
 import { ClassProgressionDetails, ClassProgressionFields } from './ClassProgression'
 import { ClassIconPicker, ClassName } from './ClassIcon'
 import { MagicCard } from './MagicCard'
@@ -23,9 +24,9 @@ import { AbilityBonuses, AbilityFields } from './AbilityScores'
 import { abilities, readAbilityScores } from '../domain/abilities'
 import { ImageField } from './ImageField'
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { MagicDetails, RaceFields, SpellFields } from './LoreDetails'
+import { RaceFields, SpellFields } from './LoreDetails'
 import { CreationDialog } from './CreationDialog'
-import { appliedAbilityEffects, backgroundFields, emptyLore, glossaryDescription, isGlossarySection, beastCombatFields, legacyBeastSpeed, readMovement, readRaceMeasure, removeLoreEntry, surnameOrigins, spellComponents, validSpellDuration, formatSpellDuration, loreTargets, surnameInheritanceRules, updateLoreAbilityLinks, validHouseYears, validLore, type HouseDetails, type LinkKind, type WorldLore } from '../domain/lore'
+import { backgroundFields, emptyLore, glossaryDescription, isGlossarySection, beastCombatFields, legacyBeastSpeed, readMovement, readRaceMeasure, removeLoreEntry, surnameOrigins, spellComponents, validSpellDuration, formatSpellDuration, loreTargets, surnameInheritanceRules, updateLoreAbilityLinks, validHouseYears, validLore, type HouseDetails, type LinkKind, type WorldLore } from '../domain/lore'
 import type { Timeline } from '../domain/timeline'
 import '../MagicReference.css'
 
@@ -303,9 +304,8 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
           const location = timeline.locations?.find((item) => item.id === details?.locationId)
           const spell = spellSection ? spellDetails.get(name) : undefined
           if (spellSection) return <MagicCard key={id} name={name} details={spell} description={glossaryDescription(lore, abilitySection ? 'abilities' : 'spells', name)} ability={abilitySection} controls={controls} />
-          const race = section === 'races' ? lore.raceDetails?.find((item) => item.name === name) : undefined
-          const raceEffects = race && appliedAbilityEffects(lore, undefined, undefined, race)
-          const magic = section === 'races' || spellSection
+          if (section === 'races') return <RaceCard key={id} name={name} lore={lore} controls={controls} />
+          const magic = spellSection
           return <article key={id} className={magic ? 'archive-card item-card item-tooltip lore-magic-card' : 'directory-card'}
             style={magic ? { '--item-accent': '#f4d28d' } as CSSProperties : undefined}>
             {spellSection && <div className="item-image-frame">
@@ -330,7 +330,6 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
             {spell?.damageFormula && <ItemDamage key={spell.damageFormula} formula={spell.damageFormula} />}
             {abilitySection && !!spell?.armorBonus && <p>{t('Бонус к защите')} · +{spell.armorBonus}</p>}
             {abilitySection && <AbilityBonuses scores={spell?.statBonuses} />}
-            {race && <MagicDetails race={race} />}
             {isGlossarySection(section) && <p className={spellSection ? 'archive-copy' : undefined} hidden={!glossaryDescription(lore, section, name)}>
               <WikiText text={glossaryDescription(lore, section, name)} />
             </p>}
@@ -346,7 +345,6 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
                 </li>)}</ul>
               </section>}
             </>}
-            {raceEffects && <AppliedAbilities effects={raceEffects} showStats />}
             {section === 'classes' && <ClassProgressionDetails
               levels={lore.classProgression?.find((entry) => entry.name === name)?.levels ?? []} />}
             {section === 'classes' && !!lore.classPrimaryAbilities?.find(entry => entry.name === name)?.abilities.length && <p><strong>Основные характеристики</strong> · {abilities.filter(([key]) => lore.classPrimaryAbilities?.find(entry => entry.name === name)?.abilities.includes(key)).map(([, title]) => t(title)).join(', ')}</p>}

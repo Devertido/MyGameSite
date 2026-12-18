@@ -1,5 +1,6 @@
 import { itemMaterials, parseDamageFormula } from '../domain/itemDamage.ts'
 import { validLocationMapPlan } from '../domain/locationMapPlan.ts'
+import { validPopulation } from '../domain/population.ts'
 import { validLovers, validSpouses } from '../domain/houseTree.ts'
 import { t } from '../i18n.ts'
 import { validAbilityScores } from '../domain/abilities.ts'
@@ -162,7 +163,7 @@ function parseTimeline(value: unknown): Timeline | null {
       entry.chronicleIds?.some((id) => field !== 'chronicles' || id === entry.id || !entries.some((note) => note.id === id)) ||
       entry.characterIds?.some((id) => !characterIds.has(id)) ||
       (field !== 'items' && (entry.material !== undefined || entry.massKg !== undefined || entry.requiredSkill !== undefined || entry.damageFormula !== undefined)) ||
-      ((entry.mapImage !== undefined || entry.mapPlan !== undefined) && field !== 'locations') ||
+      ((entry.mapImage !== undefined || entry.mapPlan !== undefined || entry.population !== undefined) && field !== 'locations') ||
       (entry.ownerId !== undefined && !characterIds.has(entry.ownerId)) ||
       entry.eventIds?.some((id) => !timeline.events?.some((event) => event.id === id))
     )) return null
@@ -222,6 +223,7 @@ function isArchiveEntry(entry: unknown): entry is ArchiveEntry {
     (!('type' in entry) || typeof entry.type === 'string') &&
     (!('image' in entry) || isStoredImage(entry.image)) &&
     (entry.mapImage === undefined || isStoredImage(entry.mapImage)) &&
+    (entry.population === undefined || validPopulation(entry.population)) &&
     (entry.mapPlan === undefined || (isStoredImage(entry.mapImage) && validLocationMapPlan(entry.mapPlan))) &&
     (entry.material === undefined || itemMaterials.some((material) => material === entry.material)) &&
     (entry.massKg === undefined || (typeof entry.massKg === 'number' && Number.isFinite(entry.massKg) && entry.massKg >= 0)) &&

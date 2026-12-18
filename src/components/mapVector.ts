@@ -5,12 +5,31 @@ import { t } from '../i18n.ts'
 import { drawRegionLabels, type LabelLayout } from './mapHeraldry.ts'
 import { drawMapLabels } from './mapLettering.ts'
 import { drawPlaces } from './mapSurface.ts'
-import { drawFeature } from './mapSymbols.ts'
+import { drawLocationPin } from './mapArt.ts'
+import { drawFeature, drawParts } from './mapSymbols.ts'
+import { roadLayers, withBridges, type WaterMask } from '../domain/mapRoads.ts'
 
 export function svgElement<K extends keyof SVGElementTagNameMap>(name: K, attrs: Record<string, string | number> = {}) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', name)
   for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value))
   return node
+}
+
+const thumbnails = new Map<string, string>()
+export function placeImage(map: WorldMap, stamp?: string, parts?: Place['parts']) {
+  if (stamp?.startsWith('custom:')) return map.assets?.find(asset => asset.id === stamp)?.src
+  const key = parts ? map.style + JSON.stringify(parts) : stamp ? map.style + stamp : 'pin'
+  if (!thumbnails.has(key)) {
+    const svg = svgElement('svg', { viewBox: '0 0 110 110', width: 200, height: 200, 'stroke-linejoin': 'round' })
+    const group = svgElement('g')
+    svg.append(svgElement('rect', { width: 110, height: 110, fill: '#eed6a4' }), group)
+    const pen = new SvgPen(group, document.createElement('canvas').getContext('2d')!, map.assets)
+    if (parts) drawParts(pen, parts, 55, 55, 100, map.style)
+    else if (stamp) drawFeature(pen, { id: 0, kind: 'stamp', stamp, size: 100, points: [55, 55] }, map.style)
+    else drawLocationPin(pen, 55, 81, 100)
+    thumbnails.set(key, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg)))
+  }
+  return thumbnails.get(key)
 }
 
 // SVG and the PNG worker share the same artwork. Only the coordinate transform and font
@@ -36,9 +55,10 @@ export class SvgPen {
     if (!matrix.isIdentity) node.setAttribute('transform', matrix.toString())
     this.root.appendChild(node)
   }
-  path(d: string, fill: string, line?: string, width = 1) {
+  path(d: string, fill: string, line?: string, width = 1, cap?: CanvasLineCap) {
     const path = svgElement('path', { d, fill: fill || 'none' })
     if (line) {
+      if (cap) path.setAttribute('stroke-linecap', cap)
       path.setAttribute('stroke', line)
       path.setAttribute('stroke-width', String(width))
       const dash = this.metrics.getLineDash()
@@ -63,6 +83,22 @@ export class SvgPen {
     }
     label.textContent = value
     this.append(label)
+    return label
+  }
+  curvedText(chars: string[], glyphs: { x: number; y: number; angle: number }[]) {
+    // Keep a single editable title in SVG, with a separate positioned chunk per grapheme.
+    const label = this.text('', 0, 0)
+    label.setAttribute('text-anchor', 'start')
+    label.setAttribute('dominant-baseline', 'middle')
+    label.style.whiteSpace = 'pre'
+    glyphs.forEach(({ x, y, angle }, i) => {
+      // SVG rotates around the typographic origin. Canvas rotates around the centre.
+      const half = this.metrics.measureText(chars[i]).width / 2
+      const span = svgElement('tspan', { x: x - half * Math.cos(angle), y: y - half * Math.sin(angle),
+        rotate: angle * 180 / Math.PI })
+      span.textContent = chars[i]
+      label.append(span)
+    })
   }
 }
 
@@ -77,7 +113,7 @@ const inkscape = 'http://www.inkscape.org/namespaces/inkscape'
 
 // Render from saved map data, never from the live editor with its draft labels and handles.
 // Ordinary SVG readers see groups. Editors that understand layers also get their display names.
-export async function exportSvg(map: WorldMap, places: Place[], ground: { routes: MapFeature[]; labels?: LabelLayout },
+export async function exportSvg(map: WorldMap, places: Place[], ground: WaterMask & { routes: MapFeature[]; labels?: LabelLayout },
   background?: Promise<Blob>) {
   const { width, height } = map
   const svg = svgElement('svg', { width, height, viewBox: '0 0 ' + width + ' ' + height,
@@ -101,7 +137,7 @@ export async function exportSvg(map: WorldMap, places: Place[], ground: { routes
   }
   function object(feature: MapFeature) {
     const group = svgElement('g', { 'data-kind': feature.kind, 'data-feature': feature.id })
-    drawFeature(new SvgPen(group, metrics, map.assets), feature, map.style)
+    drawFeature(new SvgPen(group, metrics, map.assets), feature, map.style, undefined, { width, height, water: ground })
     layer(featureLayer(feature.kind)).append(group)
   }
   // The full map blends rivers with the shore. The transparent version keeps their
@@ -119,8 +155,8 @@ export async function exportSvg(map: WorldMap, places: Place[], ground: { routes
     for (const river of ground.routes) object(river)
   }
   if (map.layers.grid) layer('grid').append(svgElement('path', { d: gridPath(map), fill: 'none', stroke: '#f5ecd955' }))
-  for (const feature of mapFeatures(map)) if (feature.kind !== 'river') object(feature)
-  if (ground.labels) drawRegionLabels(new SvgPen(layer('regions', t('Территории')), metrics), map, ground.labels)
+  for (const feature of roadLayers(withBridges(map, mapFeatures(map), ground))) if (feature.kind !== 'river') object(feature)
+  if (ground.labels) drawRegionLabels(new SvgPen(layer('regions', t('Территории')), metrics, map.assets), map, ground.labels)
   const names = mapLabels(map, t('Основной'))
   const labels = new Map<string, MapLabel[]>()
   for (const label of visibleLabels(names)) {
@@ -130,8 +166,8 @@ export async function exportSvg(map: WorldMap, places: Place[], ground: { routes
   }
   for (const [key, group] of labels) {
     const target = layer('labels-' + key, names.layers.get(key)!.name)
-    drawMapLabels(new SvgPen(target, metrics), map, group)
+    drawMapLabels(new SvgPen(target, metrics), map, group, ground.routes)
   }
-  if (map.layers.places && places.length) drawPlaces(new SvgPen(layer('places'), metrics), map, places)
+  if (map.layers.places && places.length) drawPlaces(new SvgPen(layer('places'), metrics, map.assets), map, places)
   return new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml;charset=utf-8' })
 }

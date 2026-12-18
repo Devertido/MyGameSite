@@ -29,6 +29,7 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
   const characters = timeline.characters ?? []
   const months = timeline.calendars[0].months
   const [draftRace, setDraftRace] = useState(original?.race ?? '')
+  const [draftSex, setDraftSex] = useState(original?.sex ?? '')
   const [draftClass, setDraftClass] = useState(original?.characterClass ?? '')
   const [surnameDraft, setSurnameDraft] = useState(original?.surname ?? familyDefaults?.surname ?? '')
   const [outsideMarriage, setOutsideMarriage] = useState(original?.bornOutsideMarriage ?? false)
@@ -122,7 +123,7 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
       <form onSubmit={submit} onInput={() => setError('')}>
         <h2 id="creation-dialog-title">{original ? t('Редактировать персонажа') : t('Новый персонаж')}</h2>
         <div className="character-name-fields">
-          <CharacterNameField initial={original?.name} />
+          <CharacterNameField initial={original?.name} sex={draftSex} />
           <label>{t("Фамилия")}<br /><input name="surname" list="lore-surnames" value={surnameDraft} onChange={(event) => setSurnameDraft(event.currentTarget.value)}
             title={surnameTooltip(timeline, original?.surname)}
             onInput={(event) => { event.currentTarget.title = surnameTooltip(timeline, event.currentTarget.value) ?? '' }} /></label>
@@ -170,7 +171,7 @@ export function CharacterEditor({ timeline, original, save, cancel, familyDefaul
             candidates={candidates} initialIds={initialIds} lockedId={relation === 'parents' ? familyDefaults?.parentId : familyDefaults?.childId} />
         })}
         <p><label>{t("Пол")}<br />
-          <select name="sex" defaultValue={original?.sex || ''}>
+          <select name="sex" value={draftSex} onChange={event => setDraftSex(event.currentTarget.value)}>
             <option value="">{t("Не указан")}</option>
             <option value="Муж">{t("Муж")}</option>
             <option value="Жен">{t("Жен")}</option>

@@ -77,12 +77,14 @@ export function NameLayers({ state, current, select, commit }: {
   </section>
 }
 
-export function LabelEditor({ state, draft, map, change, commit, close, error }: {
+export function LabelEditor({ state, draft, map, change, commit, close, error, canBind, toggleBinding }: {
   state: LabelState; draft: MapLabel; map: MapSize; change: (draft: MapLabel) => void
+  canBind: boolean; toggleBinding: (draft: MapLabel) => void
   commit: (edit: LabelEdit) => boolean; close: () => void; error: string
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const existing = state.labels.has(draft.key)
+  const offsetLimit = Math.min(2048, Math.max(draft.size * 2, Math.abs(draft.river?.offset ?? 0)))
   const title = t(existing ? 'Изменить подпись' : 'Новая подпись')
   useLayoutEffect(() => {
     const modal = dialog.current!
@@ -111,7 +113,7 @@ export function LabelEditor({ state, draft, map, change, commit, close, error }:
       <label>{t('Стиль подписи')}
         <select value={draft.style} onChange={event => {
           const style = event.target.value as MapLabel['style']
-          change({ ...draft, style, size: labelSize(map, style) })
+          change({ ...draft, style, size: labelSize(map, style), river: undefined })
         }}>
           {labelStyles.map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
         </select>
@@ -121,10 +123,23 @@ export function LabelEditor({ state, draft, map, change, commit, close, error }:
           max={Math.min(1024, Math.round(Math.min(map.width, map.height) * .12))}
           onChange={event => change({ ...draft, size: event.target.valueAsNumber })} />
       </label>
-      <label>{t('Наклон')}<output>{draft.rotation}°</output>
+      {draft.style === 'river' && canBind && <label className="map-river-bind">
+        <input type="checkbox" checked={!!draft.river} onChange={() => toggleBinding(draft)} />
+        {t('Привязать к реке')}
+      </label>}
+      {draft.river ? <>
+        <label>{t('Положение на реке')}<output>{Math.round(draft.river.at * 100)}%</output>
+          <input type="range" aria-label={t('Положение на реке')} min={0} max={100} step={.1} value={draft.river.at * 100}
+            onChange={event => change({ ...draft, river: { ...draft.river!, at: event.target.valueAsNumber / 100 } })} />
+        </label>
+        <label>{t('Отступ от русла')}<output>{draft.river.offset} {t('пкс')}</output>
+          <input type="range" aria-label={t('Отступ от русла')} min={-offsetLimit} max={offsetLimit} value={draft.river.offset}
+            onChange={event => change({ ...draft, river: { ...draft.river!, offset: event.target.valueAsNumber } })} />
+        </label>
+      </> : <label>{t('Наклон')}<output>{draft.rotation}°</output>
         <input type="range" aria-label={t('Наклон')} min={-90} max={90} value={draft.rotation}
           onChange={event => change({ ...draft, rotation: event.target.valueAsNumber })} />
-      </label>
+      </label>}
       {error && <small role="alert">{t(error)}</small>}
       <div className="map-name-actions">
         {existing && <button type="button" title={t('Удалить подпись')} aria-label={t('Удалить подпись')}

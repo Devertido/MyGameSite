@@ -18,8 +18,22 @@ import { TrashIcon } from './TrashIcon'
 import { DirectoryImage } from './DirectoryImage'
 import { RelativePicker } from './RelativePicker'
 import { ImageField } from './ImageField'
+import { LocationNameField } from './LocationNameField'
+import { LocationPopulation } from './LocationPopulation'
+import { validPopulation } from '../domain/population'
+import type { LocationLink, LocationLinks } from '../domain/locationLinks'
+import { cardKey } from '../domain/referenceCards'
 import { useState, type CSSProperties, type FormEvent } from 'react'
 import type { ArchiveEntry, Timeline } from '../domain/timeline'
+
+function readPopulation(fields: FormData) {
+  const counts = fields.getAll('populationCount')
+  const rows = fields.getAll('populationRace').map((name, i) => ({
+    race: String(name), count: counts[i] ? Number(counts[i]) : NaN,
+  }))
+  if (!validPopulation(rows)) throw new Error(t('Проверьте численность населения.'))
+  return rows.length ? rows : undefined
+}
 
 const locationTypes = [
   'Ферма', 'Деревня', 'Город', 'Метрополия', 'Мегаполис', 'Пещера',
@@ -28,12 +42,13 @@ const locationTypes = [
 
 const rarities = ['Обычный', 'Необычный', 'Редкий', 'Эпический', 'Легендарный']
 
-export function ArchivePage({ kind, entries, entryId, timeline, save, embedded = false, onCancelCreate, navigate }: {
+export function ArchivePage({ kind, entries, entryId, timeline, save, embedded = false, onCancelCreate, navigate, mapLocations }: {
   kind: 'chronicles' | 'items' | 'locations'
   entries: ArchiveEntry[]
   timeline: Timeline
   entryId?: string
-  save: (entries: ArchiveEntry[]) => void
+  save: (entries: ArchiveEntry[], link?: LocationLink) => void
+  mapLocations?: LocationLinks['index']
   embedded?: boolean
   onCancelCreate?: () => void
   navigate?: (hash: string) => void
@@ -53,6 +68,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
   const [query, setQuery] = useState('')
   const [nameDescending, setNameDescending] = useState(false)
   const original = draft === 'new' ? null : draft
+  const linkedMaps = location && original ? mapLocations?.linked.get(cardKey('location', original.id)) : undefined
   const selected = entryId === undefined ? entries.find(matchesStatus) : entries.find(({ id }) => id === entryId)
   const owner = selected?.ownerId ? timeline.characters?.find(({ id }) => id === selected.ownerId) : undefined
   const ownerRace = raceDetailsFor(timeline.lore, owner?.race)
@@ -93,13 +109,18 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
         body: read('body'),
         ...(chronicle
           ? { chronicleIds: original?.chronicleIds, eventIds: fields.getAll('events').map(String), characterIds: fields.getAll('characters').map(String) }
-          : location ? { type: read('type'), image: read('image') || undefined, mapImage: mapImage || undefined, mapPlan: mapImage ? mapPlan : undefined }
+          : location ? { type: read('type'), image: read('image') || undefined, mapImage: mapImage || undefined,
+            mapPlan: mapImage ? mapPlan : undefined, population: readPopulation(fields) }
           : { type: read('type'), rarity: read('rarity'), ownerId: read('ownerId') || undefined, image: read('image') || undefined,
             material: itemMaterials.find((material) => material === read('material')),
             massKg: read('massKg') ? Number(read('massKg').replace(',', '.')) : undefined,
             requiredSkill: read('requiredSkill') || undefined, damageFormula: damageFormula || undefined }),
       }
-      save(original ? entries.map((item) => item.id === original.id ? entry : item) : [...entries, entry])
+      const choice = location && read('mapPlace')
+      const pin = choice && mapLocations?.free.find(place => place.id === choice)
+      if (choice && !pin) throw new Error(t('Связь с локацией изменилась. Обновите страницу.'))
+      save(original ? entries.map((item) => item.id === original.id ? entry : item) : [...entries, entry],
+        pin ? { mapId: pin.mapId, placeKey: pin.placeKey, entryId: entry.id } : undefined)
       setDraft(null)
       setError('')
       const hash = '#' + entryRoute + encodeURIComponent(entry.id)
@@ -125,16 +146,21 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
         <CreationDialog wide={location} onCancel={cancelDraft}>
           <form className={chronicle ? 'archive-form parchment' : 'archive-form'} onSubmit={submit} onInput={() => setError('')}>
             <h2 id="creation-dialog-title">{original ? t('Редактировать') : location ? t('Новая локация') : chronicle ? t('Новая летопись') : t('Новый предмет')}</h2>
-            <label>{t("Название")}<input name="title" defaultValue={original?.title} required /></label>
+            {location && mapLocations && !linkedMaps
+              ? <LocationNameField initial={original?.title} suggestions={mapLocations.free} />
+              : <label>{t("Название")}<input name="title" defaultValue={original?.title} required />
+                {linkedMaps && <small>{t('Метка на карте')} · {linkedMaps.join(', ')}</small>}
+              </label>}
             {location && <label>{t('Тип')}<select name="type" defaultValue={original?.type ?? ''} required>
               <option value="" disabled>{t('Выберите тип локации')}</option>
               {locationTypes.map((type) => <option key={type} value={type}>{t(type)}</option>)}
               {original?.type && !locationTypes.some((type) => type === original.type) && <option value={original.type}>{original.type}</option>}
             </select></label>}
+            {location && <LocationPopulation timeline={timeline} initial={original?.population} editing />}
             {!chronicle && (
               <>
                 <ImageField name="image" label={location ? t("Изображение локации") : t("Изображение предмета")} initial={original?.image} />
-                {location && <ImageField name="mapImage" label={t("Карта локации")} initial={original?.mapImage} initialMapPlan={original?.mapPlan} mapLocations={entries.filter(({ id }) => id !== original?.id)} generateMap />}
+                {location && <ImageField name="mapImage" label={t("Карта локации")} initial={original?.mapImage} initialMapPlan={original?.mapPlan} mapLocations={entries.filter(({ id }) => id !== original?.id)} />}
                 {!location &&
                   <>
                     <label>{t('Тип')}<select name="type" value={itemType} onChange={(event) => setItemType(event.currentTarget.value)}>
@@ -188,6 +214,7 @@ export function ArchivePage({ kind, entries, entryId, timeline, save, embedded =
               {!chronicle && <ItemImage entry={selected} />}
               <h2>{selected.title}</h2>
               {location && <p className="item-rarity">{[selected.type && t(selected.type), selected.rarity && t(selected.rarity)].filter(Boolean).join(' · ')}</p>}
+              {location && <LocationPopulation timeline={timeline} initial={selected.population} navigate={navigate} />}
               {selected.summary && <p className="archive-copy"><WikiText text={selected.summary} /></p>}
               {location && <LoreLinks timeline={timeline} kind="locations" id={selected.id} />}
               {location && selected.mapImage && <section>

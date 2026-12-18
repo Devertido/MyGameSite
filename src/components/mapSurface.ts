@@ -1,6 +1,8 @@
 import { mapFeatures, type MapSize, type MapStyle, type Place, type WorldMap } from '../domain/cartographer.ts'
-import { drawFeature } from './mapSymbols.ts'
-import { drawStroke, ellipse, inkText, type Context, type ArtContext } from './mapArt.ts'
+import { drawFeature, drawParts } from './mapSymbols.ts'
+import { placeCenterY, placeSize } from '../domain/mapPlaces.ts'
+import { roadLayers, withBridges } from '../domain/mapRoads.ts'
+import { drawLocationPin, drawStroke, inkText, type Context, type ArtContext } from './mapArt.ts'
 import { landscape } from './mapLandscape.ts'
 import { drawRegionLabels } from './mapHeraldry.ts'
 import { mapLabels, visibleLabels } from '../domain/mapLabels.ts'
@@ -98,8 +100,8 @@ function islands(ctx: Context, w: number, h: number) {
 }
 
 // Two passes approximate distance to the nearest shore, including inland lakes.
-function coastDistance(land: Uint8Array, w: number) {
-  const distance = new Uint16Array(land.length).fill(65535)
+function coastDistance(land: Uint8Array, w: number, distance = new Uint16Array(land.length)) {
+  distance.fill(65535)
   for (const step of [1, -1]) {
     for (let i = step === 1 ? 0 : land.length - 1; i >= 0 && i < land.length; i += step) {
       const row = i - step * w, side = i - step
@@ -191,12 +193,27 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
     }
   }
   const rivers = mapFeatures(map).filter(f => f.kind === 'river' && f.id !== skipRiver)
-  const distance = (map.layers.coast || rivers.length) && land.includes(1) ? coastDistance(land, width) : null
   const ground = landscape(map, texture, land, rivers)
   const colors = shoreColors(map.style)
   const distanceScale = 2 / (3 * unit)
+  const distance = (map.layers.coast || rivers.length) && land.includes(1) ? coastDistance(land, width) : null
+  const dry = distance && ground.cutChannels()
+  // Keep the original distance for the inland style. Reuse the large distance buffer
+  // for the continuous shoreline shared by the ocean, lakes and river mouths.
+  let inland: Uint8Array | undefined
+  if (distance && dry && map.layers.coast) {
+    inland = new Uint8Array(land.length)
+    for (let i = 0; i < land.length; i++) inland[i] = Math.min(255, Math.round(distance[i] * distanceScale))
+    coastDistance(dry, width, distance)
+  }
   const image = ctx.createImageData(width, rows)
   const pixels = image.data
+  // The first stretch matches the water brush exactly. Fade to inland ink over
+  // the next few widths of a typical channel, measured in map units.
+  const estuary = Array.from({ length: 256 }, (_, index) => {
+    const t = Math.min(1, Math.max(0, (66 - index / 2) / 45))
+    return t * t * (3 - 2 * t)
+  })
   for (let top = 0; top < height; top += rows) {
     const count = Math.min(rows, height - top) * width
     const compose = ground.band(top)
@@ -204,20 +221,34 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
     for (let k = 0; k < count; k++) {
       const i = top * width + k
       const d = distance ? Math.min(255, Math.round(distance[i] * distanceScale)) : 255
-      const c = colors[land[i] * 256 + (map.layers.coast ? d : 255)]
+      const shore = land[i] && inland ? inland[i] : d
+      const c = colors[land[i] * 256 + (map.layers.coast ? shore : 255)]
       const grain = light[k] * (land[i] ? 1.3 : .82)
       const j = k * 4
       pixels[j] = c[0] + grain
       pixels[j + 1] = c[1] + grain
       pixels[j + 2] = c[2] + grain * .8
       pixels[j + 3] = land[i] || map.layers.ocean ? 255 : 0
-      if (compose) compose(pixels, j, i, d / 2, grain)
+      const channel = land[i] === 1 && dry?.[i] === 0
+      const mix = channel || d < shore ? estuary[shore] : 0
+      // Inside the channel switch from the finished inland river to open water.
+      // Outside it, tint the ground first so biomes can follow the new banks.
+      if (compose && channel) compose(pixels, j, i, shore / 2, grain, 0)
+      if (mix) {
+        const bank = colors[map.layers.coast ? (channel ? 0 : 256) + d : 255]
+        const noise = channel ? light[k] * .82 : grain
+        for (let component = 0; component < 3; component++) {
+          const value = bank[component] + noise * (component === 2 ? .8 : 1)
+          pixels[j + component] += (value - pixels[j + component]) * mix
+        }
+      }
+      if (compose && !channel) compose(pixels, j, i, (shore + (d - shore) * mix) / 2, grain, mix)
     }
     ctx.putImageData(image, 0, top)
   }
   ctx.scale(width / map.width, height / map.height)
   if (map.layers.grid) drawGrid(ctx, map)
-  return { land, labels: ground.labels, routes: ground.routes }
+  return { width, height, land, dry: dry || land, labels: ground.labels, routes: ground.routes }
 }
 
 function drawGrid(ctx: Context, map: WorldMap) {
@@ -230,38 +261,48 @@ function drawGrid(ctx: Context, map: WorldMap) {
   ctx.stroke()
 }
 
-export function drawPlaces(pen: ArtContext, map: WorldMap, places: Place[]) {
+export function drawPlaces(pen: ArtContext, map: WorldMap, places: Place[], images?: Map<string, ImageBitmap>) {
+  if (!map.layers.places) return
   const ctx = 'metrics' in pen ? pen.metrics : pen
-  if (map.layers.places) {
-    const size = Math.max(12, Math.min(map.width, map.height) / 45)
-    ctx.font = 'bold ' + size + 'px Georgia, serif'
-    ctx.lineWidth = size / 5
-    ctx.lineJoin = 'round'
-    ctx.strokeStyle = '#382515'
-    ctx.fillStyle = '#fff2c8'
-    ctx.textAlign = 'center'
-    for (const { x, y, name } of places) {
-      ellipse(pen, x, y, size / 3, size / 3, '#fff2c8', '#382515', size / 5)
-      const limit = map.width - size
-      const margin = (Math.min(ctx.measureText(name).width, limit) + size) / 2
-      const labelX = Math.max(margin, Math.min(x, map.width - margin))
-      const labelY = y < size * 2 ? y + size * 1.55 : y - size * .8
-      inkText(pen, name, labelX, labelY, limit)
-    }
+  ctx.save()
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  for (const place of places) {
+    const { x, y, name, stamp } = place
+    const size = placeSize(map, place)
+    if (place.parts) drawParts(pen, place.parts, x, y, size, map.style, images)
+    else if (stamp) drawFeature(pen, { id: 0, kind: 'stamp', stamp, points: [x, y], size }, map.style, images)
+    else drawLocationPin(pen, x, y, size)
+    const font = Math.max(9, size * (stamp || place.parts ? .27 : .48))
+    ctx.font = 'bold ' + font + 'px Georgia, serif'
+    ctx.lineWidth = font * .18
+    ctx.strokeStyle = '#fff0c8'
+    ctx.fillStyle = '#392618'
+    const limit = Math.max(1, map.width - font * .5)
+    const margin = Math.min(map.width / 2, (Math.min(ctx.measureText(name).width, limit) + font * .5) / 2)
+    const labelX = Math.max(margin, Math.min(x, map.width - margin))
+    const gap = size * .52 + font * .65
+    const cy = placeCenterY(place, size)
+    const labelY = cy > gap + font * .6 ? cy - gap : Math.min(map.height - font * .6, cy + gap)
+    inkText(pen, name, labelX, labelY, limit)
   }
+  ctx.restore()
 }
 
 export async function mapPng(canvas: HTMLCanvasElement | OffscreenCanvas, map: WorldMap, places: Place[], size: MapSize, terrainOnly = false) {
-  const { labels } = renderTerrain(canvas, map, mapTexture(map, size))
+  const ground = renderTerrain(canvas, map, mapTexture(map, size))
+  const { labels, routes } = ground
   if (!terrainOnly) {
     const ctx = canvas.getContext('2d') as Context
     const assets = await loadAssets(map.assets)
     try {
-      for (const feature of mapFeatures(map)) if (feature.kind !== 'river') drawFeature(ctx, feature, map.style, assets)
+      const terrain = { width: map.width, height: map.height, water: ground }
+      for (const feature of roadLayers(withBridges(map, mapFeatures(map), ground))) if (feature.kind !== 'river') drawFeature(ctx, feature, map.style, assets, terrain)
+      drawRegionLabels(ctx, map, labels, assets)
+      drawMapLabels(ctx, map, visibleLabels(mapLabels(map)), routes)
+      drawPlaces(ctx, map, places, assets)
     } finally { assets.forEach(bitmap => bitmap.close()) }
-    drawRegionLabels(ctx, map, labels)
-    drawMapLabels(ctx, map, visibleLabels(mapLabels(map)))
-    drawPlaces(ctx, map, places)
   }
   if ('convertToBlob' in canvas) return canvas.convertToBlob()
   return new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject()))

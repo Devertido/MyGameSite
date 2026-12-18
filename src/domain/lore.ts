@@ -61,6 +61,11 @@ export function formatSpellDuration(duration: SpellDuration) {
 }
 export type RaceMeasure = 'lifespan' | 'height'
 
+export function formatRaceMeasure(value: string, measure: RaceMeasure) {
+  const values = parseRaceMeasure(value, measure)
+  return values?.length ? values.join('–') + ' ' + t(measure === 'height' ? 'см' : 'лет') : value
+}
+
 export function parseRaceMeasure(value: string, measure: RaceMeasure): string[] | null {
   if (!value.trim()) return []
   const parts = value.trim().toLowerCase().split(/\s*[-–—]\s*/)

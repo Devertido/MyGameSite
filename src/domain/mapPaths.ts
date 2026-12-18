@@ -44,8 +44,76 @@ export function routeCubics(p: number[], segment: (ax: number, ay: number, bx: n
   }
 }
 
+type RoutePen = Pick<CanvasRenderingContext2D, 'beginPath' | 'moveTo' | 'quadraticCurveTo' | 'lineTo' | 'bezierCurveTo'>
+
+export function traceRoute(ctx: RoutePen, p: number[], reshaped = false) {
+  ctx.beginPath()
+  ctx.moveTo(p[0], p[1])
+  if (reshaped) return routeCubics(p, (a, b, c, d, x, y) => ctx.bezierCurveTo(a, b, c, d, x, y))
+  for (let i = 2; i + 3 < p.length; i += 2) {
+    ctx.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2)
+  }
+  ctx.lineTo(p[p.length - 2], p[p.length - 1])
+}
+
+export type Sample = MapPoint & { distance: number }
+const cache = new WeakMap<number[], { count: number; reshaped?: boolean; path: Sample[] }>()
+
+export function appendSample(path: Sample[], x: number, y: number) {
+  const last = path.at(-1)
+  if (!last) path.push({ x, y, distance: 0 })
+  else {
+    const step = Math.hypot(x - last.x, y - last.y)
+    if (step > 0) path.push({ x, y, distance: last.distance + step })
+  }
+}
+
+// Measure the same quadratic or cubic curves as the brush, not the control polygon.
+export function course(route: Pick<MapFeature, 'points' | 'reshaped'>) {
+  const cached = cache.get(route.points)
+  // A live stroke appends to the same array until pointer-up.
+  if (cached?.count === route.points.length && cached.reshaped === route.reshaped) return cached.path
+  const path: Sample[] = []
+  function cubic(a: number, b: number, c: number, d: number, x: number, y: number) {
+    const start = path.at(-1)!
+    const steps = Math.max(4, Math.ceil(Math.sqrt(Math.hypot(a - start.x, b - start.y) +
+      Math.hypot(c - a, d - b) + Math.hypot(x - c, y - d))))
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps, u = 1 - t
+      appendSample(path, u ** 3 * start.x + 3 * u * t * (u * a + t * c) + t ** 3 * x,
+        u ** 3 * start.y + 3 * u * t * (u * b + t * d) + t ** 3 * y)
+    }
+  }
+  traceRoute({
+    beginPath() {},
+    moveTo(x, y) { appendSample(path, x, y) },
+    lineTo(x, y) { appendSample(path, x, y) },
+    bezierCurveTo: cubic,
+    quadraticCurveTo(a, b, x, y) {
+      const start = path.at(-1)!
+      cubic((start.x + 2 * a) / 3, (start.y + 2 * b) / 3, (x + 2 * a) / 3, (y + 2 * b) / 3, x, y)
+    },
+  }, route.points, route.reshaped)
+  cache.set(route.points, { count: route.points.length, reshaped: route.reshaped, path })
+  return path
+}
+
+export function pointAt(path: Sample[], d: number): MapPoint {
+  let low = 0, high = path.length - 1
+  if (d <= 0) return path[0]
+  if (d >= path[high].distance) return path[high]
+  while (high - low > 1) {
+    const mid = (low + high) >> 1
+    if (path[mid].distance < d) low = mid
+    else high = mid
+  }
+  const a = path[low], b = path[high], t = (d - a.distance) / (b.distance - a.distance)
+  return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) }
+}
+
 // Place insertion handles on the actual bend, even when the chord lies outside the road.
-export function pathGuide(p: number[], curved: boolean) {
+export function pathGuide(p: number[], curved: boolean, closed = false) {
+  if (closed && p.length >= 6) p = [...p, p[0], p[1]]
   let d = 'M' + p[0] + ' ' + p[1]
   const midpoints: MapPoint[] = []
   if (curved) {
@@ -64,22 +132,14 @@ export function pathGuide(p: number[], curved: boolean) {
 }
 
 // Reuse the same curve for picking and the eraser, which can test one stroke many times.
-const samples = new WeakMap<number[], number[]>()
+const samples = new WeakMap<Sample[], number[]>()
 export function hitPath({ kind, points, reshaped }: MapFeature) {
-  if (!reshaped || (kind !== 'road' && kind !== 'river') || points.length <= 4) return points
-  const cached = samples.get(points)
+  if ((kind !== 'road' && !(kind === 'river' && reshaped)) || points.length <= 4) return points
+  const line = course({ points, reshaped })
+  const cached = samples.get(line)
   if (cached) return cached
-  const path = points.slice(0, 2)
-  routeCubics(points, (ax, ay, bx, by, x, y) => {
-    const x0 = path.at(-2)!, y0 = path.at(-1)!
-    const steps = Math.max(4, Math.ceil(Math.sqrt(Math.hypot(x - x0, y - y))))
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps, u = 1 - t
-      path.push(u ** 3 * x0 + 3 * u * t * (u * ax + t * bx) + t ** 3 * x,
-        u ** 3 * y0 + 3 * u * t * (u * ay + t * by) + t ** 3 * y)
-    }
-  })
-  samples.set(points, path)
+  const path = line.flatMap(p => [p.x, p.y])
+  samples.set(line, path)
   return path
 }
 

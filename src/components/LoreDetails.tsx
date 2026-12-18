@@ -4,7 +4,7 @@ import { abilities } from '../domain/abilities'
 import { MovementFields, SpeedValue } from './MovementFields'
 import { AbilityFields } from './AbilityScores'
 import { useState } from 'react'
-import { parseRaceMeasure, spellComponents, spellTimeUnits, type SpellDuration, type RaceMeasure, type RaceDetails, type SpellDetails } from '../domain/lore'
+import { formatRaceMeasure, parseRaceMeasure, spellComponents, spellTimeUnits, type SpellDuration, type RaceDetails, type SpellDetails } from '../domain/lore'
 import { ImageField } from './ImageField'
 import { SpellComponentIcon } from './SpellComponentIcon'
 
@@ -85,21 +85,16 @@ export function SpellFields({ spell, ability = false }: { spell?: SpellDetails; 
   </>
 }
 
-function formatRaceMeasure(value: string, measure: RaceMeasure, unit: string) {
-  const values = parseRaceMeasure(value, measure)
-  return values?.length ? values.join('–') + ' ' + t(unit) : value
-}
-
 export function MagicDetails({ race }: { race?: RaceDetails }) {
   if (!race) return null
   return <div className="race-detail-sheet" data-illustrated={Boolean(race.image)}>
     {race.image && <figure className="race-detail-art"><img src={race.image} alt={race.name} /></figure>}
     <div className="race-detail-facts">
       {race.speedFeet !== undefined && <section><h3>{t('Скорость')}</h3><p><SpeedValue movement={race} /></p></section>}
-      {raceMeasures.map(([key, label, unit]) => race[key] && (
+      {raceMeasures.map(([key, label]) => race[key] && (
         <section key={key} className={'lore-' + key}>
           <h3>{t(label)}</h3>
-          <p>{formatRaceMeasure(race[key], key, unit)}</p>
+          <p>{formatRaceMeasure(race[key], key)}</p>
         </section>
       ))}
       {race.size && <section><h3>{t('Размер')}</h3><p>{race.size}</p></section>}

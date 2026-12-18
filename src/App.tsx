@@ -6,6 +6,7 @@ import { StatusFilter } from './components/entryMetadata'
 import { TrashIcon } from './components/TrashIcon'
 import { displayCalendarName, displayMonthName, displayWeekdayName, standardYear, validateMonths, validateWeek } from './domain/calendar'
 import { ArchivePage } from './components/ArchivePage'
+import type { LocationLink, LocationLinks } from './domain/locationLinks'
 import { OrganizationsPage } from './components/OrganizationsPage'
 import { CharactersPage } from './components/CharactersPage'
 import { EventsPage } from './components/EventsPage'
@@ -25,7 +26,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
   page: 'timeline' | 'events' | 'characters' | 'organizations' | 'chronicles' | 'lore'
   loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string
   chronicle?: boolean; worldId?: string; onWorldChange?: (id: string) => void
-  embeddedReference?: { timeline: Timeline | null; onCancelCreate?: () => void; navigate: (hash: string) => void; onSave: (timeline: Timeline) => void; startWithBanner?: boolean }
+  embeddedReference?: { timeline: Timeline | null; onCancelCreate?: () => void; navigate: (hash: string) => void; onSave: (timeline: Timeline) => void; startWithBanner?: boolean; locationLinks?: LocationLinks }
   embeddedTimeline?: { create: boolean; onClose: () => void }
 }) {
   const [deleteError, setDeleteError] = useState('')
@@ -236,7 +237,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
     notifyWorldLibrary()
   }
 
-  function saveSelectedContent(update: (timeline: Timeline) => Timeline) {
+  function saveSelectedContent(update: (timeline: Timeline) => Timeline, link?: LocationLink) {
     if (!selected) throw new Error(t('Выберите таймлайн.'))
     const { id } = selected
     const latest = id === referenceId ? { id, timeline: readReference() } : loadTimelines().entries.find((item) => item.id === id)
@@ -246,10 +247,12 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
 
     const timeline = removeMissingLoreLinks(update(latest.timeline))
     try {
-      if (id === referenceId) writeReference(timeline)
+      if (id === referenceId && link && embeddedReference?.locationLinks) embeddedReference.locationLinks.save(timeline, link)
+      else if (id === referenceId) writeReference(timeline)
       else saveTimeline(id, timeline)
     } catch (error) {
       if (error instanceof DOMException) throw new Error(t('Не удалось записать изменения в хранилище браузера.'))
+      if (link && error instanceof Error) throw new Error(t(error.message))
       throw error
     }
     setLibrary((current) => ({
@@ -320,8 +323,8 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
           onCancelCreate={embeddedReference?.onCancelCreate} navigate={embeddedReference?.navigate}
           archive={kind && <ArchivePage embedded timeline={selected.timeline} kind={kind} entryId={entryId}
             onCancelCreate={embeddedReference?.onCancelCreate} navigate={embeddedReference?.navigate}
-            entries={selected.timeline[kind] ?? []}
-            save={(entries) => {
+            entries={selected.timeline[kind] ?? []} mapLocations={embeddedReference?.locationLinks?.index}
+            save={(entries, link) => {
               const ids = new Set(entries.map(({ id }) => id))
               saveSelectedContent((timeline) => ({
                 ...timeline,
@@ -336,7 +339,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
                     ...organization, locationIds: organization.locationIds.filter((id) => ids.has(id)),
                   } : organization),
                 } : {}),
-              }))
+              }), link)
             }} />}
           timeline={selected.timeline} save={(lore, rename) => saveSelectedContent((timeline) => applyLoreRename({
             ...timeline,

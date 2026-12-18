@@ -41,20 +41,14 @@ static class Atlas
                 if (!first)
                 {
                     dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-                    if (!shell.AppActivate(Title)) shell.AppActivate("Atlas");
-                    return 0;
+                    if (shell.AppActivate(Title) || shell.AppActivate("Atlas")) return 0;
+                    // A shortcut click just after the last window closes can race
+                    // the server's grace period for reloading a page.
+                    try { if (!instance.WaitOne(5000)) return 0; }
+                    catch (AbandonedMutexException) { /* The previous launcher exited. */ }
                 }
-                var node = args.Length == 1 ? args[0] : "node.exe";
-                var command = new ProcessStartInfo(node, "desktop.mjs") {
-                    WorkingDirectory = Application.StartupPath, UseShellExecute = false,
-                    CreateNoWindow = true, RedirectStandardError = true, StandardErrorEncoding = Encoding.UTF8
-                };
-                using (var process = Process.Start(command))
-                {
-                    var error = process.StandardError.ReadToEnd();
-                    process.WaitForExit();
-                    if (process.ExitCode != 0) throw new Exception(error);
-                }
+                try { Run(args); }
+                finally { instance.ReleaseMutex(); }
             }
             return 0;
         }
@@ -63,6 +57,21 @@ static class Atlas
             if (args.Length > 0 && args[0] == "--install") Console.Error.WriteLine(e.Message);
             else MessageBox.Show("Не удалось запустить Атлас.\n" + e.Message, Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
+        }
+    }
+
+    static void Run(string[] args)
+    {
+        var node = args.Length == 1 ? args[0] : "node.exe";
+        var command = new ProcessStartInfo(node, "desktop.mjs") {
+            WorkingDirectory = Application.StartupPath, UseShellExecute = false,
+            CreateNoWindow = true, RedirectStandardError = true, StandardErrorEncoding = Encoding.UTF8
+        };
+        using (var process = Process.Start(command))
+        {
+            var error = process.StandardError.ReadToEnd();
+            process.WaitForExit();
+            if (process.ExitCode != 0) throw new Exception(error);
         }
     }
 }

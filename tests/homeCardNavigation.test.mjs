@@ -14,7 +14,7 @@ const timeline = {
   organizations: [{ id: 'order', name: 'Орден', memberIds: [] }],
   events: [{ id: 'festival', title: 'Праздник' }],
   lore: {
-    ...emptyLore, abilities: ['Вспышка'], spells: ['Фаэрбол'], classes: ['Маг'], surnames: ['Север'],
+    ...emptyLore, abilities: ['Вспышка'], spells: ['Фаэрбол'], classes: ['Маг'], surnames: ['Север'], races: ['Эльфы'],
     bestiary: [{ id: 'bird', name: 'Сокол', type: 'Птица', description: '', abilities: {} }],
     cultures: [{ id: 'folk', name: 'Жители гор', fields: ['', '', '', ''], links: [] }],
     backgrounds: [{ id: 'sage', name: 'Мудрец', description: 'Хранитель знаний', image: '' }],

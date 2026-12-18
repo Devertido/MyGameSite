@@ -34,7 +34,7 @@ function world(storage) {
     organizations: [{ id: 'a', name: 'Дозор', type: 'Орден', startYear: 1, memberIds: ['a'], locationIds: ['a'] }],
     events: [{ id: 'a', year: 2, title: 'Встреча', description: '', characterIds: ['a'] }],
     lore: {
-      ...emptyLore, classes: ['Маг'], spells: ['Свет'], abilities: ['Свет'], surnames: ['Север'],
+      ...emptyLore, classes: ['Маг'], spells: ['Свет'], abilities: ['Свет'], surnames: ['Север'], races: ['Свет'],
       backgrounds: [{ id: 'a', name: 'Скиталец', description: '', image: '' }],
       cultures: [{ id: 'a', name: 'Народ', fields: ['', '', '', ''], links: [] }],
       bestiary: [{ id: 'a', name: 'Волк', type: 'Зверь', description: '', image: '', abilities: {} }],

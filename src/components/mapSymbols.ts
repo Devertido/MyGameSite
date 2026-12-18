@@ -1,9 +1,11 @@
-import { isStamp, type MapFeature, type MapStyle, type MountainKind } from '../domain/cartographer.ts'
+import { isStamp, type MapFeature, type MapStyle, type MountainKind, type PlacePart } from '../domain/cartographer.ts'
 import { drawStamp } from './mapStamps.ts'
 import { type ArtContext as Context, type Ink, inks, shape, ellipse } from './mapArt.ts'
 import { drawRidge } from './mapRidges.ts'
-import { routeCubics } from '../domain/mapPaths.ts'
+import { drawForest, type ForestTerrain } from './mapForests.ts'
+import { profileRivers, riverPath } from '../domain/mapRivers.ts'
 import { drawBuilding } from './mapBuildings.ts'
+import { drawDeck, drawRoad } from './mapRoadArt.ts'
 
 function peak(ctx: Context, ink: Ink) {
   shape(ctx, 'M-44 30L-32 16 -21 1 -16 -1 -8 -19 0 -42 8 -26 14 -20 22 -2 28 1 36 18 46 29 24 27 14 31 4 27 -6 32 -18 26 -27 30Z',
@@ -64,107 +66,46 @@ function volcano(ctx: Context, ink: Ink, main: boolean) {
 
 const peaks: Record<MountainKind, (ctx: Context, ink: Ink, main: boolean) => void> = { snow: peak, crags, green, mesa, volcano }
 
-function tree(ctx: Context, ink: Ink) {
-  shape(ctx, 'M-6 22L-6 37 5 37 5 20Z', ink.outline)
-  shape(ctx, 'M0 -47L-12 -21 -7 -22 -19 -4 -12 -6 -25 13 -17 11 -30 25 -12 23 1 29 27 25 17 12 24 14 12 -6 18 -4 7 -22 12 -20Z',
-    ink.evergreen, ink.outline, 2.6)
-  shape(ctx, 'M-1 -43L-10 -23 -4 -24 -15 -7 -9 -9 -20 10 -14 7 -25 22 -11 19 -5 22 4 17 -2 9 6 9 0 -5 5 -4 0 -20 3 -16Z', ink.pine)
-  shape(ctx, 'M0 -41L-9 -24 -3 -27 -15 -9 -6 -15 -18 7 -7 -2 -9 5 -21 19 -10 15 -3 9 -6 9 -2 -3 -5 -2 0 -19 -3 -17Z', ink.needles)
+function river(ctx: Context, ink: Ink, feature: MapFeature, terrain?: ForestTerrain) {
+  if (feature.points.length < 4) return
+  const route = feature.riverWidths ? feature : profileRivers([feature], terrain ?? { width: 1, height: 1 }, terrain?.water)[0]
+  shape(ctx, riverPath(route), ink.river)
+  shape(ctx, riverPath(route, .69), ink.water)
 }
 
-function stamp(ctx: Context, ink: Ink, feature: MapFeature, x: number, y: number, index: number) {
-  const mountain = feature.kind === 'mountain'
-  let seed = Math.imul(feature.id + 11, 73856093) ^ Math.imul(index + 7, 19349663)
-  function random() {
-    seed = Math.imul(seed, 1664525) + 1013904223 | 0
-    return (seed >>> 0) / 4294967296
+export function drawParts(ctx: Context, parts: PlacePart[], x: number, y: number, size: number, style: MapStyle, images?: Map<string, ImageBitmap>) {
+  for (const part of parts) {
+    drawFeature(ctx, { kind: 'stamp', id: 0, stamp: part.stamp, size: part.size * size / 100,
+      points: [x + (part.x - 50) * size / 100, y + (part.y - 50) * size / 100] }, style, images)
   }
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.scale(feature.size / 100, feature.size / 100)
-  if (index) ctx.translate(random() * 12 - 6, random() * 20 - 10)
-  ellipse(ctx, 0, mountain ? 26 : 10, 47, mountain ? 11 : 27, '#2c230f38')
-  if (mountain) {
-    peaks[feature.mountain ?? 'snow'](ctx, ink, true)
-  } else {
-    for (let row = 0; row < 3; row++) {
-      const count = row === 1 ? 4 : (random() < .5 ? 2 : 3)
-      for (let col = 0; col < count; col++) {
-        ctx.save()
-        ctx.translate((col - (count - 1) / 2) * 21 + random() * 10 - 5, row * 18 - 22 + random() * 12)
-        const size = .32 + random() * .27
-        ctx.scale(size * (1 + random() * .33), size)
-        tree(ctx, ink)
-        ctx.restore()
-      }
-    }
-  }
-  ctx.restore()
 }
 
-type RoutePen = Pick<CanvasRenderingContext2D, 'beginPath' | 'moveTo' | 'quadraticCurveTo' | 'lineTo' | 'bezierCurveTo'>
-
-export function traceRoute(ctx: RoutePen, p: number[], reshaped = false) {
-  ctx.beginPath()
-  ctx.moveTo(p[0], p[1])
-  if (reshaped) return routeCubics(p, (a, b, c, d, x, y) => ctx.bezierCurveTo(a, b, c, d, x, y))
-  for (let i = 2; i + 3 < p.length; i += 2) {
-    ctx.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2)
-  }
-  ctx.lineTo(p[p.length - 2], p[p.length - 1])
-}
-
-function route(ctx: Context, ink: Ink, { kind, points: p, size, reshaped }: MapFeature) {
-  const river = kind === 'river'
-  let d = ''
-  if ('path' in ctx) traceRoute({
-    beginPath() {},
-    moveTo(x, y) { d = 'M' + x + ',' + y },
-    quadraticCurveTo(x, y, a, b) { d += 'Q' + x + ',' + y + ' ' + a + ',' + b },
-    bezierCurveTo(a, b, c, e, x, y) { d += 'C' + [a, b, c, e, x, y].join(' ') },
-    lineTo(x, y) { d += 'L' + x + ',' + y },
-  }, p, reshaped)
-  else traceRoute(ctx, p, reshaped)
-  function stroke(color: string, width: number) {
-    if ('path' in ctx) return ctx.path(d, '', color, size * width)
-    ctx.lineWidth = size * width
-    ctx.strokeStyle = color
-    ctx.stroke()
-  }
-  stroke(river ? ink.river : ink.road, 1)
-  stroke(river ? ink.water : ink.sand, .68)
-  if (!river) ctx.setLineDash([size * 1.25, size * .88])
-  stroke(river ? '#ffffff75' : ink.road, river ? .15 : .29)
-}
-
-export function drawFeature(ctx: Context, feature: MapFeature, style: MapStyle, images?: Map<string, ImageBitmap>) {
+export function drawFeature(ctx: Context, feature: MapFeature, style: MapStyle, images?: Map<string, ImageBitmap>, terrain?: ForestTerrain) {
+  if (feature.kind === 'forest' && terrain) return drawForest(ctx, feature, style, terrain)
   const { kind, points: p, size } = feature
   const ink = inks[style]
   ctx.save()
   if ('lineJoin' in ctx) ctx.lineJoin = ctx.lineCap = 'round'
-  if (isStamp(kind)) {
+  if (kind === 'road') {
+    if (p.length >= 4) drawRoad(ctx, feature, ink)
+  } else if (feature.crossing) {
+    drawDeck(ctx, p, size, feature.design ?? 'timber')
+  } else if (isStamp(kind)) {
     ctx.translate(p[0], p[1])
     ctx.scale(size / 100, size / 100)
     ctx.rotate((feature.angle ?? 0) * Math.PI / 180)
     if (kind === 'stamp') drawStamp(ctx, ink, feature.stamp!, images?.get(feature.stamp!))
+    else if (kind === 'bridge' && feature.design && feature.design !== 'timber') drawDeck(ctx, [-47, 0, 47, 0], 27, feature.design)
     else drawBuilding(ctx, kind, ink)
-  } else if (kind === 'road' || kind === 'river') {
-    route(ctx, ink, feature)
+  } else if (kind === 'river') {
+    river(ctx, ink, feature, terrain)
   } else if (kind === 'mountain') {
-    if (!drawRidge(ctx, ink, feature, peaks[feature.mountain ?? 'snow'])) stamp(ctx, ink, feature, p[0], p[1], 0)
-  } else {
-    // Space symbols by distance along the stroke, independent of pointer sampling rate.
-    const gap = size * .58
-    let remaining = gap, count = 1
-    stamp(ctx, ink, feature, p[0], p[1], 0)
-    for (let i = 2; i < p.length; i += 2) {
-      const x = p[i - 2], y = p[i - 1], dx = p[i] - x, dy = p[i + 1] - y
-      const distance = Math.hypot(dx, dy)
-      while (remaining <= distance) {
-        stamp(ctx, ink, feature, x + dx * remaining / distance, y + dy * remaining / distance, count++)
-        remaining += gap
-      }
-      remaining -= distance
+    const drawPeak = peaks[feature.mountain ?? 'snow']
+    if (!drawRidge(ctx, ink, feature, drawPeak)) {
+      ctx.translate(p[0], p[1])
+      ctx.scale(size / 100, size / 100)
+      ellipse(ctx, 0, 26, 47, 11, '#2c230f38')
+      drawPeak(ctx, ink, true)
     }
   }
   ctx.restore()

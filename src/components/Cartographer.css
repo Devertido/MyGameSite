@@ -83,6 +83,22 @@
 .cartographer-viewport:focus-visible { box-shadow: inset 0 0 0 1px var(--gold); }
 .cartographer-viewport[data-mode=pan] { cursor: grab; }
 .cartographer-viewport[data-mode=pan]:active { cursor: grabbing; }
+.cartographer[data-viewing=true] .cartographer-viewport { left: 0; }
+.cartographer[data-viewing=true] .cartographer-sheet button[data-place] { cursor: pointer; }
+.cartographer[data-viewing=true] .cartographer-sheet button[data-place]:hover { filter: drop-shadow(0 0 5px #ffce69); }
+.map-view-title { margin-left: auto; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.map-view-info {
+  position: absolute; bottom: 16px; left: 16px; width: min(300px, calc(100% - 32px)); padding: 14px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 9px; overflow-wrap: anywhere;
+  box-shadow: 0 5px 20px #0005;
+}
+.map-view-info > button { float: right; }
+.map-view-info h3 { margin: 6px 0; font: bold 20px Georgia, serif; color: var(--gold); }
+.map-view-info small, .map-view-info p { margin: 0; color: var(--muted); }
+.map-link-card label { display: grid; min-width: 0; gap: 6px; padding: 6px; }
+.map-link-card label select { min-width: 0; width: min(360px, 60cqw); text-overflow: ellipsis; }
+.cartographer .cartographer-picked[role=group] { flex-wrap: wrap; justify-content: center; }
+.cartographer-bar { overflow-x: auto; scrollbar-width: thin; }
 .cartographer-viewport[data-mode=paint] canvas { cursor: crosshair; }
 .cartographer-viewport[data-mode=blocked] canvas { cursor: not-allowed; }
 .cartographer-sheet {
@@ -94,7 +110,6 @@
 .cartographer-sheet canvas, .cartographer-sheet svg.cartographer-symbols { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .cartographer-bar .cartographer-svg { border-color: var(--border); color: var(--gold); padding-inline: 7px; }
 .cartographer-ghost { position: absolute; opacity: .76; pointer-events: none; }
-.cartographer-ghost :is(img,.map-stamp-art) { width: 100%; height: 100%; object-fit: contain; }
 .cartographer-preview, .cartographer-brush, .cartographer-symbols, .cartographer-selection { pointer-events: none; }
 .cartographer-selection {
   position: absolute;
@@ -104,6 +119,8 @@
 }
 .cartographer-viewport[data-mode=select] canvas { cursor: default; }
 .cartographer-viewport[data-mode=select]:active canvas { cursor: move; }
+.cartographer-viewport[data-mode=region] canvas { cursor: grab; }
+.cartographer-viewport[data-mode=region]:active canvas { cursor: grabbing; }
 .cartographer-sheet svg.cartographer-path {
   pointer-events: none;
   position: absolute;
@@ -171,21 +188,63 @@
   cursor: grab;
   filter: drop-shadow(0 1px 2px #0008);
 }
-.cartographer-sheet [data-place] svg { width: 26px; height: 26px; fill: #793720; stroke: #ffebbb; }
-.cartographer-sheet [data-place][aria-pressed=true] svg { fill: #b54f27; stroke: white; }
-.cartographer-sheet [data-place] span {
+.cartographer .cartographer-sheet button[data-place] { min-width: 0; min-height: 0; }
+.cartographer-sheet button[data-place]::after {
+  content: '';
   position: absolute;
-  bottom: 90%;
-  max-width: 180px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  padding: 3px 7px;
-  border-radius: 4px;
-  background: #14241ee0;
-  font: bold 15px Georgia, serif;
+  width: max(100%, 18px);
+  height: max(100%, 18px);
 }
-.cartographer-tools, .cartographer-picked, .cartographer-error, .cartographer-buildings {
+.cartographer-sheet [data-place][aria-pressed=true] { outline: 2px dashed var(--gold); outline-offset: 3px; }
+.cartographer-sheet button[data-place-resize] {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  transform: translate(-30%, -30%);
+  border-radius: 4px;
+  border: 2px solid #17332b;
+  box-shadow: 0 0 0 1px #fff5cb;
+  background: repeating-linear-gradient(135deg, #ffdf93 0 3px, #84622c 3px 4px);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.cartographer-sheet button[data-place-resize]:hover { filter: brightness(1.2); }
+.map-place-actions output { white-space: nowrap; color: var(--gold); font-size: 13px; }
+.cartographer .map-place-actions { width: max-content; }
+.cartographer-sheet svg.map-location-icon { width: 100%; height: 100%; overflow: visible; }
+.cartographer .map-picker-location { width: min(408px, calc(100% - 78px)); }
+.map-picker-location label { display: grid; gap: 5px; color: var(--gold); }
+.map-picker-location header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-picker-location > * { flex-shrink: 0; }
+.map-picker-location input[type=range] { accent-color: var(--gold); }
+.map-pin-options { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.map-pin-options label { flex: 1 1 155px; min-width: 0; }
+.map-pin-options input { width: 100%; min-width: 0; }
+.map-pin-options button { border-color: var(--border); }
+.map-pin-options button[aria-pressed=true] { border-color: var(--gold); background: #ffdb9421; color: var(--gold); }
+.cartographer .map-pin-icon { stroke: none; filter: drop-shadow(0 0 1px #fff9); }
+.map-pin-options .map-pin-icon { width: 26px; height: 26px; }
+.map-icon-builder { display: grid; grid-template-columns: 53% minmax(0,1fr); gap: 10px; align-items: center; }
+.map-icon-stage {
+  position: relative; aspect-ratio: 1; background: radial-gradient(#f8edc7,#dfc994);
+  border: 1px solid var(--gold); border-radius: 6px; overflow: hidden;
+}
+.cartographer .map-icon-stage button {
+  position: absolute; transform: translate(-50%,-50%); aspect-ratio: 1; padding: 0;
+  background: transparent; border: 0; cursor: grab; touch-action: none;
+}
+.cartographer .map-icon-stage button[aria-pressed=true] { outline: 1px dashed #164639; outline-offset: -2px; background: #e5ffff28; }
+.map-icon-stage :is(svg,img) { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.map-icon-controls { display: grid; gap: 8px; min-width: 0; }
+.map-icon-controls :is(select,input) { width: 100%; min-width: 0; }
+.map-icon-controls button { border-color: var(--border); font-size: 12px; }
+.map-picker-location:has(.map-icon-builder) .map-catalog { min-height: 125px; }
+.map-picker-location .map-catalog { flex-shrink: 1; }
+.map-picker-location button.map-wide { color: #142d25; background: var(--gold); font-weight: 600; }
+.cartographer-tools, .cartographer-picked, .cartographer-error {
   position: absolute;
   display: flex;
   align-items: center;
@@ -217,44 +276,6 @@
   border-top: 1px solid var(--border);
 }
 .cartographer-tools svg { width: 22px; height: 22px; }
-.cartographer-buildings {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  top: clamp(12px, 15%, 140px);
-  left: 66px;
-  width: min(232px, calc(100% - 78px));
-  max-height: calc(85% - 14px);
-  padding: 6px 12px 12px;
-  overflow: auto;
-  scrollbar-width: thin;
-  z-index: 1;
-}
-.cartographer-buildings > div {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--gold);
-  font: 18px Georgia, serif;
-}
-.cartographer-buildings > button {
-  flex-direction: column;
-  border-color: var(--border);
-  padding: 6px;
-  gap: 4px;
-  font-size: 13px;
-}
-.cartographer-buildings .map-stamp-art {
-  display: block;
-  width: 100%;
-  height: 72px;
-  object-fit: contain;
-  border-radius: 4px;
-  background: radial-gradient(ellipse, #f8ebc9, #d9c29a);
-}
-.cartographer-buildings > button:last-child { grid-column: 1 / -1; flex-direction: row; gap: 12px; }
-.cartographer-buildings > button:last-child .map-stamp-art { width: 84px; height: 44px; object-fit: cover; }
 .cartographer-picked, .cartographer-error { bottom: 12px; left: 50%; transform: translateX(-50%); max-width: 95%; }
 .cartographer-picked button:first-child { min-width: 0; }
 .cartographer-picked span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -262,7 +283,14 @@
 .cartographer-picked[role=group] output { font-size: 13px; color: #fff5dc; }
 .cartographer-picked[role=group] select { min-width: 0; padding-inline: 4px; text-overflow: ellipsis; }
 .cartographer-picked[role=group] button { font-size: 18px; }
+.cartographer .map-road-type { display: grid; gap: 5px; margin: 8px 0; color: var(--gold); }
+.cartographer .map-road-type select { width: 100%; }
+.cartographer .cartographer-picked.map-road-range { flex-wrap: wrap; gap: 10px; justify-content: center; padding: 10px; }
+.cartographer .map-road-range label { display: grid; font-size: 13px; gap: 4px; text-align: center; }
+.cartographer .map-road-range input { accent-color: var(--gold); width: min(135px, 29vw); }
+.cartographer .cartographer-picked.map-road-range button { font-size: 14px; padding: 6px 10px; }
 .cartographer-error { background: #692f27; padding-left: 12px; width: max-content; z-index: 3; }
+.cartographer-picked ~ .cartographer-error { bottom: auto; top: 12px; }
 
 .cartographer-options {
   grid-area: 2 / 2 / 4;
@@ -277,6 +305,7 @@
 }
 .cartographer-options :is(h2, h3) { margin: 0; font: bold 16px/1.2 Georgia, serif; overflow-wrap: anywhere; color: #f8e6bc; }
 .cartographer-options h2 { font-size: 19px; margin-bottom: 12px; }
+.cartographer-options .cartographer-scope { display: block; width: 100%; margin-bottom: 12px; }
 .cartographer-options .cartographer-navigator {
   position: relative;
   display: block;
@@ -339,10 +368,11 @@
   .cartographer-tools button:nth-child(3), .cartographer-tools button:nth-child(5) { margin: 0; }
   .cartographer-tools button:is(:nth-child(3),:nth-child(5))::before { display: none; }
   .cartographer-tools svg { width: 19px; height: 19px; }
-  .cartographer-buildings { left: 50%; top: 55px; transform: translateX(-50%); max-height: calc(100% - 64px); width: min(232px, 94%); }
   .cartographer-picked[role=group] { width: max-content; }
 }
 @container (max-width: 355px) {
+  .cartographer .map-place-actions { flex-wrap: wrap; justify-content: center; }
+  .cartographer .map-place-actions button:first-child { flex-basis: 100%; }
   .cartographer-tools { gap: 1px; }
   .cartographer-bar select { font-size: 12px; padding-inline: 1px; }
   .cartographer-bar select:first-of-type { flex: 1.5; }

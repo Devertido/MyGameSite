@@ -80,15 +80,14 @@
 }
 .atlas-home :where(svg:not(.wall-grid, .wall-layer)) { width: 20px; height: 20px; flex: none; }
 .atlas-home-star { display: grid; place-items: center; }
-.atlas-home-star svg { animation: atlas-home-star-turn 1s linear infinite; }
-@keyframes atlas-home-star-turn { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .atlas-home-star svg { animation: none; }
-}
 .atlas-home-version {
   margin-inline-start: auto;
   color: var(--home-muted);
   font-variant-numeric: tabular-nums;
+}
+@media (max-width: 420px) {
+  .atlas-home-bar { gap: 6px; padding-inline: 6px; }
+  .atlas-home-bar h1 { gap: 4px; }
 }
 .atlas-home-settings {
   display: grid;

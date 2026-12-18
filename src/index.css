@@ -1670,14 +1670,6 @@ button.house-tree-add[data-relation='spouse'] {
   margin-block: 0 0.65rem;
 }
 
-.location-map-generator {
-  display: flex;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 0.65rem;
-  margin-block: 0.75rem;
-}
-
 .location-map-preview .atlas-entry-image,
 .location-map-image {
   display: block;
@@ -1777,10 +1769,6 @@ button.house-tree-add[data-relation='spouse'] {
 .character-items small {
   display: block;
   margin-top: 0.15rem;
-}
-
-.location-map-generator input.location-map-seed {
-  width: 12ch;
 }
 
 .timeline-location-map figcaption,

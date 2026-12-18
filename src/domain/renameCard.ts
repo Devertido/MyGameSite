@@ -36,14 +36,14 @@ export function renameReferenceCard(timeline: Timeline, card: ReferenceCard, tit
   if (type === 'creature') return { ...next, lore: { ...lore, bestiary: lore.bestiary?.map(renameById) } }
   if (type === 'culture') return { ...next, lore: { ...lore, cultures: lore.cultures.map(renameById) } }
 
-  // These four sections use the name itself as a primary key.
+  // These sections use the name itself as a primary key.
   const kind = cardSections[type]
   if (lore[kind]?.some(value => value !== id && value.toLocaleLowerCase('ru') === name.toLocaleLowerCase('ru'))) {
     throw new Error('Такое значение уже есть в справочнике.')
   }
   const keyed = rememberCardNames(timeline, kind, id, [id], name, name)
   const renamed = applyLoreRename(keyed, createLoreRename(kind, id, name))
-  if (type === 'class') return renamed
+  if (type === 'class' || type === 'race') return renamed
 
   const replace = (value: string) => value === id ? name : value
   const renameDetail = <T extends { name: string }>(entry: T) => entry.name === id ? { ...entry, name } : entry

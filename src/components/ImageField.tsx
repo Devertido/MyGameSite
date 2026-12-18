@@ -2,21 +2,19 @@ import type { LocationMapPlan } from '../domain/locationMapPlan'
 import { t } from '../i18n.ts'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { LocationMapEditor, type MapLocationLink } from './LocationMapEditor'
-import { LocationMapGenerator } from './LocationMapGenerator'
 import { prepareImage } from './prepareImage'
 import { PowerIconPicker } from './PowerIconPicker'
 
-export function ImageField({ name, label, initial, iconLibrary, allowGif = false, largeIllustration = false, generateMap = false, initialMapPlan, mapLocations = [] }: {
+export function ImageField({ name, label, initial, iconLibrary, allowGif = false, largeIllustration = false, initialMapPlan, mapLocations = [] }: {
   iconLibrary?: 'spell' | 'ability'
-  name: string; label: string; initial?: string; allowGif?: boolean; largeIllustration?: boolean; generateMap?: boolean; initialMapPlan?: LocationMapPlan; mapLocations?: MapLocationLink[]
+  name: string; label: string; initial?: string; allowGif?: boolean; largeIllustration?: boolean; initialMapPlan?: LocationMapPlan; mapLocations?: MapLocationLink[]
 }) {
   const [image, setImage] = useState(initial ?? '')
   const [mapPlan, setMapPlan] = useState(initialMapPlan)
   const [error, setError] = useState('')
   const revision = useRef(0)
-  const [mapRevision, setMapRevision] = useState(0)
 
-  function acceptGeneratedMap(map: string, plan: LocationMapPlan) {
+  function updateMap(map: string, plan: LocationMapPlan) {
     revision.current++
     setImage(map)
     setMapPlan(plan)
@@ -70,17 +68,13 @@ export function ImageField({ name, label, initial, iconLibrary, allowGif = false
         setError('')
       }} />}
       <label>{t("Выбрать файл ")}<input type="file" accept={allowGif ? "image/png,image/jpeg,image/webp,image/gif,.gif" : "image/png,image/jpeg,image/webp"} onChange={choose} /></label>
-      {generateMap && <LocationMapGenerator initial={initialMapPlan} onGenerate={(map, plan) => {
-        acceptGeneratedMap(map, plan)
-        setMapRevision((current) => current + 1)
-      }} />}
-      {generateMap && mapPlan?.geometry && image && <LocationMapEditor key={mapRevision} plan={mapPlan}
-        image={image} locations={mapLocations} onChange={acceptGeneratedMap} />}
+      {mapPlan?.geometry && image && <LocationMapEditor plan={mapPlan}
+        image={image} locations={mapLocations} onChange={updateMap} />}
       {allowGif && <small>{t(" GIF до 650 КБ")}</small>}
       <input type="hidden" name={name} value={image} />
-      {generateMap && mapPlan && <input type="hidden" name="mapPlan" value={JSON.stringify(mapPlan)} />}
+      {mapPlan && <input type="hidden" name="mapPlan" value={JSON.stringify(mapPlan)} />}
       {image && (
-        <div className={generateMap ? "image-preview location-map-preview" : "image-preview"}>
+        <div className={name === 'mapImage' ? 'image-preview location-map-preview' : 'image-preview'}>
           <img className="atlas-entry-image" src={image} alt={t("Предпросмотр")} />
           <button className="form-icon-button form-icon-remove image-remove" type="button" aria-label={t("Убрать изображение")} title={t("Убрать изображение")}
             onClick={() => { revision.current++; setImage(''); setMapPlan(undefined); setError('') }}>×</button>

@@ -7,11 +7,16 @@ export const biomes = [
 export type Biome = typeof biomes[number][0]
 export const emblems = ['star', 'oak', 'crown', 'sun', 'moon', 'peaks', 'tower', 'wave'] as const
 export type Emblem = typeof emblems[number]
-export type Region = { kind: 'region'; key: string; name: string; color: string; crest: Emblem; parent: string }
+export type Region = { kind: 'region'; key: string; name: string; color: string; crest: Emblem; parent: string
+  fontSize?: number; showShield?: boolean; organization?: string; localCrest?: boolean; province?: boolean }
+export function isProvince(region: Region) {
+  return Boolean(region.parent || region.province)
+}
+export type RegionFill = { color: string; owner?: string }
 export type MapAsset = { id: string; name: string; src: string }
 export type AreaStroke = { size: number; points: number[] } & (
   | { kind: 'biome'; biome: Biome | '' }
-  | { kind: 'territory'; region: string; outline?: boolean }
+  | { kind: 'territory'; region: string; outline?: boolean; layer?: 'borders' | 'provinces' }
 )
 export type RegionEdit = Region | { kind: 'retire'; key: string }
 

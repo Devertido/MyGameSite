@@ -20,8 +20,7 @@
   padding: 12px 0;
   color: #594329;
 }
-.cabinet-home :is(.location-map-zoom-controls, .location-map-editor-actions) button,
-.cabinet-home .location-map-generator > button {
+.cabinet-home :is(.location-map-zoom-controls, .location-map-editor-actions) button {
   padding: 7px 12px;
   color: #fff0cc;
   background: linear-gradient(#31503b,#1d3829);
@@ -30,12 +29,9 @@
   font: .9rem/1.3 Georgia,serif;
 }
 .cabinet-home .location-map-editor > summary { padding: 11px 14px; color: #36513c; border-block: 1px solid #ac8d5955; background: #dec79f33; font: bold 1rem Georgia,serif; cursor: pointer; }
-.cabinet-home .location-map-generator { padding: 16px; border: 1px solid #af8e5b77; border-radius: 5px 1px; background: #ead3a835; }
-.cabinet-home .location-map-generator label { min-width: 0; }
 .cabinet-home .location-map-zoom-sheet > img { display: block; width: 100%; height: auto; }
 .cabinet-home .location-map-pin { max-width: 180px; padding: 4px 9px; border: 1px solid #927449; border-radius: 3px 1px; background: #f0dfbce8; color: #51311f; font: .8rem/1.25 Georgia,serif; box-shadow: 0 2px 4px #2e190d33; overflow-wrap: anywhere; }
 .cabinet-home .creation-dialog.creation-dialog-wide { width: min(1440px, calc(100vw - 32px)); }
 @media(max-width:760px) {
   .cabinet-home .creation-dialog.creation-dialog-wide { width: calc(100vw - 16px); }
-  .cabinet-home .location-map-generator { padding: 10px; }
 }
