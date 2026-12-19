@@ -10,6 +10,7 @@ export type Biome = typeof biomes[number][0]
 export const emblems = ['star', 'oak', 'crown', 'sun', 'moon', 'peaks', 'tower', 'wave'] as const
 export type Emblem = typeof emblems[number]
 export type Region = { kind: 'region'; key: string; name: string; color: string; crest: Emblem; parent: string
+  cultureId?: string; faithId?: string
   labelAngle?: number; labelBend?: number; labelSpan?: number
   trade?: Trade
   fontSize?: number; showShield?: boolean; organization?: string; localCrest?: boolean; province?: boolean }

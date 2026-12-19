@@ -1,5 +1,7 @@
 import { mapFeatures, type MapFeature, type MapSize, type MapStyle, type Place, type WorldMap } from '../domain/cartographer.ts'
 import { paintCoast } from '../domain/mapCoast.ts'
+import { heightSize } from '../domain/mapHeight.ts'
+import { paintHeightCoast, reliefPainter } from './mapRelief.ts'
 import { drawGroundCover } from './mapGroundCover.ts'
 import type { ForestTerrain } from './mapForests.ts'
 import { drawFeature, drawParts } from './mapSymbols.ts'
@@ -8,6 +10,7 @@ import { roadLayers, withBridges } from '../domain/mapRoads.ts'
 import { drawLocationPin, drawStroke, inkText, type Context, type ArtContext } from './mapArt.ts'
 import { landscape } from './mapLandscape.ts'
 import { drawRegionLabels } from './mapHeraldry.ts'
+import { drawOverlay } from './mapOverlay.ts'
 import { mapLabels, visibleLabels } from '../domain/mapLabels.ts'
 import { drawMapLabels } from './mapLettering.ts'
 import { loadAssets } from './mapStamps.ts'
@@ -22,9 +25,7 @@ export const palettes = {
 
 // Stable, multi-scale noise in map coordinates. Export and preview share the same coastline.
 export function mapTexture(map: MapSize, output?: MapSize) {
-  const scale = Math.min(1, 1600 / Math.max(map.width, map.height))
-  const width = output?.width ?? Math.round(map.width * scale)
-  const height = output?.height ?? Math.round(map.height * scale)
+  const { width, height } = output ?? heightSize(map)
   // Cache the entire interactive preview. Use a fixed scratch space for full-size PNGs.
   const rows = output ? Math.min(height, Math.floor(2 ** 21 / width)) : height
   const unit = Math.min(width, height) / 1000
@@ -161,6 +162,7 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
     for (let i = 0; i < map.cursor; i++) {
       const edit = map.edits[i]
       if (edit.kind === 'islands') islands(ctx, map.width, map.height)
+      if (edit.kind === 'heightmap' && edit.coast && firstFine < 0) firstFine = i
       if (edit.kind === 'land' || edit.kind === 'water') {
         if (edit.size < fineSize) {
           if (firstFine === -1) firstFine = i
@@ -193,6 +195,7 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
     ctx.scale(width / map.width, height / map.height)
     for (let i = firstFine; i < map.cursor; i++) {
       const edit = map.edits[i]
+      if (edit.kind === 'heightmap' && edit.coast) paintHeightCoast(ctx, map, edit.coast)
       if (edit.kind !== 'land' && edit.kind !== 'water') continue
       ctx.globalCompositeOperation = base >= 0 || edit.size < fineSize ? 'source-over' : 'destination-out'
       ctx.fillStyle = ctx.strokeStyle = edit.kind === 'land' ? 'white' : 'black'
@@ -208,6 +211,7 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
   }
   const rivers = mapFeatures(map).filter(f => f.kind === 'river' && f.id !== skipRiver)
   const ground = landscape(map, texture, land, rivers)
+  const relief = reliefPainter(map, width, height)
   const colors = shoreColors(map.style)
   const streamColors = rivers.length ? shoreColors(map.style, false) : colors
   const distanceScale = 2 / (3 * unit)
@@ -259,6 +263,7 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
         }
       }
       if (compose && !channel) compose(pixels, j, i, (shore + (d - shore) * mix) / 2, grain, mix)
+      if (relief && land[i] && !channel && d > 2) relief(pixels, j, i)
     }
     ctx.putImageData(image, 0, top)
   }
@@ -345,6 +350,7 @@ export async function mapPng(canvas: HTMLCanvasElement | OffscreenCanvas, map: W
       drawObjects(ctx, withBridges(map, mapFeatures(map), ground), map, assets, terrain)
       drawRegionLabels(ctx, map, labels, assets)
       drawMapLabels(ctx, map, visibleLabels(mapLabels(map)), routes)
+      drawOverlay(ctx, map)
       drawPlaces(ctx, map, places, assets)
     } finally { assets.forEach(bitmap => bitmap.close()) }
   }

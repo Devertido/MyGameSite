@@ -18,7 +18,7 @@ export function RaceCard({ lore, name, population, controls, titleId }: {
     style={{ '--item-accent': '#f4d28d' } as CSSProperties}>
     <h2 id={titleId}>{name}</h2>
     <WorldCount count={population} />
-    {race && <MagicDetails race={race} />}
+    {race && <MagicDetails race={race} cultures={lore.cultures} />}
     {description && <p><WikiText text={description} /></p>}
     {race && <AppliedAbilities effects={appliedAbilityEffects(lore, undefined, undefined, race)} showStats />}
     {!!race?.spellNames?.length && <section><h3>{t('Заклинания')}</h3>

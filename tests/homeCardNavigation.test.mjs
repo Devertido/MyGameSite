@@ -18,6 +18,7 @@ const timeline = {
     ...emptyLore, abilities: ['Вспышка'], spells: ['Фаэрбол'], classes: ['Маг'], surnames: ['Север'], races: ['Эльфы'],
     bestiary: [{ id: 'bird', name: 'Сокол', type: 'Птица', description: '', abilities: {} }],
     cultures: [{ id: 'folk', name: 'Жители гор', fields: ['', '', '', ''], links: [] }],
+    faiths: [{ id: 'sun', name: 'Путь солнца', fields: ['', '', '', ''], links: [] }],
     backgrounds: [{ id: 'sage', name: 'Мудрец', description: 'Хранитель знаний', image: '' }],
   },
 }

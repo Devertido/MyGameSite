@@ -3,7 +3,11 @@ import { applyLabelEdit, emptyLabels, isLabelEdit, type LabelEdit } from './mapL
 import { course, hitPath, ridgeWidthAt } from './mapPaths.ts'
 import { projectRiver } from './mapRivers.ts'
 import { validCoastline, type Coastline } from './mapCoast.ts'
+import { validHeightEdit, type HeightEdit } from './mapHeight.ts'
 import { validTrade } from './trade.ts'
+import { datePoliticalEdit, politicalEdits, validationOrder, type MapView } from './mapHistory.ts'
+import type { TerritorialEvent } from './territorialEvents.ts'
+import { applyRelation, mapThemes, removeRelations, type MapAgreement, type MapTheme, type Relation } from './mapRelations.ts'
 
 export const mapStyles = [['atlas', 'Атлас'], ['paper', 'Пергамент'], ['frost', 'Иней']] as const
 export const buildingTools = [
@@ -32,12 +36,12 @@ export type BridgeType = typeof bridgeTypes[number][0]
 export type Paving = { kind: 'paving'; target: number; from: number; to: number; surface: RoadType }
 type BridgeChange = { kind: 'bridgeStyle'; target: number; at: number; design: BridgeType | 'none' | 'reset'; scale?: number }
 export const featureLayers = { stamp: true, biomes: true, vegetation: true, structures: true, bridge: true, road: true, forest: true, mountain: true, river: true,
-  borders: true, provinces: true }
+  borders: true, provinces: true, relief: true }
 export const mapLayers = [
   ['places', 'Локации'], ['stamp', 'Объекты библиотеки'], ['structures', 'Строения'], ['bridge', 'Мосты'], ['road', 'Дороги'],
   ['forest', 'Леса'], ['mountain', 'Горные хребты'], ['river', 'Реки'],
   ['borders', 'Границы'], ['provinces', 'Провинции'],
-  ['vegetation', 'Низкая растительность'], ['biomes', 'Покрытие биомов'], ['grid', 'Сетка'], ['coast', 'Береговая линия'], ['land', 'Суша'], ['ocean', 'Океан'],
+  ['vegetation', 'Низкая растительность'], ['biomes', 'Покрытие биомов'], ['relief', 'Рельеф высот'], ['grid', 'Сетка'], ['coast', 'Береговая линия'], ['land', 'Суша'], ['ocean', 'Океан'],
 ] as const
 export const mapSize = { min: 256, max: 8192, width: 1600, height: 1000 }
 export const mapScopes = [['world', 'Карта мира'], ['region', 'Карта региона'], ['location', 'Карта локации']] as const
@@ -76,12 +80,16 @@ type FeatureChange = FeatureOptions & { kind: 'adjust'; target: number; x: numbe
 export type PlacePart = MapPoint & { stamp: string; size: number }
 export type Place = MapPoint & { kind: 'place'; key: string; name: string; stamp?: string; size?: number; parts?: PlacePart[] }
 export type PlaceEdit = Place & { replaces?: string }
-export type MapEdit = BrushStroke | FeatureStroke | FeatureChange | AreaStroke | RegionEdit | LabelEdit | PlaceEdit | Paving | BridgeChange | { kind: 'remove'; key: string } | { kind: 'islands' } | { kind: 'plain' } | Coastline
+export type MapEdit = (BrushStroke | FeatureStroke | FeatureChange | AreaStroke | RegionEdit | LabelEdit | PlaceEdit | Paving | BridgeChange | { kind: 'remove'; key: string } | { kind: 'islands' } | { kind: 'plain' } | Coastline
   | { kind: 'regionLabel'; key: string; position: MapPoint | null }
+  | MapAgreement | HeightEdit
   | { kind: 'featureCard'; target: number; card: string | null }
-  | { kind: 'eraseGroup'; targets: number[]; crossings?: Crossing[] }
+  | { kind: 'eraseGroup'; targets: number[]; crossings?: Crossing[] }) & { year?: number; changed?: string[] }
 export type WorldMap = {
   id: string
+  timelineId?: string
+  territorialEvents?: TerritorialEvent[]
+  theme?: MapTheme
   name: string
   width: number
   height: number
@@ -104,8 +112,12 @@ export function createWorldMap(name: string, width: number, height: number, isla
   }
 }
 
-export function appendEdit(map: WorldMap, edit: MapEdit): WorldMap {
-  return { ...map, edits: [...map.edits.slice(0, map.cursor), edit], cursor: map.cursor + 1 }
+export function appendEdit(map: MapView, edit: MapEdit): WorldMap {
+  const dated = datePoliticalEdit(map, edit, () => mapRegions(map))
+  if (map.cursor < map.edits.length && map.territorialEvents?.some(e => e.after > map.cursor)) {
+    map = { ...map, territorialEvents: map.territorialEvents.map(e => ({ ...e, after: Math.min(e.after, map.cursor) })) }
+  }
+  return { ...map, edits: [...map.edits.slice(0, map.cursor), dated], cursor: map.cursor + 1 }
 }
 
 export function mapPlaces(map: WorldMap) {
@@ -136,8 +148,7 @@ function updateRegions(regions: Map<string, Region>, edit: RegionEdit) {
 // Label moves belong to the edit history, independently of the ownership grid.
 export function regionLabelPositions(map: WorldMap) {
   const positions = new Map<string, MapPoint>()
-  for (let i = 0; i < map.cursor; i++) {
-    const edit = map.edits[i]
+  for (const edit of politicalEdits(map)) {
     if (edit.kind === 'retire') positions.delete(edit.key)
     if (edit.kind !== 'regionLabel') continue
     if (edit.position) positions.set(edit.key, edit.position)
@@ -148,8 +159,7 @@ export function regionLabelPositions(map: WorldMap) {
 
 export function mapRegions(map: WorldMap) {
   const regions = new Map<string, Region>()
-  for (let i = 0; i < map.cursor; i++) {
-    const edit = map.edits[i]
+  for (const edit of politicalEdits(map)) {
     if (edit.kind === 'region' || edit.kind === 'retire') updateRegions(regions, edit)
   }
   return [...regions.values()]
@@ -345,12 +355,13 @@ export function containsPath(points: number[], point: MapPoint, radius: number, 
 
 // Resolve both layers even on a physical map with the political overlays hidden.
 // A province takes precedence over the underlying country until its paint is erased.
-export function countryForPlace(map: WorldMap, regions: Map<string, Region>, point: MapPoint) {
-  if (!regions.size) return
+export function territoryForPlace(map: WorldMap, regions: Map<string, Region>, point: MapPoint, history = politicalEdits(map)) {
+  if (!regions.size) return {}
   let country: Region | undefined
+  let district: Region | undefined
   let borders = true, provinces = true
-  for (let i = map.cursor - 1; i >= 0 && (borders || provinces); i--) {
-    const edit = map.edits[i]
+  for (let i = history.length - 1; i >= 0 && (borders || provinces); i--) {
+    const edit = history[i]
     if (edit.kind !== 'territory') continue
     const region = regions.get(edit.region)
     if (edit.region && !region) continue
@@ -361,14 +372,19 @@ export function countryForPlace(map: WorldMap, regions: Map<string, Region>, poi
       if (edit.layer !== 'provinces') borders = false
       if (edit.layer !== 'borders') provinces = false
     } else if (province) {
-      if (region.parent) return regions.get(region.parent)
+      if (region.parent) return { country: regions.get(region.parent), district: region }
+      district = region
       provinces = false
     } else {
       country = region
       borders = false
     }
   }
-  return country
+  return { country, district }
+}
+
+export function countryForPlace(map: WorldMap, regions: Map<string, Region>, point: MapPoint, history = politicalEdits(map)) {
+  return territoryForPlace(map, regions, point, history).country
 }
 
 // Sample between pointer events so a quick sweep still hits narrow roads and rivers.
@@ -408,6 +424,8 @@ function validPlaceKey(key: string) {
 
 export function validWorldMap(map: WorldMap) {
   if (!map || !text(map.id) || !text(map.name) || map.name.length > 120 ||
+    (map.timelineId !== undefined && !text(map.timelineId)) ||
+    (map.theme !== undefined && !mapThemes.some(([key]) => key === map.theme)) ||
     !integer(map.width, mapSize.min, mapSize.max) || !integer(map.height, mapSize.min, mapSize.max) ||
     !mapStyles.some(([key]) => map.style === key) || typeof map.locked !== 'boolean' ||
     (map.scope !== undefined && !mapScopes.some(([key]) => key === map.scope)) ||
@@ -426,9 +444,15 @@ export function validWorldMap(map: WorldMap) {
   }
   const regions = new Map<string, Region>()
   const labels = emptyLabels()
-  return map.edits.every((edit, index) => {
+  const ordered = validationOrder(map)
+  if (!ordered) return false
+  const diplomacy = new Map<string, Relation>()
+  return ordered.every((edit, index) => {
     if (!edit) return false
     if (typeof edit !== 'object') return false
+    if (edit.kind === 'relation') return applyRelation(diplomacy, edit, regions)
+    if (edit.kind === 'tradeRoute') return validPlaceKey(edit.from) && validPlaceKey(edit.to) && edit.from !== edit.to &&
+      (edit.goods === null || (Array.isArray(edit.goods) && edit.goods.length > 0 && edit.goods.every(text)))
     if (edit.kind === 'featureCard') {
       return integer(edit.target, 0, index - 1) && isFeatureTool(map.edits[edit.target].kind) &&
         (edit.card === null || (text(edit.card) && /^(?:reference|card|character):.+/.test(edit.card)))
@@ -474,7 +498,10 @@ export function validWorldMap(map: WorldMap) {
       if (!text(edit.key)) return false
       if (edit.kind === 'retire') {
         if (!regions.has(edit.key)) return false
-      } else if (!text(edit.name) || edit.name.length > 60 || !/^#[\da-f]{6}$/i.test(edit.color) ||
+        removeRelations(diplomacy, edit.key)
+      } else if ((edit.changed && !regions.has(edit.key)) ||
+        (edit.cultureId !== undefined && !text(edit.cultureId)) || (edit.faithId !== undefined && !text(edit.faithId)) ||
+        !text(edit.name) || edit.name.length > 60 || !/^#[\da-f]{6}$/i.test(edit.color) ||
         (edit.fontSize !== undefined && !integer(edit.fontSize, 4, 1024)) ||
         (edit.labelAngle !== undefined && !integer(edit.labelAngle, -90, 90)) ||
         (edit.labelBend !== undefined && !integer(edit.labelBend, -35, 35)) ||
@@ -493,6 +520,7 @@ export function validWorldMap(map: WorldMap) {
     if (edit.kind === 'islands') return index === 0
     if (edit.kind === 'plain') return true
     if (edit.kind === 'coastline') return validCoastline(edit)
+    if (edit.kind === 'heightmap') return validHeightEdit(map, edit)
     if (edit.kind === 'place' || edit.kind === 'remove') {
       return validPlaceKey(edit.key) &&
         (edit.kind === 'remove' || text(edit.name) && integer(edit.x, 0, map.width) && integer(edit.y, 0, map.height) &&

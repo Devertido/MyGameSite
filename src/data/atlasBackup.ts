@@ -1,4 +1,4 @@
-import { importTimeline } from './timelineStorage.ts'
+import { importTimeline, timelineYearPrefix } from './timelineStorage.ts'
 import { readReference, referenceId, referenceKey } from './referenceStorage.ts'
 import { parseStudy, studyStorageKey } from '../domain/study.ts'
 import { parseWallObjects, wallObjectsKey } from '../domain/wallObjects.ts'
@@ -73,8 +73,8 @@ function requireOnlyKeys(value: Record<string, unknown>, keys: string[]) {
   if (Object.keys(value).some(key => !keys.includes(key))) throw new Error(t('В записи есть неподдерживаемые поля.'))
 }
 function allowedKey(key: string) {
-  return fixedKeys.has(key) || isWallProjectKey(key) || (key.startsWith(timelinePrefix) && Boolean(key.slice(timelinePrefix.length).trim()) &&
-    key.slice(timelinePrefix.length) !== referenceId && key.length <= 1024)
+  return fixedKeys.has(key) || isWallProjectKey(key) || [timelinePrefix, timelineYearPrefix].some(prefix =>
+    key.startsWith(prefix) && Boolean(key.slice(prefix.length).trim()) && key.slice(prefix.length) !== referenceId && key.length <= 1024)
 }
 function assertNoDroppedFields(source: unknown, parsed: unknown) {
   if (Array.isArray(source) && Array.isArray(parsed)) {
@@ -154,6 +154,8 @@ function validateStorage(entries: StoredValue[]): FullAtlasBackupPreview {
         names = library.entries.length
       } else {
         settings++
+        if (entry.key.startsWith(timelineYearPrefix) &&
+          (!Number.isSafeInteger(Number(entry.value)) || String(Number(entry.value)) !== entry.value)) throw new Error(t('Некорректный год.'))
         if (entry.key === appearanceKey) parseAppearance(entry.value)
         if (entry.key === activeWallProjectKey) selectedProjectKey = wallProjectKey(entry.value)
         if (entry.key === 'arena-atlas:ui:language' && !['ru', 'en'].includes(entry.value)) throw new Error(t('Некорректный язык.'))

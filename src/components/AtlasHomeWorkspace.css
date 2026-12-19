@@ -58,6 +58,51 @@
   border-radius: 0;
 }
 .atlas-home-workspace .workspace-pane-body > .atlas-home-character { padding: 0; }
+.atlas-home-workspace .workspace-pane-body > .atlas-home-timeline[data-linked=true] { padding: 0 12px 10px; }
+.atlas-home-timeline[data-linked=true] .timeline-library .timeline-toolbar { padding: 8px 0; gap: 8px; }
+.atlas-home-timeline[data-linked=true] .timeline-view {
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.atlas-home-timeline[data-linked=true] .timeline-view > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.atlas-home-timeline[data-linked=true] .timeline-navigation { margin: 0; gap: 6px; font-size: 13px; }
+.atlas-home-timeline[data-linked=true] .timeline-navigation select { min-width: 0; max-width: min(20rem, 100%); }
+.atlas-home-timeline[data-linked=true] .timeline-year-selection { margin: 0; }
+.atlas-home-timeline[data-linked=true] .timeline-year-selection output { color: #352719; }
+.atlas-home-timeline[data-linked=true] .timeline-scroll { grid-column: 1 / -1; min-width: 0; }
+.atlas-home-timeline[data-linked=true] .timeline-track { padding-block: 1.4rem 2.5rem; }
+.atlas-home-timeline[data-linked=true] .timeline-axis { border-color: currentColor; }
+.atlas-home-timeline .timeline-position .timeline-border-change {
+  position: absolute;
+  top: -2px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: auto;
+  min-width: 0;
+  min-height: 0;
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  background: #f7ca77;
+  border: 2px solid #674327;
+  border-radius: 1px;
+  cursor: pointer;
+}
+.atlas-home-timeline .timeline-position .timeline-border-change:is(:hover, :focus-visible) {
+  background: #fff1b9;
+  outline: 2px solid #cb863f;
+}
+@container (max-width: 760px) {
+  .atlas-home-timeline[data-linked=true] .timeline-view { grid-template-columns: minmax(0, 1fr); }
+}
 .atlas-home-workspace .workspace-pane-body > .atlas-home-catalog {
   padding: clamp(10px, 2vw, 22px);
 }

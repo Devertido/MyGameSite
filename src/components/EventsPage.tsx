@@ -10,18 +10,23 @@ import { TrashIcon } from './TrashIcon'
 import { useRef, useState, type FormEvent } from 'react'
 import { EventSideLink } from './EventSideLink'
 import { EventParticipants } from './EventParticipants'
+import { EventTerritories, TerritorySummary } from './EventTerritories'
+import type { WorldMap } from '../domain/cartographer'
+import { eventOnMap, type EventMapChange, type MapAction } from '../domain/territorialEvents'
 import { toCalendarYear } from '../domain/calendarYear'
 import type { Timeline, TimelineCalendar, TimelineCharacter, TimelineEvent } from '../domain/timeline'
 import { calendarDay, eventDays, eventTypes, validateEvent, type EventType, type EventDays, type EventEndpoint } from '../domain/timeline'
 
-export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCancelCreate, timelineDraft }: {
+export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCancelCreate, timelineDraft, timelineId, maps }: {
   timeline: Timeline
+  timelineId: string
+  maps: WorldMap[]
   calendar: TimelineCalendar
   yearFilter?: number
   eventId?: string
   onCancelCreate?: () => void
   timelineDraft?: { year: number; event?: TimelineEvent }
-  save: (events: TimelineEvent[]) => void
+  save: (events: TimelineEvent[], change?: EventMapChange) => void
 }) {
   const characterDialog = useRef<HTMLDialogElement>(null)
   const [activeCharacter, setActiveCharacter] = useState<TimelineCharacter | null>(null)
@@ -30,6 +35,8 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCa
   const [draft, setDraft] = useState<TimelineEvent | 'new' | null>(timelineDraft?.event ?? (onCancelCreate ? 'new' : null))
   const [deleting, setDeleting] = useState<TimelineEvent | null>(null)
   const [period, setPeriod] = useState(!!timelineDraft?.event?.end)
+  const [draftYear, setDraftYear] = useState<number>()
+  const [changes, setChanges] = useState<MapAction[]>()
   const [error, setError] = useState('')
   const characters = timeline.characters ?? []
   const [selectedId, setSelectedId] = useState(eventId)
@@ -50,20 +57,28 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCa
       ? yearFilter
       : undefined)
 
-  function persist(next: TimelineEvent[]) {
+  const actions = changes ?? (original ? maps.flatMap(map => eventOnMap(map, timelineId, original.id)?.actions
+    .map(action => ({ mapId: map.id, action })) ?? []) : [])
+
+  function resetDraft() {
+    setDraft(null)
+    setDraftYear(undefined)
+    setChanges(undefined)
+    setError('')
+  }
+
+  function persist(next: TimelineEvent[], id: string) {
     try {
-      save(next)
-      setDraft(null)
+      save(next, maps.length ? { maps, eventId: id, actions: deleting ? [] : actions } : undefined)
+      resetDraft()
       setDeleting(null)
-      setError('')
     } catch (error) {
       setError(error instanceof Error ? error.message : t('Не удалось сохранить изменения.'))
     }
   }
 
   function cancelDraft() {
-    setDraft(null)
-    setError('')
+    resetDraft()
     if (draft === 'new' || timelineDraft) onCancelCreate?.()
   }
 
@@ -95,6 +110,10 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCa
       setError(issue)
       return
     }
+    if (actions.some(({ action }) => (action.kind === 'transfer' || action.kind === 'split') && !action.provinces.length)) {
+      setError(t('Выберите хотя бы одну провинцию для передачи или разделения.'))
+      return
+    }
 
     const assignments = characters.map(({ id }) => ({ id, side: String(fields.get('participant-' + id) ?? '') }))
     const characterIds = assignments.filter(({ side }) => side).map(({ id }) => id)
@@ -111,7 +130,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCa
       return
     }
     const entry = { id: original?.id ?? crypto.randomUUID(), ...details, ...readEntryMetadata(fields), characterIds, sides, onTimeline: original ? original.onTimeline !== false : !!timelineDraft }
-    persist(original ? events.map((item) => item.id === original.id ? entry : item) : [...events, entry])
+    persist(original ? events.map((item) => item.id === original.id ? entry : item) : [...events, entry], entry.id)
   }
 
   function renderParticipants(ids: string[], unassigned = false) {
@@ -143,7 +162,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCa
         <p>
           <label>{t("Системный год")}<br />
             <input name="year" type="number" step={1} min={timeline.startYear}
-              max={timeline.endYear} defaultValue={initialYear} required />
+              max={timeline.endYear} defaultValue={initialYear} required onChange={e => setDraftYear(e.target.valueAsNumber)} />
           </label>
         </p>
         <DateFields prefix="start" months={calendar.months} previous={original?.date} />
@@ -160,17 +179,31 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCa
           {Object.entries(eventTypes).map(([key, type]) => <option key={key} value={key}>{t(type.label)}</option>)}
         </select></label></p>
         <p><label>{t("Описание")}<br /><textarea name="description" defaultValue={original?.description} rows={4} /></label></p>
+        {maps.length > 0 && <EventTerritories maps={maps} timelineId={timelineId} eventId={original?.id ?? ''}
+          year={draftYear ?? initialYear} actions={actions} onChange={next => { setChanges(next); setError('') }} />}
         <EntryFields entry={original} beforeStatus={
           <label>{t("Цвет события ")}<input name="color" type="color" defaultValue={original?.color ?? '#174b43'} /></label>
         } />
         <EventParticipants characters={characters} organizations={timeline.organizations ?? []} original={original} />
-        {error && <p role="alert">{error}</p>}
+        {error && !deleting && <p role="alert">{error}</p>}
         <button type="submit">{t("Сохранить")}</button>{' '}
         <button type="button" onClick={cancelDraft}>{t("Отмена")}</button>
+        {timelineDraft && original && <button className="event-delete" type="button"
+          onClick={() => { setDeleting(original); setError('') }}>{t('Удалить событие')}</button>}
       </form>
     </CreationDialog>
   )
-  if (timelineDraft) return editor
+  const confirmation = deleting && (
+    <CreationDialog titleId="delete-event-heading" onCancel={() => { setDeleting(null); setError('') }}>
+      <h2 id="delete-event-heading">{t("Удалить событие «")}{deleting.title}»?</h2>
+      {maps.some(map => eventOnMap(map, timelineId, deleting.id)) &&
+        <p>{t('Изменения территорий этого события тоже будут отменены.')}</p>}
+      {error && <p role="alert">{error}</p>}
+      <button type="button" autoFocus onClick={() => { setDeleting(null); setError('') }}>{t("Отмена")}</button>{' '}
+      <button type="button" onClick={() => persist(events.filter(({ id }) => id !== deleting.id), deleting.id)}>{t("Удалить")}</button>
+    </CreationDialog>
+  )
+  if (timelineDraft) return <>{editor}{confirmation}</>
   return (
     <main className="section-page atlas-events-page">
       <h1>{yearFilter === undefined ? t('События') : `${t("События за системный год ")}${yearFilter}`}</h1>
@@ -178,14 +211,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCa
       <p>{timeline.name}{t(" · системные годы ")}{timeline.startYear} — {timeline.endYear}</p>
       {editor}
 
-      {deleting && (
-        <CreationDialog titleId="delete-event-heading" onCancel={() => { setDeleting(null); setError('') }}>
-          <h2 id="delete-event-heading">{t("Удалить событие «")}{deleting.title}»?</h2>
-          {error && <p role="alert">{error}</p>}
-          <button type="button" autoFocus onClick={() => { setDeleting(null); setError('') }}>{t("Отмена")}</button>{' '}
-          <button type="button" onClick={() => persist(events.filter(({ id }) => id !== deleting.id))}>{t("Удалить")}</button>
-        </CreationDialog>
-      )}
+      {confirmation}
 
       {draft === null && deleting === null && error && <p role="alert">{error}</p>}
       <div className="directory-layout">
@@ -197,6 +223,7 @@ export function EventsPage({ timeline, calendar, save, yearFilter, eventId, onCa
                 <p className="event-article-dates"><span>{entry.year}{entry.end && ` — ${entry.end.year}`} · {displayCalendarName(calendar.name)} · {formatEndpoint(entry, calendar)}{entry.end && ` → ${formatEndpoint(entry.end, calendar)}`}</span><span className="event-article-type"><EventTypeMark battle={entry.type === 'battle'} />{t(eventTypes[entry.type ?? 'other'].label)}</span></p>
               </header>
               <EntryStatusLabel entry={entry} />
+              <TerritorySummary maps={maps} timelineId={timelineId} event={entry} />
               <div className="event-hero-gallery"><EntryGallery key={entry.id} entry={entry} /></div>
               {entry.description && <p className="atlas-event-description"><WikiText text={entry.description} /></p>}
               {(entry.sides?.length ?? 0) > 0 && (

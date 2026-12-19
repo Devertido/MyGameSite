@@ -6,16 +6,21 @@ import { centerChronicleWindow, chronicleLabelSide, chroniclePosition, chronicle
 import { defaultOrganizationColor, type Organization, type Timeline, type TimelineCalendar, type TimelineEvent } from '../domain/timeline'
 import { WikiText } from './WikiText'
 import { EventSideLink } from './EventSideLink'
+import { useTimelineYear } from './useTimelineYear'
 
 const zoomLevels = [1, 2, 4, 8, 16, 32, 64, 128]
 const baseIntervals = 4
 const chronicleEventRowRem = 5.25
 
-export function TimelineScale({ timeline, calendar, chronicle = false, onYearChange, editEvent }: {
+export function TimelineScale({ timeline, timelineId, mapYears, calendar, chronicle = false, onYearChange, editEvent }: {
+  timelineId?: string; mapYears?: Map<number, string[]>
   timeline: Timeline; calendar: TimelineCalendar; chronicle?: boolean
   onYearChange?: (year: number) => void; editEvent?: (id: string) => void
 }) {
   const matchesStatus = useStatusMatch()
+  const { year: sharedYear, selectYear } = useTimelineYear(timelineId, timeline)
+  const dates = [...(mapYears ?? [])].filter(([year]) => year >= timeline.startYear && year <= timeline.endYear)
+    .sort(([a], [b]) => a - b)
   const visibleEvents = (timeline.events ?? []).filter(event => event.onTimeline !== false && matchesStatus(event))
   const initialYear = Math.max(timeline.startYear, Math.min(timeline.endYear, 0))
   const initialEvent = chronicle ? nearestChronicleEvent(visibleEvents, initialYear) : undefined
@@ -46,15 +51,19 @@ export function TimelineScale({ timeline, calendar, chronicle = false, onYearCha
   const daysPerYear = BigInt(timeline.daysPerYear)
   const totalDays = (span + 1n) * daysPerYear
   const bounds = { startYear: scaleStart, endYear: scaleEnd, daysPerYear: timeline.daysPerYear }
-  const selectedYear = Math.max(timeline.startYear, Math.min(timeline.endYear, markerYear ?? target?.year ?? timeline.startYear))
+  const selectedYear = sharedYear ?? Math.max(timeline.startYear, Math.min(timeline.endYear, markerYear ?? target?.year ?? timeline.startYear))
+  const externalYear = sharedYear !== (markerYear ?? target?.year) ? sharedYear : undefined
+  const selectedDay = externalYear === undefined && markerYear === undefined ? target?.day : undefined
   useLayoutEffect(() => { onYearChange?.(selectedYear) }, [onYearChange, selectedYear])
-  const selectedEvent = visibleEvents.find(event => event.id === eventId) ?? (chronicle ? nearestChronicleEvent(visibleEvents, selectedYear) : undefined)
+  const selectedEvent = visibleEvents.find(event => event.id === eventId && externalYear === undefined) ?? (chronicle ? nearestChronicleEvent(visibleEvents, selectedYear) : undefined)
 
   function positionOf(year: bigint, elapsedDays = 0) {
     return chroniclePosition(bounds, year, elapsedDays)
   }
 
   function chooseYear(year: number, day?: number) {
+    selectYear(year)
+    if (!chronicle) setEventId('')
     setMarkerYear(undefined)
     setTarget({ year, day })
     if (chronicle) setDisplayWindow(current => centerChronicleWindow(fullBounds, current, year))
@@ -62,6 +71,7 @@ export function TimelineScale({ timeline, calendar, chronicle = false, onYearCha
   }
 
   function chooseEvent(event: TimelineEvent) {
+    selectYear(event.year)
     setEventId(event.id)
     setMarkerYear(undefined)
     setTarget({ year: event.year, day: (event.date?.first ?? 1) - 1 })
@@ -70,7 +80,7 @@ export function TimelineScale({ timeline, calendar, chronicle = false, onYearCha
 
   function changeZoom(index: number) {
     // A dragged year is the focus as well; do not jump back to the previous event.
-    setTarget({ year: selectedYear, day: markerYear === undefined ? target?.day : undefined })
+    setTarget({ year: selectedYear, day: selectedDay })
     setMarkerYear(undefined)
     setZoomIndex(index)
     setScaleInterval(undefined)
@@ -78,7 +88,7 @@ export function TimelineScale({ timeline, calendar, chronicle = false, onYearCha
 
   function chooseScale(interval: 10 | 50 | 100) {
     setDisplayWindow(chronicleScaleWindow(fullBounds, selectedYear, interval))
-    setTarget({ year: selectedYear, day: markerYear === undefined ? target?.day : undefined })
+    setTarget({ year: selectedYear, day: selectedDay })
     setMarkerYear(undefined)
     setZoomIndex(0)
     setScaleInterval(interval)
@@ -90,6 +100,8 @@ export function TimelineScale({ timeline, calendar, chronicle = false, onYearCha
     const fraction = Math.max(0, Math.min(1, (clientX - box.left) / box.width))
     const offset = BigInt(Math.floor(fraction * Number(span + 1n)))
     const year = Number(start + (offset > span ? span : offset))
+    selectYear(year)
+    if (!chronicle) setEventId('')
     setMarkerYear(year)
     if (chronicle) setEventId(nearestChronicleEvent(visibleEvents, year)?.id ?? '')
   }
@@ -127,13 +139,14 @@ export function TimelineScale({ timeline, calendar, chronicle = false, onYearCha
   useLayoutEffect(() => {
     const scroll = scrollRef.current
     const axis = axisRef.current
-    if (!target || !scroll || !axis) return
-    const offset = (BigInt(target.year) - start) * daysPerYear + BigInt(target.day ?? 0)
+    const focus = externalYear ?? target?.year
+    if (focus === undefined || !scroll || !axis) return
+    const offset = (BigInt(focus) - start) * daysPerYear + BigInt(externalYear === undefined ? target?.day ?? 0 : 0)
     const fraction = Number(offset) / Number(totalDays)
     const axisBox = axis.getBoundingClientRect()
     const viewportBox = scroll.getBoundingClientRect()
     scroll.scrollLeft += axisBox.left - viewportBox.left + axisBox.width * fraction - scroll.clientWidth / 2
-  }, [target, zoom, start, daysPerYear, totalDays])
+  }, [externalYear, target, zoom, start, daysPerYear, totalDays])
 
   function jumpToYear(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -180,11 +193,17 @@ export function TimelineScale({ timeline, calendar, chronicle = false, onYearCha
       labelSide: labelSideAt(position, 11) }
   }), axisMinWidth, 11)
   const undatedCharacters = characters.filter(character => !character.birth && !character.death)
-  const highlightedYear = markerYear ?? target?.year
-  const markerPosition = positionOf(BigInt(selectedYear), markerYear === undefined ? target?.day : 0)
+  const highlightedYear = sharedYear ?? markerYear ?? target?.year
+  const markerPosition = positionOf(BigInt(selectedYear), selectedDay ?? 0)
   const rowCount = (entries: { row: number }[]) => Math.max(1, ...entries.map(entry => entry.row + 1))
   const axis = <ol ref={axisRef} className="timeline-axis">{ticks.map(({ year, position }) => <li key={String(year)} className={year === 0n ? 'timeline-zero' : undefined} data-edge={year === start ? 'start' : year === BigInt(scaleEnd) ? 'end' : undefined} style={{ left: `${position}%` }}>{String(year)}</li>)}</ol>
-  const slider = <div className="timeline-position"><div className="timeline-year-marker" tabIndex={0} role="slider"
+  const slider = <div className="timeline-position">
+    {dates.map(([year, names]) => {
+      const label = `${t('Изменения на карте')} · ${year} · ${names.join(', ')}`
+      return <button type="button" key={year} className="timeline-border-change" title={label} aria-label={label}
+        style={{ left: `${positionOf(BigInt(year))}%` }} onClick={() => chooseYear(year)} />
+    })}
+    <div className="timeline-year-marker" tabIndex={0} role="slider"
     aria-label={t('Маркер года')} aria-orientation="horizontal" aria-valuemin={timeline.startYear} aria-valuemax={timeline.endYear} aria-valuenow={selectedYear}
     title={t('Маркер года') + ' · ' + selectedYear} style={{ left: `${markerPosition}%` }}
     onPointerDown={event => { if (event.isPrimary && event.button === 0) event.currentTarget.setPointerCapture(event.pointerId) }}
@@ -215,6 +234,11 @@ export function TimelineScale({ timeline, calendar, chronicle = false, onYearCha
     {!chronicle && zoomControls}
     {chronicle && <div className="chronicle-scale-tools" role="group" aria-label={t('Масштаб шкалы')}>{zoomTools}</div>}
     <form onSubmit={jumpToYear}><label>{t('Системный год')} <input name="year" type="number" step={1} min={timeline.startYear} max={timeline.endYear} required /></label> <button type="submit">{t('Перейти к году')}</button></form>
+    {dates.length > 0 && <label>{t('Изменения на карте')} <select value={mapYears?.has(selectedYear) ? selectedYear : ''}
+      onChange={event => chooseYear(Number(event.currentTarget.value))}>
+      <option value="" disabled>{t('Выберите год')}</option>
+      {dates.map(([year, names]) => <option key={year} value={year}>{year} · {names.join(', ')}</option>)}
+    </select></label>}
     {visibleEvents.length > 0 && <label>{t('Перейти к событию')} <select value={selectedEvent?.id ?? ''} onChange={event => {
       const selected = visibleEvents.find(({ id }) => id === event.currentTarget.value)
       if (selected) chooseEvent(selected)
@@ -228,7 +252,7 @@ export function TimelineScale({ timeline, calendar, chronicle = false, onYearCha
         {markers.map(({ id, year, title, position, width, row, end, color }) =>
           <li key={id} className={end ? 'timeline-period' : undefined} style={{ width: end ? `${width}%` : undefined, left: `${position}%`, bottom: `${row * 2.5 + .4}rem` }}>
             <a href={`#events?event=${encodeURIComponent(id)}`} data-highlighted={year === highlightedYear}
-              onClick={editEvent && (e => { e.preventDefault(); editEvent(id) })}
+              onClick={editEvent && (e => { e.preventDefault(); chooseYear(year); editEvent(id) })}
               style={color ? { backgroundColor: color, color: markerTextColor(color) } : undefined}
               aria-label={`${title}${t(', системный год ')}${year}`}>{title}</a>
           </li>)}

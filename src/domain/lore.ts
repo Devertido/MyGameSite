@@ -125,7 +125,7 @@ export function effectiveSpeed(movement?: Movement, fallback?: number): number |
 }
 
 export type RaceDetails = Movement & { name: string; image: string; lifespan: string; height: string; size: string; bonuses: string; debuffs: string;
-  abilityNames?: string[]; spellNames?: string[]; abilityBonuses?: AbilityScores; abilityPenalties?: AbilityScores
+  cultureIds?: string[]; abilityNames?: string[]; spellNames?: string[]; abilityBonuses?: AbilityScores; abilityPenalties?: AbilityScores
 }
 
 export const surnameOrigins = ['', 'От места', 'От рода', 'От ремесла', 'От прозвища', 'Пожалованная', 'Другое'] as const
@@ -256,7 +256,7 @@ export type RaceTraits = Omit<RaceDetails, 'name' | 'image'>
 
 export function validRaceTraits(entry: unknown): entry is RaceTraits {
   return record(entry) && validMovement(entry) &&
-    [entry.abilityNames, entry.spellNames].every(names => names === undefined ||
+    [entry.cultureIds, entry.abilityNames, entry.spellNames].every(names => names === undefined ||
       (strings(names) && new Set(names).size === names.length)) &&
     [entry.lifespan, entry.height, entry.size, entry.bonuses, entry.debuffs].every(item => typeof item === 'string') &&
     [entry.abilityBonuses, entry.abilityPenalties].every(scores => scores === undefined || validAbilityScores(scores))
@@ -269,14 +269,17 @@ export function readRaceTraits(data: FormData, prior?: RaceTraits): RaceTraits |
   const read = (key: string) => String(data.get(key) ?? '').trim()
   return {
     ...readMovement(data), lifespan, height, size: read('size'), bonuses: read('bonuses'), debuffs: read('debuffs'),
+    cultureIds: data.getAll('race-culture').map(String),
     abilityNames: data.getAll('race-ability').map(String), spellNames: data.getAll('race-spell').map(String),
     abilityBonuses: readAbilityScores(data, 'race-bonus-'), abilityPenalties: readAbilityScores(data, 'race-penalty-'),
   }
 }
 
 export function characterRace(lore?: WorldLore, person?: TimelineCharacter) {
-  return person?.raceTraits && person.race ? { ...person.raceTraits, name: person.race, image: '' }
-    : raceDetailsFor(lore, person?.race)
+  const race = raceDetailsFor(lore, person?.race)
+  return person?.raceTraits && person.race
+    ? { cultureIds: race?.cultureIds, ...person.raceTraits, name: person.race, image: '' }
+    : race
 }
 
 export function updateAbilityNames(names: string[] | undefined, from: string, to?: string): string[] | undefined {
@@ -314,6 +317,8 @@ export function removeLoreEntry(lore: WorldLore,
       surnameDetails: lore.surnameDetails?.map((entry) =>
       entry.dynasty === id ? { ...entry, dynasty: undefined } : entry) } : {}),
     ...(section === 'races' ? { raceDetails: lore.raceDetails?.filter((entry) => entry.name !== id) } : {}),
+    ...(section === 'cultures' && lore.raceDetails ? { raceDetails: lore.raceDetails.map(race =>
+      race.cultureIds?.includes(id) ? { ...race, cultureIds: race.cultureIds.filter(key => key !== id) } : race) } : {}),
     ...(section === 'classes' ? { classProgression: lore.classProgression?.filter((entry) => entry.name !== id), classBadges: lore.classBadges?.filter(entry => entry.name !== id), classPrimaryAbilities: lore.classPrimaryAbilities?.filter(entry => entry.name !== id) } : {}),
     ...(section === 'spells' ? { spellDetails: lore.spellDetails?.filter((entry) => entry.name !== id) } : {}),
     descriptions: lore.descriptions?.filter((entry) => entry.section !== section || entry.name !== id),
@@ -393,8 +398,10 @@ export function validLore(value: unknown, timeline: Timeline): value is WorldLor
   if (!validDetails(value.spellDetails, value.spells, validPowerDetails) ||
       !validDetails(value.abilityDetails, value.abilities, validPowerDetails)) return false
   const spells = new Set(strings(value.spells) ? value.spells : [])
+  const cultureIds = new Set(Array.isArray(value.cultures) ? value.cultures.map(item => item?.id) : [])
   if (!validDetails(value.raceDetails, value.races, entry =>
     validRaceTraits(entry) && validAbilityNames(entry.abilityNames) &&
+    (entry.cultureIds === undefined || entry.cultureIds.every(id => cultureIds.has(id))) &&
     (entry.spellNames === undefined || entry.spellNames.every(name => spells.has(name))))) return false
   const targets = new Map(linkKinds.map((kind) => [kind, new Set(loreTargets(timeline, kind).map(({ id }) => id))]))
   const known = (kind: LinkKind, id: unknown) => typeof id === 'string' && targets.get(kind)?.has(id)
@@ -440,12 +447,14 @@ export function removeMissingLoreLinks(timeline: Timeline): Timeline {
   }))
   const abilityNames = new Set(lore.abilities)
   const spellNames = new Set(lore.spells)
+  const cultureIds = new Set(lore.cultures.map(item => item.id))
   const backgroundIds = new Set(lore.backgrounds?.map(entry => entry.id))
   return { ...timeline,
     characters: timeline.characters?.map(person => ({
       ...person,
       ...(person.raceTraits && { raceTraits: {
         ...person.raceTraits,
+        ...(person.raceTraits.cultureIds && { cultureIds: person.raceTraits.cultureIds.filter(id => cultureIds.has(id)) }),
         abilityNames: person.raceTraits.abilityNames?.filter(name => abilityNames.has(name)),
         spellNames: person.raceTraits.spellNames?.filter(name => spellNames.has(name)),
       } }),

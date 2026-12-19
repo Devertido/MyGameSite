@@ -241,8 +241,26 @@ export function LorePage({ timeline, save, initialSection, initialEntry, archive
           setError(t('Укажите целые числа. Конец диапазона должен быть не меньше начала.'))
           return
         }
+        // Create the linked cards in the same save as the race. Cancelling leaves the directory unchanged.
+        const cultures = [...lore.cultures]
+        const cultureIds = [...(traits.cultureIds ?? [])]
+        for (const field of data.getAll('new-culture')) {
+          const title = String(field).trim()
+          if (!title) {
+            setError(t('Введите название культуры.'))
+            return
+          }
+          if (cultures.some(item => item.name.trim().toLocaleLowerCase('ru') === title.toLocaleLowerCase('ru'))) {
+            setError(t('Культура с таким названием уже есть. Выберите её из справочника или измените название.'))
+            return
+          }
+          const cultureId = crypto.randomUUID()
+          cultures.push({ id: cultureId, name: title, fields: fieldsByKind.cultures.map(() => ''), links: [] })
+          cultureIds.push(cultureId)
+        }
+        next.cultures = cultures
         next.raceDetails = [...(lore.raceDetails ?? []).filter((entry) => entry.name !== editing), {
-          ...traits, name, image: read('lore-image'),
+          ...traits, cultureIds, name, image: read('lore-image'),
         }]
       }
       setSelectedId(name)

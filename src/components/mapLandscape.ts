@@ -1,5 +1,6 @@
 import { biomes, isProvince, type AreaStroke } from '../domain/mapCatalog.ts'
 import { mapRegions, type MapFeature, type MapSize, type WorldMap } from '../domain/cartographer.ts'
+import { politicalEdits, type MapView } from '../domain/mapHistory.ts'
 import { drawStroke, inks, type Context } from './mapArt.ts'
 import type { mapTexture } from './mapSurface.ts'
 import type { LabelLayout } from './mapHeraldry.ts'
@@ -86,14 +87,16 @@ function forestBiomes(map: WorldMap, paints: AreaStroke[]) {
   return { width, height, cells }
 }
 
-export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, rivers: MapFeature[]) {
+export function landscape(map: MapView, texture: Texture, land: Uint8Array, rivers: MapFeature[]) {
   const { width, height, rows, unit, minStroke } = texture
   const regions = map.political && (map.layers.borders || map.layers.provinces) ? mapRegions(map) : []
   const paints: AreaStroke[] = [], borders: AreaStroke[] = []
   for (let i = 0; i < map.cursor; i++) {
     const edit = map.edits[i]
     if (edit.kind === 'biome' && map.layers.biomes) paints.push(edit)
-    if (edit.kind === 'territory' && regions.length) borders.push(edit)
+  }
+  if (regions.length) for (const edit of politicalEdits(map)) {
+    if (edit.kind === 'territory') borders.push(edit)
   }
   const routes = profileRivers(rivers.map(f => {
     // Remove dense pointer samples before fitting the curves. Preserve both endpoints.
@@ -124,7 +127,8 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
   if (!map.layers.provinces) for (const r of regions) {
     if (isProvince(r)) ids.set(r.key, ids.get(r.parent) ?? 0)
   }
-  const colors = regions.map(r => rgb(r.color))
+  const theme = map.overlay
+  const colors = regions.map(r => rgb(theme?.colors.get(r.key) ?? r.color))
   const gridW = Math.min(map.width, 480), gridH = Math.max(1, Math.round(gridW * map.height / map.width))
   const grid = new Uint16Array(gridW * gridH)
   const countryGrid = map.layers.borders && map.layers.provinces && regions.some(r => r.parent)
@@ -247,7 +251,7 @@ export function landscape(map: WorldMap, texture: Texture, land: Uint8Array, riv
             const other = area[at - edge * width] !== id || area[at + edge * width] !== id ||
               (x >= edge && area[at - edge] !== id) || (x + edge < width && area[at + edge] !== id)
             const color = colors[id - 1]
-            const strength = other ? (external ? .94 : .62) : province ? .48 : .59
+            const strength = other ? (external ? .94 : .62) : theme ? .82 : province ? .48 : .59
             for (let c = 0; c < 3; c++) {
               const tone = other ? color[c] * .42 : color[c] + grain
               pixels[j + c] += (tone - pixels[j + c]) * strength

@@ -9,6 +9,7 @@ import { foldersKey, readHomeFolders, saveHomeFolder, setFolderExpanded, updateH
 import { atlasCardsKey } from '../src/domain/atlasCards.ts'
 import { taskListsKey } from '../src/data/taskLists.ts'
 import { cartographerKey } from '../src/data/cartographer.ts'
+import { timelineYearPrefix } from '../src/data/timelineStorage.ts'
 import { appendEdit, createWorldMap } from '../src/domain/cartographer.ts'
 import { graphDepths, prerequisiteOptions, skillTreesKey } from '../src/data/skillTrees.ts'
 import { wallObjectsKey } from '../src/domain/wallObjects.ts'
@@ -139,6 +140,21 @@ test('home documents, folders and theme survive full export and restore alongsid
   const storage = memoryStorage()
   await restoreFullAtlasBackup(json, { storage, music: memoryMusic() })
   assert.deepEqual(storage.data, initial)
+})
+
+test('full backup restores map history, timeline link and playback year and rejects fractional years', async () => {
+  const initial = values()
+  const key = timelineYearPrefix + 'fixture-world'
+  const map = appendEdit({ ...createWorldMap('Остров', 1000, 700), timelineId: 'fixture-world' },
+    { kind: 'region', key: 'west', name: 'Запад', color: '#ae5944', crest: 'oak', parent: '', year: -10 })
+  initial.set(key, '-8')
+  initial.set(cartographerKey, JSON.stringify([map]))
+  const json = await exportFullAtlasBackup({ storage: memoryStorage(initial), music: memoryMusic() })
+  const storage = memoryStorage()
+  await restoreFullAtlasBackup(json, { storage, music: memoryMusic() })
+  assert.deepEqual(storage.data, initial)
+  initial.set(key, '0.2')
+  await assert.rejects(exportFullAtlasBackup({ storage: memoryStorage(initial), music: memoryMusic() }))
 })
 
 test('invalid links, cycles and duplicate tasks stop restore before any writes', async () => {

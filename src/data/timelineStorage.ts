@@ -11,6 +11,7 @@ import { validateCalendarEra } from '../domain/calendarYear.ts'
 import { isAtlasColor, isCharacterDate, isCharacterLifeOrderValid, validateOrganization, validateEvent, type Organization, type ArchiveEntry, type Timeline, type TimelineCalendar, type TimelineCharacter, type TimelineEvent } from '../domain/timeline.ts'
 
 const keyPrefix = 'arena-atlas:timeline:v1:'
+export const timelineYearPrefix = 'arena-atlas:timeline-year:'
 
 export type SavedTimeline = { id: string; timeline: Timeline }
 
@@ -197,7 +198,9 @@ function parseTimeline(value: unknown): Timeline | null {
   }
   const abilityNames = new Set(timeline.lore?.abilities)
   const spellNames = new Set(timeline.lore?.spells)
+  const cultureIds = new Set(timeline.lore?.cultures.map(item => item.id))
   if (timeline.characters?.some(person => person.raceTraits?.abilityNames?.some(name => !abilityNames.has(name)) ||
+    person.raceTraits?.cultureIds?.some(id => !cultureIds.has(id)) ||
     person.raceTraits?.spellNames?.some(name => !spellNames.has(name)))) return null
   const backgroundIds = new Set(timeline.lore?.backgrounds?.map(entry => entry.id))
   if (timeline.characters?.some(person => person.backgroundId !== undefined && !backgroundIds.has(person.backgroundId))) return null
@@ -323,6 +326,7 @@ export function deleteTimeline(
   if (!id.trim()) throw new Error(t('Для удаления нужен идентификатор таймлайна.'))
 
   storage.removeItem(keyPrefix + id)
+  storage.removeItem(timelineYearPrefix + id)
 }
 
 const selectionKey = 'arena-atlas:selection:v1'

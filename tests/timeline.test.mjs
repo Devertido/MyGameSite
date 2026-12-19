@@ -13,7 +13,7 @@ import { toCalendarYear } from '../src/domain/calendarYear.ts'
 import { calendarDay, eventDays, validateEvent, validateTimelineBounds } from '../src/domain/timeline.ts'
 import { timelineSnapshot, deleteTimeline, exportTimeline, importTimeline, loadTimelines, rememberSelection, restoreSelection, saveTimeline } from '../src/data/timelineStorage.ts'
 
-import { appliedAbilityEffects, effectiveSpeed, emptyLore, legacyBeastSpeed, raceDetailsFor, parseRaceMeasure, readRaceMeasure, removeMissingLoreLinks } from '../src/domain/lore.ts'
+import { appliedAbilityEffects, characterRace, effectiveSpeed, emptyLore, legacyBeastSpeed, raceDetailsFor, parseRaceMeasure, readRaceMeasure, removeLoreEntry, removeMissingLoreLinks } from '../src/domain/lore.ts'
 import { addHouseRelationship, childSurname, houseGenerations, layoutHouseRows, removeHouseRelationship } from '../src/domain/houseTree.ts'
 
 test('Иконка класса, основные характеристики и тексты компонентов переживают резервную копию', () => {
@@ -30,6 +30,32 @@ test('Иконка класса, основные характеристики �
   invalid.lore.classBadges[0].icon = 'warrior'
   invalid.lore.classPrimaryAbilities[0].abilities.push('strength')
   assert.throws(() => importTimeline(exportTimeline(invalid)))
+})
+
+test('Культуры расы и личный выбор персонажа сохраняются и очищаются при удалении культуры', () => {
+  const { daysPerYear, ...calendar } = standardYear
+  const traits = { lifespan: '', height: '', size: '', bonuses: '', debuffs: '' }
+  const race = { ...traits, name: 'Люди', image: '', cultureIds: ['north', 'south'] }
+  const person = { id: 'p', name: 'Лира', description: '', race: race.name, raceTraits: { ...traits, cultureIds: ['south'] } }
+  const timeline = { name: 'Мир', startYear: -10, endYear: 100, daysPerYear,
+    calendars: [{ ...calendar, name: 'Основной', era: { systemAnchorYear: 0, calendarAnchorYear: 0, hasYearZero: true } }],
+    characters: [person], lore: { ...emptyLore, races: [race.name], raceDetails: [race],
+      cultures: race.cultureIds.map(id => ({ id, name: id, fields: ['', '', '', ''], links: [] })) } }
+  const restore = value => importTimeline(exportTimeline(value))
+  assert.deepEqual(restore(timeline), timeline)
+  assert.deepEqual(characterRace(timeline.lore, { ...person, raceTraits: traits }).cultureIds, race.cultureIds)
+  assert.deepEqual(characterRace(timeline.lore, person).cultureIds, ['south'])
+  for (const ids of [['north', 'north'], ['missing']]) {
+    const invalidRace = structuredClone(timeline)
+    invalidRace.lore.raceDetails[0].cultureIds = ids
+    assert.throws(() => restore(invalidRace))
+    const invalidPerson = structuredClone(timeline)
+    invalidPerson.characters[0].raceTraits.cultureIds = ids
+    assert.throws(() => restore(invalidPerson))
+  }
+  const updated = restore(removeMissingLoreLinks({ ...timeline, lore: removeLoreEntry(timeline.lore, 'cultures', 'south') }))
+  assert.deepEqual(updated.lore.raceDetails[0].cultureIds, ['north'])
+  assert.deepEqual(characterRace(updated.lore, updated.characters[0]).cultureIds, [])
 })
 
 const era = { systemAnchorYear: 100, calendarAnchorYear: 1, hasYearZero: false }

@@ -167,7 +167,7 @@ export function CharactersPage({ timeline, save, characterId, familyOpen, onOpen
                     </ul>
                   </details>
                 {raceDetails && <details className="character-fold"><summary>{t('Расовые особенности')}</summary>
-                  <MagicDetails race={{ ...raceDetails, image: '' }} />
+                  <MagicDetails race={{ ...raceDetails, image: '' }} cultures={timeline.lore?.cultures} />
                 </details>}
                 <details className="character-fold character-spells"><summary>{t('Заклинания')}</summary>
                   {spells.length ? <ul>{spells.map(name => {

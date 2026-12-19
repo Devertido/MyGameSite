@@ -10,6 +10,11 @@ import type { LocationLink, LocationLinks } from './domain/locationLinks'
 import { OrganizationsPage } from './components/OrganizationsPage'
 import { CharactersPage } from './components/CharactersPage'
 import { EventsPage } from './components/EventsPage'
+import { useTimelineYear } from './components/useTimelineYear'
+import { readWorldMaps } from './data/cartographer'
+import { saveEventTimeline } from './data/territorialEvents'
+import type { WorldMap } from './domain/cartographer'
+import type { EventMapChange } from './domain/territorialEvents'
 import { WikiLinksProvider } from './components/WikiText'
 import { TimelineScale } from './components/TimelineScale'
 import { LorePage } from './components/LorePage'
@@ -27,7 +32,8 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
   loreSection?: string; familyOpen?: boolean; eventYear?: number; eventId?: string; characterId?: string; organizationId?: string; entryId?: string
   chronicle?: boolean; worldId?: string; onWorldChange?: (id: string) => void
   embeddedReference?: { timeline: Timeline | null; onCancelCreate?: () => void; navigate: (hash: string) => void; onSave: (timeline: Timeline) => void; startWithBanner?: boolean; locationLinks?: LocationLinks }
-  embeddedTimeline?: { create: boolean; onClose: () => void }
+  embeddedTimeline?: { create: boolean; onClose: () => void; mapYears?: Map<number, string[]>
+    maps: WorldMap[]; onMapsChange: (maps: WorldMap[]) => void }
 }) {
   const [deleteError, setDeleteError] = useState('')
   const eventPickerRef = useRef<HTMLDialogElement>(null)
@@ -61,6 +67,14 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
   const selected = embeddedReference?.timeline
     ? { id: referenceId, timeline: embeddedReference.timeline }
     : library.entries.find(({ id }) => id === selectedId)
+  const { selectYear } = useTimelineYear(embeddedTimeline && selected?.id, selected?.timeline)
+  const [catalogMaps, setCatalogMaps] = useState(() => {
+    if (page === 'events' && !embeddedReference) {
+      try { return readWorldMaps() } catch { return [] }
+    }
+    return []
+  })
+  const linkedMaps = (embeddedTimeline?.maps ?? catalogMaps).filter(map => map.timelineId === selectedId)
   const [message, setMessage] = useState('')
   const [editing, setEditing] = useState<typeof selected>(undefined)
   const [formVersion, setFormVersion] = useState(0)
@@ -239,7 +253,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
     notifyWorldLibrary()
   }
 
-  function saveSelectedContent(update: (timeline: Timeline) => Timeline, link?: LocationLink) {
+  function saveSelectedContent(update: (timeline: Timeline) => Timeline, link?: LocationLink, change?: EventMapChange) {
     if (!selected) throw new Error(t('Выберите таймлайн.'))
     const { id } = selected
     const latest = id === referenceId ? { id, timeline: readReference() } : loadTimelines().entries.find((item) => item.id === id)
@@ -251,6 +265,10 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
     try {
       if (id === referenceId && link && embeddedReference?.locationLinks) embeddedReference.locationLinks.save(timeline, link)
       else if (id === referenceId) writeReference(timeline)
+      else if (change) {
+        const maps = saveEventTimeline(id, timeline, change)
+        if (maps) (embeddedTimeline?.onMapsChange ?? setCatalogMaps)(maps)
+      }
       else saveTimeline(id, timeline)
     } catch (error) {
       if (error instanceof DOMException) throw new Error(t('Не удалось записать изменения в хранилище браузера.'))
@@ -263,6 +281,21 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
     }))
     notifyWorldLibrary()
     embeddedReference?.onSave(timeline)
+  }
+
+  function saveEvents(events: TimelineEvent[], change?: EventMapChange) {
+    const ids = new Set(events.map(({ id }) => id))
+    saveSelectedContent(timeline => ({
+      ...timeline, events,
+      chronicles: timeline.chronicles?.map(entry => ({
+        ...entry, eventIds: entry.eventIds?.filter(id => ids.has(id)),
+      })),
+    }), undefined, change)
+    if (timelineDraft) {
+      const saved = events.find(e => e.id === change?.eventId)
+      if (saved) selectYear(saved.year)
+      setTimelineDraft(undefined)
+    }
   }
 
   function placeEvent(id: string) {
@@ -404,17 +437,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
           onCancelCreate={embeddedReference?.onCancelCreate}
           timeline={selected.timeline}
           calendar={selected.timeline.calendars[calendarIndex] ?? selected.timeline.calendars[0]}
-          save={(events: TimelineEvent[]) => {
-            const ids = new Set(events.map(({ id }) => id))
-            saveSelectedContent((timeline) => ({
-              ...timeline,
-              events,
-              chronicles: timeline.chronicles?.map((entry) => ({
-                ...entry,
-                eventIds: entry.eventIds?.filter((id) => ids.has(id)),
-              })),
-            }))
-          }}
+          timelineId={selected.id} maps={linkedMaps} save={saveEvents}
         />
       )
     }
@@ -476,6 +499,8 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
           <>
             <TimelineScale
               chronicle={chronicle}
+              timelineId={embeddedTimeline ? selected.id : undefined}
+              mapYears={embeddedTimeline?.mapYears}
               onYearChange={embeddedTimeline && (year => { currentYear.current = year })}
               editEvent={embeddedTimeline && (id => {
                 const event = selected.timeline.events?.find(item => item.id === id)
@@ -488,10 +513,7 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
             {timelineDraft && <EventsPage timelineDraft={timelineDraft} timeline={selected.timeline}
               calendar={selected.timeline.calendars[calendarIndex] ?? selected.timeline.calendars[0]}
               onCancelCreate={() => setTimelineDraft(undefined)}
-              save={events => {
-                saveSelectedContent(timeline => ({ ...timeline, events }))
-                setTimelineDraft(undefined)
-              }} />}
+              timelineId={selected.id} maps={linkedMaps} save={saveEvents} />}
             <div className="timeline-maps">
               
               <TimelineLocationMap key={selected.id} locations={selected.timeline.locations} />
@@ -517,6 +539,11 @@ function App({ page, eventYear, eventId, characterId, organizationId, entryId, l
                   {event.onTimeline === false ? (
                     <button type="button" onClick={() => placeEvent(event.id)}>{t("Добавить на таймлайн")}</button>
                   ) : <span>{t("Уже на таймлайне")}</span>}
+                  {embeddedTimeline && <button type="button" onClick={() => {
+                    eventPickerRef.current?.close()
+                    selectYear(event.year)
+                    setTimelineDraft({ year: event.year, event })
+                  }}>{t('Редактировать')}</button>}
                 </li>
               ))}
             </ul>

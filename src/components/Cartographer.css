@@ -330,6 +330,75 @@
 .cartographer-options :is(h2, h3) { margin: 0; font: bold 16px/1.2 Georgia, serif; overflow-wrap: anywhere; color: #f8e6bc; }
 .cartographer-options h2 { font-size: 19px; margin-bottom: 12px; }
 .cartographer-options .cartographer-scope { display: block; width: 100%; margin-bottom: 12px; }
+.cartographer[data-panel=true]:has(.map-theme) { grid-template-columns: minmax(0, 1fr) clamp(260px, 25cqw, 316px); }
+.cartographer .map-theme, .cartographer .map-theme-editor, .cartographer .map-theme label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cartographer .map-theme {
+  font-size: 13px;
+  margin: 0 0 14px;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+}
+.cartographer .map-theme h3, .map-theme-key { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cartographer .map-theme h3 small { margin-left: auto; color: var(--gold); }
+.cartographer .map-theme small { color: var(--muted); font: 12px/1.45 "Segoe UI", sans-serif; }
+.cartographer .map-theme small[role=alert] { color: #ffba97; }
+.cartographer .map-theme label { gap: 4px; color: var(--gold); }
+.cartographer .map-theme :is(input, select) {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  color: #fff2d5;
+  background: #091f1b;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px;
+  font: inherit;
+}
+.map-theme-swatch { flex: 0 0 13px; height: 13px; border-radius: 50%; border: 1px solid #fff5dc77; }
+.map-theme-list { display: grid; gap: 3px; max-height: 26vh; overflow: auto; scrollbar-width: thin; }
+.cartographer .map-theme-list > :is(div, button) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px;
+  background: #071d1840;
+  border-radius: 6px;
+  text-align: left;
+  justify-content: start;
+  min-width: 0;
+}
+.cartographer .map-theme-list b { margin-left: auto; max-width: 54%; color: #fae4b4; font-weight: 500; text-align: right; }
+.cartographer .map-theme-editor { padding: 10px; border: 1px solid var(--border); border-radius: 7px; background: #051a172e; }
+.cartographer .map-theme summary { color: var(--gold); cursor: pointer; }
+.cartographer .map-theme details[open] summary { margin-bottom: 8px; }
+.cartographer .map-theme details:not([open]) { display: block; }
+.cartographer .map-theme [aria-pressed=true] { border-color: var(--gold); background: #f7cd7b18; }
+.cartographer .map-theme-apply { color: #172a22; background: var(--gold); font-weight: 600; }
+.cartographer .map-theme-apply:enabled:hover { background: #ffe4a9; color: #162921; }
+.cartographer .map-theme-remove { color: #ffb99c; }
+.cartographer .map-trade-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
+.cartographer .map-trade-item button:first-child { display: grid; gap: 3px; justify-content: start; text-align: left; background-color: #081d1966; }
+.cartographer .map-trade-swap { justify-self: end; font-size: 18px; margin-block: -7px -19px; z-index: 1; color: var(--gold); }
+.map-timeline { display: grid; gap: 7px; margin-bottom: 12px; padding: 10px 0; border-block: 1px solid var(--border); }
+.map-timeline > label, .map-timeline select { display: grid; width: 100%; min-width: 0; gap: 6px; }
+.map-timeline strong { display: flex; align-items: center; gap: 6px; font: bold 15px Georgia, serif; color: #f8e6bc; }
+.map-timeline strong svg { width: 15px; height: 15px; color: var(--gold); }
+.map-timeline small, .map-year-bounds { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.map-year-bounds { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.map-year-event { color: var(--gold); padding-left: 8px; border-left: 2px solid; overflow-wrap: anywhere; }
+.map-year-jump { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+.cartographer .map-timeline button { color: var(--gold); border-color: var(--border); padding: 4px; }
+.cartographer .map-year-jump button { font-size: 21px; line-height: 1; }
+.map-year-jump label { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.cartographer .map-year-jump input { width: 100%; min-width: 0; height: 32px; padding: 2px 4px; border-radius: 6px;
+  font: bold 15px "Segoe UI",sans-serif; text-align: center; color: var(--gold); background: #0c221d; border: 1px solid var(--border); }
+.map-year-status { white-space: nowrap; color: var(--gold); margin: 0 4px; }
 .cartographer-options .map-import-open,
 .cartographer-options .map-plan-tools button {
   width: 100%;
@@ -437,7 +506,7 @@
 
 @container (max-width: 759px) {
   .cartographer-bar strong { display: none; }
-  .cartographer[data-panel=true] { grid-template-columns: minmax(0, 1fr); }
+  .cartographer[data-panel=true], .cartographer[data-panel=true]:has(.map-theme) { grid-template-columns: minmax(0, 1fr); }
   .cartographer-options { position: absolute; grid-area: auto; inset: 48px 0 36px auto; width: min(232px, 100%); box-shadow: -8px 0 24px #081c1980; }
   .cartographer-bar .cartographer-saved { visibility: hidden; width: 0; margin-left: 0; }
 }

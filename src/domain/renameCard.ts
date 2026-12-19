@@ -41,6 +41,7 @@ export function renameReferenceCard(timeline: Timeline, card: ReferenceCard, tit
   if (!lore) throw new Error('Не удалось прочитать справочник.')
   if (type === 'creature') return { ...next, lore: { ...lore, bestiary: lore.bestiary?.map(renameById) } }
   if (type === 'culture') return { ...next, lore: { ...lore, cultures: lore.cultures.map(renameById) } }
+  if (type === 'faith') return { ...next, lore: { ...lore, faiths: lore.faiths.map(renameById) } }
 
   // These sections use the name itself as a primary key.
   const kind = cardSections[type]

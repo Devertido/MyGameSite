@@ -7,7 +7,7 @@ import type { Timeline, TimelineCharacter } from './timeline'
 
 export const cardSections = {
   character: 'characters', ability: 'abilities', item: 'items', product: 'goods', spell: 'spells',
-  location: 'locations', creature: 'bestiary', culture: 'cultures', class: 'classes', race: 'races',
+  location: 'locations', creature: 'bestiary', culture: 'cultures', faith: 'faiths', class: 'classes', race: 'races',
   surname: 'surnames', event: 'events', organization: 'organizations', background: 'backgrounds',
 } as const satisfies Record<AtlasCardType, AtlasSection>
 
@@ -90,6 +90,8 @@ export function referenceCards(timeline: Timeline | null): ReferenceCard[] {
         ['Уровень', item.combat?.level], ['Опасность', item.combat?.challenge]])),
     ...(lore?.cultures ?? []).map(item => card('culture', item.id, item.name, item.fields.find(Boolean), undefined,
       [['Языки', item.fields[0]], ['Обычаи', item.fields[1]]])),
+    ...(lore?.faiths ?? []).map(item => card('faith', item.id, item.name, item.fields.find(Boolean), undefined,
+      [['Божества', item.fields[0]], ['Культы', item.fields[1]]])),
     ...(lore?.races ?? []).map(name => {
       const race = lore?.raceDetails?.find(item => item.name === name)
       return card('race', name, name, glossaryDescription(lore, 'races', name), race?.image,

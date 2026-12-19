@@ -6,6 +6,7 @@ import { drawRegionLabels, type LabelLayout } from './mapHeraldry.ts'
 import { drawMapLabels } from './mapLettering.ts'
 import { drawPlaces } from './mapSurface.ts'
 import { drawGroundCover } from './mapGroundCover.ts'
+import { drawOverlay } from './mapOverlay.ts'
 import { drawLocationPin } from './mapArt.ts'
 import { drawFeature, drawParts } from './mapSymbols.ts'
 import { roadLayers, withBridges, type WaterMask } from '../domain/mapRoads.ts'
@@ -177,6 +178,7 @@ export async function exportSvg(map: WorldMap, places: Place[], ground: WaterMas
     const target = layer('labels-' + key, names.layers.get(key)!.name)
     drawMapLabels(new SvgPen(target, metrics), map, group, ground.routes)
   }
+  if (map.theme) drawOverlay(new SvgPen(layer('theme'), metrics), map)
   if (map.layers.places && places.length) drawPlaces(new SvgPen(layer('places'), metrics, map.assets), map, places)
   return new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml;charset=utf-8' })
 }

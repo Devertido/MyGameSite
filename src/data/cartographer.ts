@@ -20,7 +20,19 @@ export function readWorldMaps(storage: Pick<MapStorage, 'getItem'> = localStorag
 }
 
 export function saveWorldMap(map: WorldMap, original?: WorldMap, storage: MapStorage = localStorage) {
-  if (!validWorldMap(map)) throw new Error('Проверьте название, размер и содержимое карты.')
+  if (!validWorldMap(map)) {
+    const last = map.edits[map.cursor - 1]
+    if (last?.kind === 'retire' && last.year !== undefined) {
+      throw new Error('В более поздние годы эта территория или её провинции ещё используются. Удаление отменено.')
+    }
+    if (last?.kind === 'relation' && last.year !== undefined) {
+      throw new Error('Связь противоречит истории государств. Проверьте вассалитет в последующие годы.')
+    }
+    if (original?.territorialEvents?.length && (map.cursor !== original.cursor || map.timelineId !== original.timelineId)) {
+      throw new Error('Правка затрагивает территории, связанные с событиями. Проверьте порядок изменений на таймлайне.')
+    }
+    throw new Error('Проверьте название, размер и содержимое карты.')
+  }
   const maps = readWorldMaps(storage)
   const previous = maps.find(item => item.id === map.id)
   if (JSON.stringify(previous) !== JSON.stringify(original)) {

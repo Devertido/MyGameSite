@@ -10,7 +10,7 @@ import './AtlasCatalog.css'
 
 const artwork = {
   character: 'person', ability: 'spark', item: 'gem', product: 'gem', spell: 'book', location: 'castle',
-  creature: 'paw', culture: 'temple', class: 'compass', surname: 'tree', race: 'person',
+  creature: 'paw', culture: 'temple', faith: 'spark', class: 'compass', surname: 'tree', race: 'person',
   event: 'calendar', organization: 'flag', background: 'scroll',
 } as const
 

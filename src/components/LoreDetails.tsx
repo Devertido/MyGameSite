@@ -1,4 +1,4 @@
-import { WikiText } from './WikiText'
+import { EntryLink, WikiText } from './WikiText'
 import { t } from '../i18n.ts'
 import { abilities } from '../domain/abilities'
 import { MovementFields, SpeedValue } from './MovementFields'
@@ -66,8 +66,43 @@ function RacialPowers({ race, lore }: { race?: RaceDetails; lore: WorldLore }) {
   </fieldset>
 }
 
-export function RaceFields({ race, lore, personal }: { race?: RaceDetails; lore: WorldLore; personal?: boolean }) {
+type RaceFieldsProps = { race?: RaceDetails; lore: WorldLore; personal?: boolean }
+
+function RaceCultures({ race, lore, personal }: RaceFieldsProps) {
+  const [ids, setIds] = useState(race?.cultureIds ?? [])
+  const [drafts, setDrafts] = useState<string[]>([])
+  if (personal && !lore.cultures.length) return null
+  const available = lore.cultures.filter(item => !ids.includes(item.id))
+  return <fieldset className="race-powers race-cultures">
+    <legend>{t('Культуры')}</legend>
+    {ids.length > 0 && <div>{ids.map(id => {
+      const culture = lore.cultures.find(item => item.id === id)
+      return culture && <div key={id}>
+        <input type="hidden" name="race-culture" value={id} />
+        {culture.name}
+        <button type="button" aria-label={t('Убрать культуру') + ' · ' + culture.name}
+          onClick={() => setIds(ids.filter(value => value !== id))}>×</button>
+      </div>
+    })}</div>}
+    {drafts.map(key => <div key={key}>
+      <label>{t('Название культуры')}<input name="new-culture" required autoFocus /></label>
+      <button type="button" aria-label={t('Убрать культуру')} onClick={() => setDrafts(drafts.filter(id => id !== key))}>×</button>
+    </div>)}
+    <div>
+      {available.length > 0 && <select aria-label={t('Добавить культуру')} value="" onChange={event => setIds([...ids, event.currentTarget.value])}>
+        <option value="" disabled>{t('Выбрать из справочника')}</option>
+        {available.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+      </select>}
+      {!personal && <button type="button" onClick={() => setDrafts([...drafts, crypto.randomUUID()])}>
+        <span aria-hidden="true">＋ </span>{t('Создать культуру')}
+      </button>}
+    </div>
+  </fieldset>
+}
+
+export function RaceFields({ race, lore, personal }: RaceFieldsProps) {
   return <>
+    <RaceCultures race={race} lore={lore} personal={personal} />
     {!personal && <ImageField name="lore-image" label={t("Изображение расы")} initial={race?.image} largeIllustration />}
     {raceMeasures.map(([key, label, unit]) => {
       const previous = race?.[key] ?? ''
@@ -133,11 +168,16 @@ export function SpellFields({ spell, ability = false }: { spell?: SpellDetails; 
   </>
 }
 
-export function MagicDetails({ race }: { race?: RaceDetails }) {
+export function MagicDetails({ race, cultures }: { race?: RaceDetails; cultures?: WorldLore['cultures'] }) {
   if (!race) return null
+  const linked = cultures?.filter(culture => race.cultureIds?.includes(culture.id))
   return <div className="race-detail-sheet" data-illustrated={Boolean(race.image)}>
     {race.image && <figure className="race-detail-art"><img src={race.image} alt={race.name} /></figure>}
     <div className="race-detail-facts">
+      {!!linked?.length && <section className="race-culture-links">
+        <h3>{t('Культуры')}</h3>
+        {linked.map(({ id, name }) => <EntryLink key={id} href={'#lore?section=cultures&entry=' + encodeURIComponent(id)}>{name}</EntryLink>)}
+      </section>}
       {race.speedFeet !== undefined && <section><h3>{t('Скорость')}</h3><p><SpeedValue movement={race} /></p></section>}
       {raceMeasures.map(([key, label]) => race[key] && (
         <section key={key} className={'lore-' + key}>

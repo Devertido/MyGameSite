@@ -38,6 +38,7 @@ function world(storage) {
       ...emptyLore, classes: ['Маг'], spells: ['Свет'], abilities: ['Свет'], surnames: ['Север'], races: ['Свет'],
       backgrounds: [{ id: 'a', name: 'Скиталец', description: '', image: '' }],
       cultures: [{ id: 'a', name: 'Народ', fields: ['', '', '', ''], links: [] }],
+      faiths: [{ id: 'a', name: 'Вера', fields: ['', '', '', ''], links: [] }],
       bestiary: [{ id: 'a', name: 'Волк', type: 'Зверь', description: '', image: '', abilities: {} }],
       classProgression: [{ name: 'Маг', levels: [{ level: 1, skills: '', abilities: '', spells: ['Свет'], abilityNames: ['Свет'] }] }],
     },

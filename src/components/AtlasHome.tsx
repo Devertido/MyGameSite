@@ -23,6 +23,7 @@ import { createWallProject, deleteWallProject, listWallProjects, renameWallProje
 import { readWallVaults, saveWallVaults } from '../data/wallVaults'
 import { readReference, referenceId, writeReference } from '../data/referenceStorage'
 import { loadTimelines, saveTimeline, timelineSnapshot } from '../data/timelineStorage'
+import { changeYears } from '../domain/mapHistory'
 import { notifyWorldLibrary, worldLibraryEvent } from '../data/worldLibrary'
 import { withTimelineCharacters } from '../domain/timelineCharacters'
 import type { Timeline, TimelineCharacter } from '../domain/timeline'
@@ -124,6 +125,16 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
   const [catalogType, setCatalogType] = useState<AtlasCardType | ''>('')
   const [catalogQuery, setCatalogQuery] = useState('')
   const [timelines, setTimelines] = useState(readHomeTimelines)
+  const mapYears = useMemo(() => {
+    const byTimeline = new Map<string, Map<number, string[]>>()
+    for (const map of worldMaps) {
+      if (!map.timelineId) continue
+      const dates = byTimeline.get(map.timelineId) ?? new Map<number, string[]>()
+      for (const year of changeYears(map)) dates.set(year, [...(dates.get(year) ?? []), map.name])
+      byTimeline.set(map.timelineId, dates)
+    }
+    return byTimeline
+  }, [worldMaps])
   useEffect(() => {
     function refresh() { setTimelines(readHomeTimelines()) }
     window.addEventListener(worldLibraryEvent, refresh)
@@ -180,6 +191,21 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     setActivePane(next)
   }
 
+  function showMapTimeline(pane: WorkspacePane, id: string) {
+    const item: PaneItem = { kind: 'page', id: timelinePrefix + id }
+    function existing(node: PaneLayout): WorkspacePane | undefined {
+      if (!('tabs' in node)) return existing(node.first) ?? existing(node.second)
+      if (node.id !== pane.id && node.tabs.some(tab => tab.item?.id === item.id)) return node
+    }
+    const open = existing(layout)
+    if (open) return openDocument(item, open.id)
+    const next = makePane(crypto.randomUUID(), { id: crypto.randomUUID(), item })
+    const group = crypto.randomUUID()
+    setLayout(current => changePane(current, pane.id, first =>
+      ({ id: group, direction: 'down', ratio: .64, first, second: next })))
+    setActivePane(next.id)
+  }
+
   function navigateReference(hash: string, paneId: string) {
     const target = homeCardTarget(hash, referenceId)
     if (!target) return false
@@ -229,7 +255,8 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
     }
     const next = withTimelineCharacters(latest, characters)
     writeReference(next)
-    setReference(next)
+    // Keep the same field order as the next read in the concurrent-edit check.
+    setReference(readReference())
     if (characterId === 'new') {
       setCreating(null)
       const created = characters.at(-1)
@@ -407,6 +434,7 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       const map = worldMaps.find(entry => 'cartographer:' + entry.id === item.id)
       if (!map) return null
       content = <Cartographer key={map.id} map={map} onSave={next => setWorldMaps(saveWorldMap(next, map))}
+        timelines={timelines} reference={reference} openTimeline={id => showMapTimeline(pane, id)}
         records={records} linked={locationLinks.index.linked} dragType={objectDragType}
         views={mapViews} viewKey={pane.id + '/' + map.id}
         otherCards={[...characterCards, ...cards.map(card => ({ ...card, id: 'card:' + card.id }))]}
@@ -480,6 +508,8 @@ export function AtlasHome({ settings }: { settings: WallSettingsProps }) {
       </section>
     } else if (item.id.startsWith(timelinePrefix)) {
       content = <HomeTimeline key={documentLabel(item)} id={item.id === newTimeline.id ? undefined : item.id.slice(timelinePrefix.length)}
+        maps={worldMaps} onMapsChange={setWorldMaps}
+        mapYears={mapYears.get(item.id.slice(timelinePrefix.length))}
         onOpen={id => {
           openDocument({ kind: 'page', id: timelinePrefix + id }, pane.id)
           setTreeOpen(true)

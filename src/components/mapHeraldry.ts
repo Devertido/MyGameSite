@@ -125,11 +125,13 @@ export function regionBoxes(ctx: Context, map: WorldMap, layout?: LabelLayout): 
     const auto = Math.min(isProvince(region) ? 23 : 31, Math.max(14, radius / unit * .46)) * unit
     const country = !exposed.has(region.key) && national
     const axis = (country ? regionAxes(map, country) : axes).get(layout.regions.indexOf(region) + 1)!
-    const angle = (region.labelAngle ?? axis.angle) * Math.PI / 180
-    const curve = (region.labelBend ?? axis.bend) / 100
+    // Short, widely spaced names can obscure the new colours, totals and trade routes.
+    const compact = map.theme && region.labelSpan === undefined && region.labelAngle === undefined && region.labelBend === undefined
+    const angle = (region.labelAngle ?? (compact ? 0 : axis.angle)) * Math.PI / 180
+    const curve = (region.labelBend ?? (compact ? 0 : axis.bend)) / 100
     const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle))
     const fixed = positions.get(region.key)
-    const anchor = fixed ?? (regionAt({ ...(country || layout), hitGrid: undefined }, map, axis)?.key === region.key ? axis : { x, y })
+    const anchor = fixed ?? (!compact && regionAt({ ...(country || layout), hitGrid: undefined }, map, axis)?.key === region.key ? axis : { x, y })
     const roomX = fixed ? 2 * Math.min(fixed.x, map.width - fixed.x) : map.width
     const roomY = fixed ? 2 * Math.min(fixed.y, map.height - fixed.y) : map.height
     const width = Math.max(1, Math.min(axis.length * (region.labelSpan ?? 82) / 100,
@@ -138,7 +140,9 @@ export function regionBoxes(ctx: Context, map: WorldMap, layout?: LabelLayout): 
     ctx.font = regionFont(region, auto)
     const size = region.fontSize ? Math.min(region.fontSize, 100 * unit)
       : Math.min(auto, Math.max(4, auto * width / Math.max(ctx.measureText(region.name).width, 1)))
-    const box = { region, size, width, angle, bend: width * curve }
+    ctx.font = regionFont(region, size)
+    const span = compact ? Math.min(width, ctx.measureText(region.name).width * 1.12) : width
+    const box = { region, size, width: Math.max(1, span), angle, bend: width * curve }
     const offset = !fixed && country ? -Math.min(size * 1.8, radius * .45)
       : !fixed && national && region.parent && !exposed.has(region.parent) ? Math.min(size, radius * .35) : 0
     return { ...box, fixed: !!fixed, ...regionPosition(map, box,

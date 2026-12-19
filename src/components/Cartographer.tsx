@@ -1,4 +1,14 @@
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { changeYears, mapAtYear, mapDocument, politicalEdits, type MapView } from '../domain/mapHistory'
+import { linkMapTimeline } from '../domain/territorialEvents'
+import type { SavedTimeline } from '../data/timelineStorage'
+import type { Timeline } from '../domain/timeline'
+import { MapTimeline } from './MapTimeline'
+import { MapThemePanel } from './MapThemePanel'
+import { mapThemes, type MapTheme } from '../domain/mapRelations'
+import { themeData } from '../domain/mapThemes'
+import { drawOverlay } from './mapOverlay'
+import { useTimelineYear } from './useTimelineYear'
 import { appendEdit, clamp, featureBounds, featureLayer, featureTools, fillRegion, hitFeature, isBuilding,
   countryForPlace, isFeatureTool, isStamp, map8kSize, mapFeatures, mapLayers, mapPlaces, mapPoint, mapRegions, mapStyles, moveFeature, placeBuilding,
   mountainTypes, forestTypes, sweepFeatures, type ForestKind, type MountainKind, type BrushStroke, type BuildingKind, type FeatureStroke, type MapFeature,
@@ -28,6 +38,7 @@ import { drawMapLabels, hitLabel, type LabelBox } from './mapLettering'
 import { LabelEditor, NameLayers, VisibilityIcon } from './MapNames'
 import { loadAssets } from './mapStamps'
 import { MapCoastImport } from './MapCoastImport'
+import { MapHeightEditor } from './MapHeightEditor'
 import { biomes, isProvince, planHouse, plants, type Plant, stampById, type AreaStroke, type Biome, type Region, type RegionFill } from '../domain/mapCatalog'
 import { BiomePicker, LibraryPicker, MountainPicker, RegionPicker, StampIcon } from './MapPalettes'
 import { forestArtwork } from './mapForests'
@@ -37,6 +48,7 @@ import { controlPath, hitPath, insertRidgeWidth, pathGuide, setPathPoint } from 
 import './Cartographer.css'
 
 const icons = {
+  relief: 'M2 15C2 10 6 11 8 5S19 1 21 9S21 22 12 21S2 20 2 15ZM6 15C6 12 10 12 11 7S18 6 18 12S15 18 11 17S6 17 6 15ZM11 13Q13 11 14 9Q17 15 11 13Z',
   link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l2-2',
   nodes: 'M3 15h5v5H3zM10 3h5v5h-5zM17 14h5v5h-5zM6 15l5-7m3 0 5 6',
   eraser: 'M3 13 13 3a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3L11 21H8l-5-5a2 2 0 0 1 0-3ZM7 9l8 8M10 21h11',
@@ -79,7 +91,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
 const tools = [['select', 'Выбор'], ['hand', 'Перемещение'], ['land', 'Суша'], ['water', 'Вода'],
   ...featureTools, ['location', 'Добавить локацию'], ['label', 'Названия'], ['eraser', 'Ластик'], ['biome', 'Биомы'], ['vegetation', 'Низкая растительность'], ['territory', 'Территории']] as const
 const eraserModes = [
-  ['objects', 'Объекты и линии'], ...mapLayers.filter(([id]) => !['coast', 'grid', 'ocean', 'borders', 'provinces'].includes(id)),
+  ['objects', 'Объекты и линии'], ...mapLayers.filter(([id]) => !['coast', 'grid', 'ocean', 'borders', 'provinces', 'relief'].includes(id)),
   ['water', 'Вода'], ['territory', 'Территории'], ['label', 'Названия'],
 ] as const
 type EraserMode = typeof eraserModes[number][0]
@@ -92,16 +104,21 @@ const bridgeHint = 'Нажмите, чтобы поставить мост, ил
 const fit = { zoom: 1, x: .5, y: .5 }
 
 // River mouths, unlike stamps, are composited with the actual shoreline.
-function sameTerrain(a: WorldMap, b: WorldMap) {
+function sameTerrain(a: MapView, b: MapView) {
+  if (a.territorialEvents !== b.territorialEvents || (a.territorialEvents?.length && a.asOf !== b.asOf)) return false
+  if (a.overlay !== b.overlay && (!a.overlay || !b.overlay || a.overlay.colors.size !== b.overlay.colors.size ||
+    [...a.overlay.colors].some(([key, color]) => b.overlay?.colors.get(key) !== color))) return false
   if (a.width !== b.width || a.height !== b.height || a.style !== b.style || a.scope !== b.scope ||
     a.political !== b.political || a.layers.river !== b.layers.river || a.layers.biomes !== b.layers.biomes ||
+    a.layers.relief !== b.layers.relief ||
     a.layers.borders !== b.layers.borders || a.layers.provinces !== b.layers.provinces ||
     a.layers.land !== b.layers.land || a.layers.ocean !== b.layers.ocean ||
     a.layers.grid !== b.layers.grid || a.layers.coast !== b.layers.coast) return false
-  const terrain = (map: WorldMap, i: number) => {
+  const terrain = (map: MapView, i: number) => {
     if (i >= map.cursor) return
     const edit = map.edits[i]
-    if (['land', 'water', 'islands', 'plain', 'coastline', 'biome', 'region', 'retire', 'territory', 'river'].includes(edit.kind)) return edit
+    if (edit.year !== undefined && map.asOf !== undefined && edit.year > map.asOf) return
+    if (['land', 'water', 'islands', 'plain', 'coastline', 'heightmap', 'biome', 'region', 'retire', 'territory', 'river'].includes(edit.kind)) return edit
     if ((edit.kind === 'adjust' || edit.kind === 'erase') && map.edits[edit.target].kind === 'river') return edit
     if (edit.kind === 'eraseGroup' && edit.targets.some(id => map.edits[id].kind === 'river')) return edit
   }
@@ -139,12 +156,23 @@ type Gesture = { pointer: number; start: MapPoint } & (
   | { kind: 'label'; label: MapLabel; anchor: MapPoint }
 )
 
-export default function Cartographer({ map, records, linked, otherCards, views, viewKey, dragType, onSave, onOpen }: {
+export default function Cartographer({ map: savedMap, timelines, reference, openTimeline, records, linked, otherCards, views, viewKey, dragType, onSave, onOpen }: {
+  reference: Timeline | null
+  timelines: SavedTimeline[]; openTimeline: (id: string) => void
   map: WorldMap; records: ReferenceCard[]; dragType: string
   otherCards: AtlasCard[]; views: Map<string, typeof fit>; viewKey: string
   linked: ReadonlyMap<string, string[]>
   onSave: (next: WorldMap) => void; onOpen: (key: string) => void
 }) {
+  const timeline = timelines.find(item => item.id === savedMap.timelineId)
+  const { year, selectYear } = useTimelineYear(timeline?.id, timeline?.timeline)
+  const dates = useMemo(() => changeYears(savedMap), [savedMap])
+  const map = useMemo(() => mapAtYear(savedMap, year), [savedMap, year])
+  // Reuse the rendered landscape between milestones. New edits always use the actual selected year.
+  const frameYear = year === undefined ? undefined : dates.findLast(date => date <= year) ?? timeline?.timeline.startYear
+  const baseFrame = useMemo(() => mapAtYear(savedMap, frameYear), [savedMap, frameYear])
+  const [focusCountry, setFocusCountry] = useState('')
+  const [filter, setFilter] = useState('')
   const root = useRef<HTMLElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const surface = useRef<HTMLCanvasElement>(null)
@@ -160,6 +188,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   const gesture = useRef<Gesture | null>(null)
   const plan = map.scope === 'location'
   const [importing, setImporting] = useState(false)
+  const [heightEditor, setHeightEditor] = useState(false)
   const [tool, setTool] = useState<Tool>(plan ? 'select' : 'land')
   const [eraser, setEraser] = useState<EraserMode>('objects')
   const [palette, setPalette] = useState<Palette>(false)
@@ -229,25 +258,30 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     .map(card => card.factionBanner ? { ...card, banner: card.factionBanner } : card), [records])
   const cards = useMemo(() => new Map(locations.map(card => [card.id, card])), [locations])
   const directory = useMemo(() => new Map([...records, ...otherCards].map(card => [card.id, card])), [records, otherCards])
-  const places = useMemo(() => mapPlaces(map).map(place => ({
+  const places = useMemo(() => mapPlaces(savedMap).map(place => ({
     ...place, name: cards.get(place.key)?.title ?? place.name,
-  })), [map, cards])
+  })), [savedMap, cards])
   const picked = map.layers.places && (moving ?? places.find(place => place.key === selected))
   const pickedSize = picked ? placeSize(map, picked) : 0
-  const original = useMemo(() => mapFeatures(map), [map])
+  const original = useMemo(() => mapFeatures(savedMap), [savedMap])
   const draggedRoad = dragged?.kind === 'road' ? dragged : undefined
   const features = useMemo(() => {
     const list = draggedRoad ? original.map(f => f.id === draggedRoad.id ? draggedRoad : f) : original
-    return waterMask ? withBridges(map, list, waterMask) : list
-  }, [map, original, waterMask, draggedRoad])
-  const names = useMemo(() => mapLabels(map, t('Основной')), [map])
+    return waterMask ? withBridges(savedMap, list, waterMask) : list
+  }, [savedMap, original, waterMask, draggedRoad])
+  const names = useMemo(() => mapLabels(savedMap, t('Основной')), [savedMap])
   const currentLayer = names.layers.get(labelLayer) ?? [...names.layers.values()].find(layer => layer.visible)
     ?? names.layers.values().next().value
   const labelPreview = movingLabel ?? editingLabel
-  const regions = useMemo(() => mapRegions(map).map(r => linkBanner(r, organizations)), [map, organizations])
+  const regions = useMemo(() => mapRegions(baseFrame).map(r => linkBanner(r, organizations)), [baseFrame, organizations])
+  const thematic = useMemo(() => baseFrame.theme
+    ? themeData(baseFrame, regions, places, reference, focusCountry, filter) : undefined,
+  [baseFrame, regions, places, reference, focusCountry, filter])
+  const frame = useMemo(() => thematic ? { ...baseFrame, overlay: thematic.overlay } : baseFrame, [baseFrame, thematic])
   const locationPreviews = useMemo(() => {
     const result = new Map<string, MiniCardPreview>(cards)
     const byRegion = new Map(regions.map(region => [region.key, region]))
+    const history = politicalEdits(frame)
     const byName = new Map<string, ReferenceCard | undefined>()
     for (const card of locations) {
       const name = card.title.trim().toLocaleLowerCase('ru')
@@ -257,26 +291,43 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
       // Older pins may have been placed by name, before a card was created.
       const card = cards.get(place.key) ?? byName.get(place.name.trim().toLocaleLowerCase('ru'))
       const fact = (name: string) => card?.facts?.find(([key]) => key === name)?.[1]
-      const country = countryForPlace(map, byRegion, place)
-      result.set(place.key, { title: place.name, image: card?.image || placeImage(map, place.stamp, place.parts),
+      const country = countryForPlace(frame, byRegion, place, history)
+      result.set(place.key, { title: place.name, image: card?.image || placeImage(frame, place.stamp, place.parts),
         facts: [
           ['Локация', fact('Тип') || (place.stamp ? t(stampById.get(place.stamp)?.name ?? place.name) : place.name)],
           ['Население', fact('Население') ?? t('Нет данных')],
-          ['Государство', country?.name || fact('Государство') || t('Не указано')],
+          ['Государство', country?.name || (frame.asOf === undefined || !dates.length ? fact('Государство') : undefined) || t('Не указано')],
+          ...(thematic?.locationText.has(place.key) && frame.theme !== 'population'
+            ? [[t(mapThemes.find(([key]) => key === frame.theme)![1]), thematic.locationText.get(place.key)] as const] : []),
         ],
       })
     }
     return result
-  }, [cards, locations, places, map, regions])
+  }, [cards, locations, places, frame, regions, dates, thematic])
   const emblems = useMapEmblems(regionDraft ? [...regions, regionDraft] : regions, organizations, map.assets)
-  const ownership = useMemo(() => waterMask?.labels && { ...waterMask.labels, regions }, [waterMask, regions])
-  const regionLabels = useMemo(() => regionBoxes(metrics, map, ownership), [metrics, map, ownership])
+  const ownership = useMemo(() => {
+    // Grid cells index the region list from the previous paint until the layout effect runs.
+    const layout = waterMask?.labels
+    if (!layout || layout.regions.length !== regions.length || layout.regions.some((r, i) => r.key !== regions[i].key)) return
+    return { ...layout, regions }
+  }, [waterMask, regions])
+  const regionLabels = useMemo(() => regionBoxes(metrics, frame, ownership), [metrics, frame, ownership])
   const shownLabels = useMemo(() => regionDraft && ownership
-    ? regionBoxes(metrics, map, { ...ownership, regions: regions.map(r => r.key === regionDraft.key ? regionDraft : r) })
-    : regionLabels, [regionDraft, ownership, regions, regionLabels, metrics, map])
+    ? regionBoxes(metrics, frame, { ...ownership, regions: regions.map(r => r.key === regionDraft.key ? regionDraft : r) })
+    : regionLabels, [regionDraft, ownership, regions, regionLabels, metrics, frame])
   const pickedRegion = regionLabels.find(box => selected === 'region:' + box.region.key)
   const overRegion = point && (tool === 'select' || tool === 'label') && hitRegion(regionLabels, point, 3 / scale)
   const currentRegion = regions.find(r => r.key === region)
+  const [previousFrame, setPreviousFrame] = useState({ year, changes: map.territorialEvents })
+  if (previousFrame.year !== year || previousFrame.changes !== map.territorialEvents) {
+    setPreviousFrame({ year, changes: map.territorialEvents })
+    setInfo(undefined)
+    previewRegion(undefined)
+    if (fill?.owner && !regions.some(r => r.key === fill.owner)) {
+      setFill(undefined)
+      setTool('select')
+    }
+  }
   const draggedRiver = dragged?.kind === 'river' ? dragged : undefined
   const skipRiver = draggedRiver?.id
   function stampName(id = '') {
@@ -393,12 +444,13 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     if (!place && !region && !feature && !label) region = regionAt(ownership, map, p)
     const key = place?.key ?? (region ? region.organization : feature?.card)
     const card = key && directory.has(key) ? key : undefined
-    if (card && !region?.trade) return openCard(card)
+    if (card && !region?.trade && !(region && thematic)) return openCard(card)
     if (place) setInfo({ name: place.name, type: t('Локация'), point: place })
     else if (region) {
       const owner = regions.find(r => r.key === region.parent)
       const type = isProvince(region) ? t('Провинция') : t('Государство')
-      setInfo({ name: region.name, type: owner ? type + ' · ' + owner.name : type, point: p, trade: region.trade, card })
+      const detail = thematic?.territoryText.get(region.key)
+      setInfo({ name: region.name, type: [type, owner?.name, detail].filter(Boolean).join(' · '), point: p, trade: region.trade, card })
     } else if (feature) setInfo({ name: feature.stamp ? stampName(feature.stamp) : label ? label.name : toolName(feature.kind),
       type: t('Объект карты'), point: p })
     else if (label) setInfo({ name: label.name, type: t('Названия'), point: p })
@@ -419,8 +471,8 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
 
   useLayoutEffect(() => {
     const previous = previousTerrain.current
-    if (!previous || previous.skipRiver !== skipRiver || !sameTerrain(previous.map, map)) {
-      ground.current = renderTerrain(surface.current!, map, texture, skipRiver)
+    if (!previous || previous.skipRiver !== skipRiver || !sameTerrain(previous.map, frame)) {
+      ground.current = renderTerrain(surface.current!, frame, texture, skipRiver)
       const { land } = ground.current
       setWaterMask(ground.current)
       const mask = maskRef.current ??= document.createElement('canvas')
@@ -431,14 +483,14 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
       for (let i = 0; i < land.length; i++) alpha.data[i * 4 + 3] = land[i] * 255
       ctx.putImageData(alpha, 0, 0)
     }
-    previousTerrain.current = { map, skipRiver }
-  }, [map, texture, skipRiver])
+    previousTerrain.current = { map: frame, skipRiver }
+  }, [frame, texture, skipRiver])
 
   useLayoutEffect(() => {
     const group = cover.current!
     group.replaceChildren()
-    drawGroundCover(new SvgPen(group, metrics), map, ground.current!)
-  }, [map, metrics, skipRiver])
+    drawGroundCover(new SvgPen(group, metrics), frame, ground.current!)
+  }, [frame, metrics, skipRiver])
 
   useLayoutEffect(() => {
     if (!emblems.assets?.length) return
@@ -457,9 +509,10 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     const pen = new SvgPen(group, metrics, emblems.assets)
     paintRegions(pen, shownLabels, movingRegion)
     const routes = ground.current?.routes ?? []
-    labelBoxes.current = drawMapLabels(pen, map, visibleLabels(names, labelPreview),
+    labelBoxes.current = drawMapLabels(pen, frame, visibleLabels(names, labelPreview),
       draggedRiver ? [...routes, draggedRiver] : routes, labelPreview?.key)
-  }, [map, metrics, names, labelPreview, draggedRiver, shownLabels, movingRegion, emblems.assets])
+    drawOverlay(pen, frame)
+  }, [frame, metrics, names, labelPreview, draggedRiver, shownLabels, movingRegion, emblems.assets])
 
   useLayoutEffect(() => {
     const mini = navigator.current!
@@ -467,16 +520,17 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     overview.setTransform(mini.width / width, 0, 0, mini.height / height, 0, 0)
     overview.clearRect(0, 0, width, height)
     overview.drawImage(surface.current!, 0, 0, width, height)
-    drawGroundCover(overview, map, ground.current!)
-    drawObjects(overview, features, map, images, terrain)
-    drawRegionLabels(overview, map, ownership, images)
-    drawMapLabels(overview, map, visibleLabels(names), ground.current?.routes)
-    drawPlaces(overview, map, places, images)
-  }, [map, features, width, height, images, names, places, terrain, ownership])
+    drawGroundCover(overview, frame, ground.current!)
+    drawObjects(overview, features, frame, images, terrain)
+    drawRegionLabels(overview, frame, ownership, images)
+    drawMapLabels(overview, frame, visibleLabels(names), ground.current?.routes)
+    drawOverlay(overview, frame)
+    drawPlaces(overview, frame, places, images)
+  }, [frame, features, width, height, images, names, places, terrain, ownership])
 
   function save(next: WorldMap) {
     if (viewing) return false
-    try { onSave(next); setError(''); return true }
+    try { onSave(mapDocument(next)); setError(''); return true }
     catch (issue) { setError(issue instanceof Error ? issue.message : 'Не удалось сохранить карту.'); return false }
   }
 
@@ -506,6 +560,13 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
   function addLocation() {
     chooseTool('select')
     togglePalette('location')
+  }
+
+  const heightBlocked = map.locked || !map.layers.land || !waterMask
+  function openHeights() {
+    if (heightBlocked) return
+    chooseTool('select')
+    setHeightEditor(true)
   }
 
   function chooseEraser() {
@@ -636,14 +697,14 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     viewport.current?.focus({ preventScroll: true })
     setExporting(true)
     try {
-      const illustrated = { ...map, assets: emblems.assets,
+      const illustrated = { ...map, overlay: thematic?.overlay, assets: emblems.assets,
         edits: map.edits.map(e => e.kind === 'region' ? linkBanner(e, organizations) : e) }
       const file = format === 'png' ? await preparePng(illustrated, places, size)
         : await exportSvg(illustrated, places, { ...ground.current!, labels: ownership }, format === 'overlay' ? undefined
-          : preparePng({ ...map, layers: { ...map.layers, grid: false } }, [], size, true))
+          : preparePng({ ...frame, layers: { ...map.layers, grid: false } }, [], size, true))
       const link = document.createElement('a')
       link.href = URL.createObjectURL(file)
-      link.download = map.name + (format === 'overlay' ? '-layers.svg' : format === 'svg' ? '.svg'
+      link.download = map.name + (year === undefined ? '' : ' - ' + year) + (format === 'overlay' ? '-layers.svg' : format === 'svg' ? '.svg'
         : size.width === width && size.height === height ? '.png' : '-8K.png')
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 10000)
@@ -657,7 +718,8 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     if (!gesture.current && cursor >= 0 && cursor <= map.edits.length) {
       setContour(undefined)
       if (!cursor || cursor === map.edits.length) viewport.current?.focus({ preventScroll: true })
-      save({ ...map, cursor })
+      const date = map.edits[Math.min(cursor, map.cursor)].year
+      if (save({ ...map, cursor }) && date !== undefined) selectYear(date)
       setSelected('')
       setFeatureId(undefined)
     }
@@ -947,6 +1009,15 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     } else if ((tool === 'select' || tool === 'label') && target === surface.current) {
       const anchor = position(event)
       const regionBox = hitRegion(regionLabels, anchor, 3 / scale)
+      if (map.theme === 'diplomacy' && tool === 'select' && !regionBox && !hitFeature(features, anchor, 5 / scale, onLand)) {
+        const hit = regionAt(ownership, map, anchor)
+        if (hit && (hit.parent || !isProvince(hit))) {
+          setFocusCountry(hit.parent || hit.key)
+          setPanel(true)
+          options.current?.scrollTo(0, 0)
+          return
+        }
+      }
       if (regionBox) {
         gesture.current = { ...base, kind: 'regionLabel', box: regionBox, anchor }
       } else if (tool === 'label') {
@@ -1208,15 +1279,24 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
       <button type="button" aria-label={t('Повторить действие')} title={t('Повторить действие') + ' (Ctrl+Y)'}
         disabled={map.cursor === map.edits.length} onClick={() => history(1)}><Icon name="redo" /></button>
       <span className="cartographer-saved">{!error && <><Icon name="check" />{t('Сохранено')}</>}</span>
-      <select aria-label={t('Вид карты')} value={map.political ? 'political' : 'physical'} onChange={e => {
-        const political = e.target.value === 'political'
-        if (!save({ ...map, political })) return
-        if (!political && tool === 'territory') chooseTool('select')
-        setPalette(political && !regions.length ? 'territory' : false)
-        if (narrow) setPanel(false)
+      <select aria-label={t('Вид карты')} value={map.theme ?? (map.political ? 'political' : 'physical')} onChange={e => {
+        if (e.target.value === 'heightmap') { openHeights(); return }
+        const theme: MapTheme | undefined = mapThemes.find(([id]) => id === e.target.value)?.[0]
+        const political = e.target.value !== 'physical'
+        if (!save({ ...map, political, theme,
+          layers: theme ? { ...map.layers, land: true, borders: true, provinces: true, places: true } : map.layers })) return
+        setFilter('')
+        if (theme || (!political && tool === 'territory')) chooseTool('select')
+        setPalette(!theme && political && !regions.length ? 'territory' : false)
+        if (theme) {
+          setPanel(true)
+          options.current?.scrollTo(0, 0)
+        } else if (narrow) setPanel(false)
       }}>
         <option value="physical">{t('Физическая')}</option>
+        <option value="heightmap" disabled={heightBlocked}>{t('Карта высот')}</option>
         <option value="political">{t('Политическая')}</option>
+        {mapThemes.map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
       </select>
       <select aria-label={t('Стиль карты')} value={map.style} onChange={e => save({ ...map, style: e.target.value as MapStyle })}>
         {mapStyles.map(([id, title]) => <option key={id} value={id}>{t(title)}</option>)}
@@ -1274,7 +1354,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <g ref={cover} data-layer="vegetation" />
             {map.layers.grid && <MapGrid width={width} height={height} />}
-            <MapObjects map={map} features={features} dragged={draftRoad ?? (draggedRoad ? undefined : dragged)} metrics={metrics} terrain={terrain} />
+            <MapObjects map={frame} features={features} dragged={draftRoad ?? (draggedRoad ? undefined : dragged)} metrics={metrics} terrain={terrain} />
             {widthPoint && <circle cx={widthPoint.x} cy={widthPoint.y} r={6 / scale} strokeWidth={2 / scale} fill="#ffcc61" stroke="#332411" />}
             {segment && <g data-layer="road-section" stroke="#ffe2a4" strokeWidth={2 / scale} fill="#17382d">
               <path d={'M' + segment.join(' ')} fill="none" strokeOpacity=".26" strokeWidth={active!.size + 8 / scale} />
@@ -1402,6 +1482,8 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         {(['biome', 'vegetation', 'stamp', 'territory'] as const).map(id =>
           <button key={id} type="button" title={toolName(id)} aria-label={toolName(id)} aria-expanded={palette === id}
             aria-pressed={tool === id || (id === 'stamp' && isBuilding(tool))} onClick={() => togglePalette(id)}><Icon name={id} /></button>)}
+        <button type="button" aria-label={t('Редактор карт высот')} title={t('Карта высот')}
+          disabled={heightBlocked} onClick={openHeights}><Icon name="relief" /></button>
       </div>}
       {palette && <section className={'map-picker map-picker-' + palette} aria-label={toolName(palette)}>
         <header><Icon name={palette} /><strong>{palette === 'location' && picked ? picked.name : toolName(palette)}</strong>
@@ -1455,7 +1537,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         {palette === 'stamp' && <LibraryPicker plan={plan} theme={map.style} assets={map.assets} selected={isBuilding(tool) ? tool : stamp}
           chooseBuilding={chooseTool}
           choose={pickStamp} report={setError} upload={asset => pickStamp(asset.id, { ...map, assets: [...(map.assets ?? []), asset] })} />}
-        {palette === 'territory' && <RegionPicker regions={regions} value={tool === 'territory' ? region : undefined}
+        {palette === 'territory' && <RegionPicker key={year} regions={regions} value={tool === 'territory' ? region : undefined}
           fill={fill} startFill={startFill} preview={previewRegion}
           goods={records.filter(card => card.type === 'product' || card.type === 'item').map(card => card.title)}
           organizations={organizations} edit={pickedRegion?.region} labels={shownLabels} extent={Math.min(width, height)}
@@ -1620,6 +1702,9 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
     </div>
     <aside className="cartographer-options" inert={!!editingLabel} ref={options} hidden={!showPanel}>
       <h2>{map.name}</h2>
+      {map.theme && thematic && <MapThemePanel key={map.theme + '/' + year} data={thematic} theme={map.theme}
+        regions={regions} places={places} goods={records.filter(card => card.type === 'product').map(card => card.title)}
+        year={year} setFocus={setFocusCountry} setFilter={setFilter} record={edit => save(appendEdit(map, edit))} />}
       {emblems.failed && <p role="alert">{t('Не удалось загрузить герб. Показан обычный щит.')}</p>}
       <select className="cartographer-scope" aria-label={t('Тип карты')} title={t('Тип карты')}
         value={map.scope ?? 'world'} onChange={event => {
@@ -1627,6 +1712,11 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         }}>
         {mapScopes.map(([key, title]) => <option key={key} value={key}>{t(title)}</option>)}
       </select>
+      <MapTimeline timelines={timelines} active={timeline} id={map.timelineId} year={year} dates={dates} changes={map.territorialEvents}
+        selectYear={selectYear} open={openTimeline} link={id => {
+          const next = timelines.find(item => item.id === id)
+          if (save(linkMapTimeline(map, id, next?.timeline.events))) chooseTool('select')
+        }} />
       <button type="button" className="cartographer-navigator" aria-label={t('Обзор карты')}
         style={{ maxWidth: 158 * width / height + 2 }}
         onClick={event => {
@@ -1646,6 +1736,9 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
             if (save(appendEdit(map, { kind: 'plain' }))) chooseTool('select')
           }}>{t('Сплошная суша')}</button>
       </div>}
+      <button type="button" className="map-import-open" disabled={heightBlocked}
+        title={t(map.locked ? 'Рельеф заблокирован' : !map.layers.land ? 'Слой суши скрыт' : 'Редактор карт высот')}
+        onClick={openHeights}><Icon name="relief" />{t('Карта высот')}</button>
       <button type="button" className="map-import-open" disabled={map.locked || !map.layers.land}
         title={t(map.locked ? 'Рельеф заблокирован' : !map.layers.land ? 'Слой суши скрыт' : 'Импорт границ суши')}
         onClick={() => { setError(''); setImporting(true) }}><Icon name="upload" />{t('Импорт границ суши')}</button>
@@ -1692,6 +1785,7 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         aria-pressed={layerVisible(id)} onClick={() => toggleLayer(id)}>
         <VisibilityIcon visible={layerVisible(id)} />
         {id === 'provinces' || id === 'borders' ? <Icon name={id === 'borders' ? 'territory' : 'layers'} />
+          : id === 'relief' ? <Icon name="relief" />
           : id === 'vegetation' ? <Icon name="vegetation" /> : id === 'biomes' ? <Icon name="biome" /> : id === 'structures' || isFeatureTool(id) ? <Icon name={id} /> : id === 'places' ? <Icon name="location" /> : id === 'grid' ? <StudyIcon name="grid" />
           : <i style={{ backgroundColor: palettes[map.style][id === 'land' ? 4 : id === 'coast' ? 3 : 0] }} />}
         {t(title)}
@@ -1718,11 +1812,16 @@ export default function Cartographer({ map, records, linked, otherCards, views, 
         : isFeatureTool(tool) || tool === 'territory' || tool === 'biome' || tool === 'vegetation' || tool === 'label' ? toolLabel + (blocked ? ' · ' + t('Слой скрыт') : '')
         : t(map.locked ? 'Рельеф заблокирован' : !map.layers.land ? 'Слой суши скрыт'
           : tool === 'land' ? 'Кисть суши' : 'Кисть воды')}</span>
+      {year !== undefined && <b className="map-year-status" title={timeline?.timeline.name}>{t('Год')} {year}</b>}
       <button type="button" aria-label={t('Уменьшить масштаб')} disabled={view.zoom <= .5} onClick={() => zoomAt(.8)}>−</button>
       <output>{Math.round(scale * 100)}%</output>
       <button type="button" aria-label={t('Увеличить масштаб')} disabled={view.zoom >= 20} onClick={() => zoomAt(1.25)}>+</button>
       <button type="button" title={t('Вписать карту')} aria-label={t('Вписать карту')} onClick={() => setView(fit)}><Icon name="fit" /></button>
     </div>
+    {heightEditor && waterMask && <MapHeightEditor map={map} land={waterMask.land} error={error}
+      close={() => { setHeightEditor(false); setError('') }} apply={edit => {
+        if (!heightBlocked && save(appendEdit({ ...map, layers: { ...map.layers, relief: true } }, edit))) setHeightEditor(false)
+      }} />}
     {importing && <MapCoastImport width={map.width} height={map.height} error={error}
       close={() => { setImporting(false); setError('') }} apply={coast => {
         if (save(appendEdit(map, coast))) { setImporting(false); chooseTool('select') }
