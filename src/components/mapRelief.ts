@@ -1,4 +1,4 @@
-import { heightCoast, heightField, plainLevel, type HeightField } from '../domain/mapHeight.ts'
+import { hasHeights, heightCoast, heightField, plainLevel, type HeightField } from '../domain/mapHeight.ts'
 import type { MapSize, WorldMap } from '../domain/cartographer.ts'
 import type { Context } from './mapArt.ts'
 
@@ -83,9 +83,9 @@ function axis(source: number, size: number, stride: number) {
   })
 }
 
-export function reliefPainter(map: WorldMap, width: number, height: number) {
-  if (!map.layers.relief || !map.layers.land || !map.edits.some((e, i) => i < map.cursor && e.kind === 'heightmap')) return
-  const field = heightField(map)
+export function reliefPainter(map: WorldMap, width: number, height: number, shared?: HeightField) {
+  if (!map.layers.relief || !map.layers.land || (!shared && !hasHeights(map))) return
+  const field = shared ?? heightField(map)
   const levels = field.levels
   const light = new Int8Array(levels.length)
   for (let i = 0; i < light.length; i++) light[i] = shade(field, i, i % field.width)

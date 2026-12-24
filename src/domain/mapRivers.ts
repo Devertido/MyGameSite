@@ -1,6 +1,6 @@
 import type { MapFeature, MapPoint, MapSize } from './cartographer.ts'
 import { course, pointAt } from './mapPaths.ts'
-import type { WaterMask } from './mapRoads.ts'
+import { followRelief, riverLevel, type RiverTerrain } from './mapRiverRelief.ts'
 
 export function riverWidth(route: MapFeature, at: number) {
   const [start, end] = route.riverWidths ?? [route.size, route.size]
@@ -34,7 +34,7 @@ export function projectRiver(route: MapFeature, point: MapPoint, tolerance = Inf
 }
 
 // Work from outlets upstream. Keep the original point order for labels, handles and undo.
-export function profileRivers(routes: MapFeature[], map: MapSize, water?: Pick<WaterMask, 'width' | 'height' | 'land'>) {
+export function profileRivers(routes: MapFeature[], map: MapSize, water?: RiverTerrain) {
   const result = routes.map(route => ({ ...route, riverWidths: [0, 0] as [number, number] }))
   const pending = new Set(result)
   const queue: typeof result = []
@@ -50,12 +50,9 @@ export function profileRivers(routes: MapFeature[], map: MapSize, water?: Pick<W
     const i = side ? r.points.length - 2 : 0
     return { x: r.points[i], y: r.points[i + 1] }
   }
-  function wet(p: MapPoint) {
-    if (!water) return false
-    const x = Math.min(water.width - 1, Math.floor(p.x * water.width / map.width))
-    const y = Math.min(water.height - 1, Math.floor(p.y * water.height / map.height))
-    return !water.land[y * water.width + x]
-  }
+  const level = (p: MapPoint) => water ? riverLevel(map, water, p.x, p.y) : 1
+  const wet = (p: MapPoint) => !level(p)
+  const lowerEnd = (r: MapFeature) => water?.heights && level(end(r, 0)) < level(end(r, 1)) ? 0 : 1
   for (const r of result) {
     const first = wet(end(r, 0)), last = wet(end(r, 1))
     if (first && last && !r.profile && !r.source) r.profile = { mouthLength: 100, widths: [] }
@@ -84,11 +81,19 @@ export function profileRivers(routes: MapFeature[], map: MapSize, water?: Pick<W
   }
   let next = 0
   while (pending.size) {
-    // For isolated inland strokes, assume drawing from source to mouth.
+    // An inland network drains towards its lowest endpoint. Equal elevations
+    // retain the old widest-channel and drawing-order tie breakers.
     if (next === queue.length) {
       let main = pending.values().next().value!
-      for (const r of pending) if (r.size > main.size) main = r
-      orient(main, 1)
+      let lowest = Infinity
+      for (const r of pending) {
+        const h = water?.heights ? Math.min(level(end(r, 0)), level(end(r, 1))) : 0
+        if (h < lowest || (h === lowest && r.size > main.size)) {
+          main = r
+          lowest = h
+        }
+      }
+      orient(main, lowerEnd(main))
     }
     const downstream = queue[next++]
     const source = 1 - downstream.mouth!
@@ -98,6 +103,10 @@ export function profileRivers(routes: MapFeature[], map: MapSize, water?: Pick<W
       const b = projectRiver(downstream, end(r, 1), r.size / 2)
       if (!a && !b) continue
       const mouth = a && (!b || a.distance < b.distance) ? 0 : 1
+      if (water?.heights && level(end(r, mouth)) > level(end(r, 1 - mouth))) {
+        orient(r, 1 - mouth)
+        continue
+      }
       const join = end(r, mouth)
       const distance = Math.hypot(tip.x - join.x, tip.y - join.y)
       if (distance <= (downstream.size + r.size) / 2) {
@@ -112,7 +121,21 @@ export function profileRivers(routes: MapFeature[], map: MapSize, water?: Pick<W
       }
     }
   }
-  return result
+  if (!water?.heights) return result
+  return result.map(r => {
+    const points = followRelief(r, map, water, () => {
+      const fixed: number[] = []
+      const length = course(r).at(-1)!.distance
+      for (const other of result) if (other !== r) {
+        for (const side of [0, 1]) {
+          const join = projectRiver(r, end(other, side), other.size / 2)
+          if (join) fixed.push(join.at * length)
+        }
+      }
+      return fixed
+    })
+    return points ? { ...r, points, reshaped: true } : r
+  })
 }
 
 // A single non-zero fill joins the rounded segments even on tight bends. Width

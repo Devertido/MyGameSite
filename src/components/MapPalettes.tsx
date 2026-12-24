@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
+import { roofByStamp, stampById, towerRoofs, towers, towerStamp, type TowerRoof } from '../domain/mapCatalog'
 import { biomes, catalogGroups, emblems, isProvince, planHouse, stampCatalog, type Biome, type MapAsset, type Region, type RegionFill } from '../domain/mapCatalog'
 import { buildingTools, isBuilding, mountainTypes, type BuildingKind, type MapStyle, type MountainKind } from '../domain/cartographer'
 import { drawShield, type RegionBox } from './mapHeraldry'
@@ -56,21 +57,33 @@ export function BiomePicker({ value, select }: { value?: Biome | ''; select: (id
   </>
 }
 
-export function LibraryPicker({ theme, plan, assets = [], selected, choose, chooseBuilding, upload, report }: {
+export function LibraryPicker({ theme, plan, assets = [], selected, choose, recolor = choose, chooseBuilding, upload, report }: {
   theme: MapStyle; assets?: MapAsset[]; selected?: string; choose: (id: string) => void
+  recolor?: (id: string) => void
   plan?: boolean
   chooseBuilding?: (id: BuildingKind) => void
   upload?: (asset: MapAsset) => void; report?: (reason: string) => void
 }) {
   const [query, setQuery] = useState('')
+  const current = stampById.get(selected ?? '')
+  const [lastRoof, setLastRoof] = useState(towerRoofs[0])
+  const selectedRoof = roofByStamp.get(selected ?? '')
+  const roof = selectedRoof ?? lastRoof
+  function paintRoof(next: TowerRoof) {
+    setLastRoof(next)
+    if (current && selectedRoof && next !== selectedRoof) recolor(towerStamp(current.index, next))
+  }
   const [group, setGroup] = useState(selected?.startsWith('custom:') ? 'custom' :
-    chooseBuilding && selected && isBuilding(selected) ? 'buildings' : '')
+    chooseBuilding && selected && isBuilding(selected) ? 'buildings' : current?.group === 'tower' ? 'tower' : '')
   const [busy, setBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const buildings = chooseBuilding ? buildingTools.map(([id, name]) => ({ id, name, group: 'buildings' })) : []
   const catalog = plan ? [planHouse, ...stampCatalog] : stampCatalog
-  const items = [...assets.map(a => ({ ...a, group: 'custom' })), ...catalog, ...buildings]
+  const choices = catalog.map(item => item.group === 'tower' ? { ...item, id: towerStamp(item.index, roof) } : item)
+  const items = [...assets.map(a => ({ ...a, group: 'custom' })), ...choices, ...buildings]
     .filter(item => (!group || item.group === group) && t(item.name).toLowerCase().includes(query.trim().toLowerCase()))
+  const towerAt = (i: number) => items[i]?.group === 'tower' ? towers[stampById.get(items[i].id)!.index] : undefined
+  const showRoofs = group === 'tower' || (!group && (current?.group === 'tower' || query && items.some(i => i.group === 'tower')))
   return <>
     <div className="map-find">
       <input type="search" placeholder={t('Поиск объекта')} aria-label={t('Поиск объекта')} value={query}
@@ -82,12 +95,27 @@ export function LibraryPicker({ theme, plan, assets = [], selected, choose, choo
         <option value="custom">{t('Свои')} · {assets.length}</option>
       </select>
     </div>
+    {showRoofs &&
+      <div className="map-roof-colors" role="group" aria-label={t('Цвет крыши')}>
+        <span>{t('Цвет крыши')}</span>
+        {towerRoofs.map(r => <button key={r.key} type="button" title={t(r.name)} aria-label={t(r.name)}
+          aria-pressed={r === roof} onClick={() => paintRoof(r)} style={{ backgroundColor: r.color }}>
+          {r === roof && '✓'}
+        </button>)}
+      </div>}
     <div className="map-catalog">
-      {items.map(item => <button key={item.id} type="button" aria-pressed={selected === item.id}
-        title={t(item.name)} onClick={() => chooseBuilding && isBuilding(item.id) ? chooseBuilding(item.id) : choose(item.id)}>
-        <StampIcon kind={isBuilding(item.id) ? item.id : 'stamp'} theme={theme} stamp={item.id} assets={assets} />
-        <span>{t(item.name)}</span>
-      </button>)}
+      {items.map((item, i) => {
+        const tower = towerAt(i), prev = towerAt(i - 1)
+        const heading = tower && (prev?.engraved !== tower.engraved || prev?.covered !== tower.covered)
+        return <Fragment key={item.id}>
+          {heading && <strong>{t(tower.engraved ? 'Гравюра' : 'Миниатюра')} · {t(tower.covered ? 'С крышей' : 'Без крыши')}</strong>}
+          <button type="button" aria-pressed={selected === item.id} aria-label={t(item.name)}
+            title={t(item.name)} onClick={() => chooseBuilding && isBuilding(item.id) ? chooseBuilding(item.id) : choose(item.id)}>
+            <StampIcon kind={isBuilding(item.id) ? item.id : 'stamp'} theme={theme} stamp={item.id} assets={assets} />
+            <span>{tower ? t(tower.round ? 'Круглая' : 'Квадратная') + ' ' + t(tower.wood ? 'деревянная' : 'каменная') : t(item.name)}</span>
+          </button>
+        </Fragment>
+      })}
       {!items.length && <p>{t('Нет объектов')}</p>}
     </div>
     {upload && report && <><input type="file" accept="image/png,image/webp,image/jpeg" ref={file} hidden onChange={async event => {

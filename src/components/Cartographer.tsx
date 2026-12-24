@@ -337,8 +337,8 @@ export default function Cartographer({ map: savedMap, timelines, reference, open
     return kind === 'stamp' ? { kind, stamp, size, points: [end.x, end.y] } : placeBuilding(kind, size, start, end, scale)
   }
   const active = dragged ?? features.find(item => item.id === featureId)
-  const selectedRiver = active?.kind === 'river' && riverEdit?.id === active.id
-    ? waterMask?.routes.find(r => r.id === active.id) : undefined
+  const shownRiver = active?.kind === 'river' && !dragged ? waterMask?.routes.find(r => r.id === active.id) : undefined
+  const selectedRiver = riverEdit?.id === active?.id ? shownRiver : undefined
   const channel = selectedRiver && course(selectedRiver)
   const widthPoint = channel && riverEdit && riverEdit.at > 0 && pointAt(channel, channel.at(-1)!.distance *
     (selectedRiver?.mouth === 0 ? 100 - riverEdit.at : riverEdit.at) / 100)
@@ -348,7 +348,7 @@ export default function Cartographer({ map: savedMap, timelines, reference, open
   const editing = active && active.id === contour?.id
   const nodes = useMemo(() => editing && active ? active.reshaped ? active.points : controlPath(active) : undefined, [active, editing])
   const guide = nodes && active && pathGuide(nodes, lineTool(active.kind) || active.kind === 'mountain', active.closed)
-  const bounds = active && featureBounds(active)
+  const bounds = active && featureBounds(shownRiver ?? active)
   const margin = active ? active.size * .53 * scale + 5 : 0
   const sizeTool = palette === 'eraser' || palette === 'forest' || palette === 'road' ? palette : tool
   const sizeKey = isFeatureTool(sizeTool) || sizeTool === 'biome' || sizeTool === 'vegetation' || sizeTool === 'territory' || sizeTool === 'eraser' ? sizeTool : 'terrain'
@@ -1800,6 +1800,7 @@ export default function Cartographer({ map: savedMap, timelines, reference, open
         <Icon name="download" />{t('Скачать SVG без фона')}
       </button>
       {!isStamp(tool) && tool !== 'location' && tool !== 'label' && tool !== 'eraser' && tool !== 'mountain' && tool !== 'forest' && <p>{t(tool === 'road' ? 'На воде появится мост. Выберите дорогу и нажмите «Участок», чтобы поменять часть покрытия.'
+          : tool === 'river' && waterMask?.heights ? 'Река огибает возвышенности. Исток определяется по высоте, его можно выбрать вручную.'
           : tool === 'river' ? 'Река сужается к истоку. Вдали от воды начинайте линию с истока.'
           : 'Перетащите локацию из дерева объектов на карту.')}</p>}
     </aside>

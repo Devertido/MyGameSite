@@ -1,6 +1,6 @@
 import { mapFeatures, type MapFeature, type MapSize, type MapStyle, type Place, type WorldMap } from '../domain/cartographer.ts'
 import { paintCoast } from '../domain/mapCoast.ts'
-import { heightSize } from '../domain/mapHeight.ts'
+import { hasHeights, heightField, heightSize } from '../domain/mapHeight.ts'
 import { paintHeightCoast, reliefPainter } from './mapRelief.ts'
 import { drawGroundCover } from './mapGroundCover.ts'
 import type { ForestTerrain } from './mapForests.ts'
@@ -210,8 +210,10 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
     }
   }
   const rivers = mapFeatures(map).filter(f => f.kind === 'river' && f.id !== skipRiver)
-  const ground = landscape(map, texture, land, rivers)
-  const relief = reliefPainter(map, width, height)
+  // Hiding the relief tint must not move the rivers or their bridges.
+  const heights = hasHeights(map) ? heightField(map) : undefined
+  const ground = landscape(map, texture, land, rivers, heights)
+  const relief = reliefPainter(map, width, height, heights)
   const colors = shoreColors(map.style)
   const streamColors = rivers.length ? shoreColors(map.style, false) : colors
   const distanceScale = 2 / (3 * unit)
@@ -268,7 +270,7 @@ export function renderTerrain(canvas: HTMLCanvasElement | OffscreenCanvas, map: 
     ctx.putImageData(image, 0, top)
   }
   ctx.scale(width / map.width, height / map.height)
-  const terrain = { width, height, land, dry: dry || land, labels: ground.labels, routes: ground.routes, biomeGrid: ground.biomeGrid }
+  const terrain = { width, height, land, heights, dry: dry || land, labels: ground.labels, routes: ground.routes, biomeGrid: ground.biomeGrid }
   return terrain
 }
 

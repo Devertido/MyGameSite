@@ -55,16 +55,30 @@ export const inks = {
 }
 export type Ink = typeof inks.atlas
 
+// Local coordinates keep the light on the same surfaces at every scale in both renderers.
+export function wash(x1: number, y1: number, x2: number, y2: number, ...colors: [string, string, ...string[]]) {
+  return { x1, y1, x2, y2, colors }
+}
+export type Paint = string | ReturnType<typeof wash>
+
 // Reuse the same paths on the editor canvas and in the full-resolution export worker.
 const paths = new Map<string, Path2D>()
-export function shape(ctx: ArtContext, path: string, fill: string, line?: string, width = 1) {
+export function shape(ctx: ArtContext, path: string, fill: Paint, line?: string, width = 1) {
   if ('path' in ctx) return ctx.path(path, fill, line, width)
   let cached = paths.get(path)
   if (!cached) {
     cached = new Path2D(path)
     if (path.length < 800 && paths.size < 1200) paths.set(path, cached)
   }
-  if (fill) { ctx.fillStyle = fill; ctx.fill(cached) }
+  if (fill) {
+    if (typeof fill === 'string') ctx.fillStyle = fill
+    else {
+      const gradient = ctx.createLinearGradient(fill.x1, fill.y1, fill.x2, fill.y2)
+      fill.colors.forEach((color, i) => gradient.addColorStop(i / (fill.colors.length - 1), color))
+      ctx.fillStyle = gradient
+    }
+    ctx.fill(cached)
+  }
   if (line) { ctx.strokeStyle = line; ctx.lineWidth = width; ctx.stroke(cached) }
 }
 

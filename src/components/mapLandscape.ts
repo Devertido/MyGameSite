@@ -5,6 +5,8 @@ import { drawStroke, inks, type Context } from './mapArt.ts'
 import type { mapTexture } from './mapSurface.ts'
 import type { LabelLayout } from './mapHeraldry.ts'
 import { profileRivers, riverPath } from '../domain/mapRivers.ts'
+import type { HeightField } from '../domain/mapHeight.ts'
+import { riverLevel } from '../domain/mapRiverRelief.ts'
 
 type Texture = ReturnType<typeof mapTexture>
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
@@ -24,7 +26,8 @@ export function areaPath(ctx: Context, stroke: AreaStroke, minStroke: number) {
 
 // Search a fan facing away from the last segment. Never snap an upstream point backwards.
 // Extra points are derived at render time so moving a lake also moves the mouth.
-export function joinedRiver(points: number[], size: number, map: MapSize, bounds: MapSize, land: Uint8Array) {
+export function joinedRiver(points: number[], size: number, map: MapSize, bounds: MapSize, land: Uint8Array,
+  heights?: HeightField, source?: MapFeature['source']) {
   const sx = bounds.width / map.width, sy = bounds.height / map.height
   const short = Math.min(map.width, map.height)
   const reach = Math.min(short * .05, Math.max(2.2 * size, short * .018))
@@ -58,6 +61,15 @@ export function joinedRiver(points: number[], size: number, map: MapSize, bounds
     }
     return extra
   }
+  // A spring on a high coastal bluff must not be pulled down to a nearby
+  // beach before profileRivers gets to compare the original endpoints.
+  if (heights) {
+    const water = { width: bounds.width, height: bounds.height, land, heights }
+    const first = riverLevel(map, water, points[0], points[1])
+    const last = riverLevel(map, water, points.at(-2)!, points.at(-1)!)
+    if (source === 'first' || (!source && first > last)) return [...points, ...extend(points.length - 2, -2)]
+    if (source === 'last' || (!source && last > first)) return [...extend(0, 2), ...points]
+  }
   return [...extend(0, 2), ...points, ...extend(points.length - 2, -2)]
 }
 
@@ -87,7 +99,7 @@ function forestBiomes(map: WorldMap, paints: AreaStroke[]) {
   return { width, height, cells }
 }
 
-export function landscape(map: MapView, texture: Texture, land: Uint8Array, rivers: MapFeature[]) {
+export function landscape(map: MapView, texture: Texture, land: Uint8Array, rivers: MapFeature[], heights?: HeightField) {
   const { width, height, rows, unit, minStroke } = texture
   const regions = map.political && (map.layers.borders || map.layers.provinces) ? mapRegions(map) : []
   const paints: AreaStroke[] = [], borders: AreaStroke[] = []
@@ -106,8 +118,8 @@ export function landscape(map: MapView, texture: Texture, land: Uint8Array, rive
       if (Math.hypot(p[i] - path.at(-2)!, p[i + 1] - path.at(-1)!) >= gap) path.push(p[i], p[i + 1])
     }
     path.push(p.at(-2)!, p.at(-1)!)
-    return { ...f, points: joinedRiver(path, f.size, map, texture, land) }
-  }), map, { width, height, land })
+    return { ...f, points: joinedRiver(path, f.size, map, texture, land, heights, f.source) }
+  }), map, { width, height, land, heights })
   const ink = inks[map.style], banks = rgb(ink.river), water = rgb(ink.water)
   const blur = Math.max(.75, unit * 7), border = Math.max(1, Math.round(unit * 1.6))
   const pad = paints.length ? Math.ceil(blur * 4) : border + 2

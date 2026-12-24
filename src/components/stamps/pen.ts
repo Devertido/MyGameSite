@@ -1,10 +1,11 @@
-import { ellipse, shape, type ArtContext, type Ink } from '../mapArt.ts'
+import { ellipse, shape, type ArtContext, type Ink, type Paint } from '../mapArt.ts'
+import type { TowerRoof } from '../../domain/mapCatalog.ts'
 
 // Plates occupy 100 × 100 units. Reusable motifs are anchored at the foot of the object.
 export function createPen(ctx: ArtContext, ink: Ink) {
   const { outline, snow, stone, slate, sun, sand, tile, roof, pine, evergreen, needles, river, water } = ink
-  const p = (d: string, fill: string, width = 1.7) => shape(ctx, d, fill, outline, width)
-  const f = (d: string, fill: string) => shape(ctx, d, fill)
+  const p = (d: string, fill: Paint, width = 1.7) => shape(ctx, d, fill, outline, width)
+  const f = (d: string, fill: Paint) => shape(ctx, d, fill)
   const l = (d: string, width = 1.1, color = outline) => shape(ctx, d, '', color, width)
   const o = (x: number, y: number, a: number, b: number, fill: string, width = 0) =>
     ellipse(ctx, x, y, a, b, fill, width ? outline : '', width)
@@ -56,4 +57,4 @@ export function createPen(ctx: ArtContext, ink: Ink) {
   return { ...ink, p, f, l, o, at, shade, meadow, tuft, rock, pennant, ripples }
 }
 export type Pen = ReturnType<typeof createPen>
-export type Plate = (pen: Pen, index: number) => void
+export type Plate = (pen: Pen, index: number, roof?: TowerRoof) => void

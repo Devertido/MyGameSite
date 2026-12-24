@@ -104,6 +104,10 @@ export function heightField(map: WorldMap, land?: Uint8Array): HeightField {
 
 export type GridPoint = { x: number; y: number }
 
+export function hasHeights(map: WorldMap) {
+  return map.edits.some((edit, i) => i < map.cursor && edit.kind === 'heightmap')
+}
+
 // Compare each sweep with its starting surface. A single drag has the same
 // strength regardless of pointer event frequency or pauses along the line.
 export function sculpt(field: HeightField, start: Uint8Array, a: GridPoint, b: GridPoint, brush: HeightBrush) {

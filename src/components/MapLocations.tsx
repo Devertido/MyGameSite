@@ -75,6 +75,7 @@ function IconBuilder({ map, parts, update }: { map: WorldMap; parts: PlacePart[]
       </div> : <p>{t('Выберите объекты в библиотеке и перетащите их внутри значка.')}</p>}
     </div>
     <LibraryPicker theme={map.style} assets={map.assets} selected={picked?.stamp}
+      recolor={stamp => edit({ ...picked, stamp })}
       choose={stamp => {
         select(parts.length)
         update([...parts, { stamp, x: parts.length ? 68 : 50, y: parts.length ? 65 : 50, size: parts.length ? 42 : 78 }])

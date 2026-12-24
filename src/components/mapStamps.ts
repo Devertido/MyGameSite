@@ -1,4 +1,4 @@
-import { planHouse, stampById, type CatalogGroup, type MapAsset } from '../domain/mapCatalog.ts'
+import { planHouse, roofByStamp, stampById, type CatalogGroup, type MapAsset } from '../domain/mapCatalog.ts'
 import type { ArtContext, Ink } from './mapArt.ts'
 import { createPen, type Plate } from './stamps/pen.ts'
 import { tree, grove } from './stamps/botany.ts'
@@ -7,8 +7,11 @@ import { sea } from './stamps/water.ts'
 import { town, keep } from './stamps/settlements.ts'
 import { hamlet, house } from './stamps/village.ts'
 import { temple, relic } from './stamps/monuments.ts'
+import { miniature } from './stamps/miniature.ts'
+import { engraving } from './stamps/engraving.ts'
+import { tower } from './stamps/tower.ts'
 
-const plates = { town, keep, hamlet, house, temple, relic, tree, grove, peak, sea } satisfies Record<CatalogGroup, Plate>
+const plates = { miniature, engraving, tower, town, keep, hamlet, house, temple, relic, tree, grove, peak, sea } satisfies Record<CatalogGroup, Plate>
 
 export async function loadAssets(assets: MapAsset[] = []) {
   const images = new Map<string, ImageBitmap>()
@@ -57,6 +60,6 @@ export function drawStamp(ctx: ArtContext, ink: Ink, id: string, image?: ImageBi
   ctx.save()
   ctx.translate(-50, -50)
   const draw = id === planHouse.id ? topDownHouse : plates[entry.group]
-  draw(createPen(ctx, ink), entry.index)
+  draw(createPen(ctx, ink), entry.index, roofByStamp.get(id))
   ctx.restore()
 }

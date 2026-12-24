@@ -2,10 +2,59 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { profileRivers, riverPath, riverWidth } from '../src/domain/mapRivers.ts'
 import { nearestRiver } from '../src/domain/mapRiverNames.ts'
+import { course, pointAt } from '../src/domain/mapPaths.ts'
+import { heightChange, heightField, hasHeights } from '../src/domain/mapHeight.ts'
 
 const map = { width: 500, height: 300 }
 const water = { ...map, land: Uint8Array.from({ length: 150000 }, (_, i) => +(i % 500 > 20)) }
 const main = { kind: 'river', id: 1, size: 40, points: [0, 100, 300, 100] }
+
+function terrain(sample) {
+  const levels = Uint8Array.from(water.land, (_, i) => sample(i % map.width, Math.floor(i / map.width)))
+  return { ...water, heights: { ...map, levels } }
+}
+
+test('inland rivers descend in either drawing order, respecting explicit sources and sea outlets', () => {
+  const slope = terrain(x => 5 + Math.floor(x / 8))
+  const line = { ...main, points: [60, 120, 420, 120] }
+  assert.deepEqual(profileRivers([line], map, slope)[0].riverWidths, [40, 8])
+  assert.deepEqual(profileRivers([{ ...line, points: [420, 120, 60, 120] }], map, slope)[0].riverWidths, [8, 40])
+  assert.equal(profileRivers([{ ...line, source: 'first' }], map, slope)[0].mouth, 1)
+  assert.equal(profileRivers([main], map, terrain(x => 150 - Math.floor(x / 4)))[0].mouth, 0)
+  assert.deepEqual(profileRivers([line], map, water), profileRivers([line], map, terrain(() => 5)))
+})
+
+test('relief detours avoid a hill without changing the stroke, undo restores the flat river', () => {
+  const slope = terrain((x, y) => 5 + Math.max(0, 32 - Math.floor(Math.hypot(x - 230, y - 150))) + (x < 80 ? 5 : 0))
+  const edit = heightChange(new Uint8Array(water.land.length).fill(5), slope.heights.levels)
+  const doc = { ...map, cursor: 1, edits: [edit] }
+  const line = { ...main, size: 10, points: [60, 150, 450, 150] }
+  const [route] = profileRivers([line], map, { ...water, heights: heightField(doc) })
+  const [reverse] = profileRivers([{ ...line, points: [450, 150, 60, 150] }], map, slope)
+  const path = course(route)
+  assert.ok(path.every(p => Math.hypot(p.x - 230, p.y - 150) >= 30))
+  assert.deepEqual(course(reverse).at(-1).x, 60)
+  assert.equal(Math.sign(pointAt(path, 170).y - 150), Math.sign(pointAt(course(reverse), 220).y - 150))
+  assert.deepEqual(line.points, [60, 150, 450, 150])
+  assert.deepEqual([...route.points.slice(0, 2), ...route.points.slice(-2)], line.points)
+  assert.doesNotMatch(riverPath(route), /NaN|Infinity/)
+  assert.ok(hasHeights(doc))
+  doc.cursor--
+  assert.ok(!hasHeights(doc))
+  assert.deepEqual(profileRivers([line], map, { ...water, heights: heightField(doc) })[0].points, line.points)
+})
+
+test('the terrain solver pins hand-set bends and tributary junctions, even near a peak', () => {
+  const relief = terrain((x, y) => 5 + Math.max(0, 40 - Math.floor(Math.hypot(x - 215, y - 150))))
+  const trunk = { ...main, size: 14, points: [0, 150, 450, 150] }
+  const arm = { ...main, id: 2, size: 6, points: [247, 150, 260, 270] }
+  const [river] = profileRivers([trunk, arm], map, relief)
+  const [manual] = profileRivers([{ ...trunk, points: [0, 150, 247, 150, 450, 150], reshaped: true }], map, relief)
+  for (const line of [river, manual]) {
+    assert.ok(course(line).some(p => Math.abs(p.x - 247) < .001 && p.y === 150))
+    assert.ok(course(line).some(p => Math.abs(p.y - 150) > 10))
+  }
+})
 
 test('a sea-bound distributary and the downstream trunk keep their width throughout the delta', () => {
   const arm = { ...main, id: 2, size: 12, points: [120, 100, 0, 210] }

@@ -8,6 +8,18 @@ const map = createWorldMap('Побережье', 1000, 600)
 const pin = { kind: 'place', key: 'reference:location:harbor', name: 'Гавань', x: 510, y: 350 }
 const roundTrip = doc => parseWorldMaps(JSON.stringify([doc]))[0]
 
+test('mixed miniature and engraving parts survive a save alongside a legacy location', () => {
+  const harbor = { ...pin, stamp: 'town-1' }
+  const legacy = roundTrip(appendEdit(map, harbor))
+  const shrine = { ...pin, key: 'map-location:shrine', name: 'Обитель', x: 180, parts: [
+    { stamp: 'engraving-4', x: 50, y: 40, size: 75 },
+    { stamp: 'miniature-1', x: 30, y: 70, size: 40 },
+  ] }
+  const saved = roundTrip(appendEdit(legacy, shrine))
+  assert.deepEqual(mapPlaces(saved), [harbor, shrine])
+  assert.deepEqual(mapPlaces({ ...saved, cursor: legacy.cursor }), [harbor])
+})
+
 test('a custom location icon retains its card, part order and layout when replaced, resized and undone', () => {
   const parts = [
     { stamp: 'town-2', x: 50, y: 50, size: 78 },
@@ -40,6 +52,16 @@ test('map scope persists independently of dimensions, ownership and base terrain
   assert.deepEqual(roundTrip(legacy), legacy)
   assert.equal(map.scope, 'world')
   assert.equal(validWorldMap({ ...map, scope: 'other' }), false)
+})
+
+test('tower colours persist in location parts without adding files, and can be undone independently', () => {
+  const parts = [{ stamp: 'tower-0-blue', x: 25, y: 55, size: 45 }, { stamp: 'tower-15', x: 60, y: 60, size: 60 }]
+  const placed = appendEdit(map, { ...pin, parts })
+  const changed = [{ ...parts[0], stamp: 'tower-0-green' }, parts[1]]
+  const saved = roundTrip(appendEdit(placed, { ...pin, parts: changed }))
+  assert.deepEqual(mapPlaces(saved)[0].parts, changed)
+  assert.deepEqual(mapPlaces({ ...saved, cursor: placed.cursor })[0].parts, parts)
+  assert.equal(validWorldMap(appendEdit(placed, { ...pin, stamp: 'tower-15-blue' })), false)
 })
 
 test('resizing a location preserves the image, link and anchor, and undo restores its old size', () => {

@@ -104,6 +104,18 @@
 }
 .map-catalog span { font-size: 12px; line-height: 1.15; overflow-wrap: anywhere; }
 .map-catalog p { grid-column: 1/-1; }
+.map-catalog > strong {
+  grid-column: 1/-1; padding: 3px 0; font-size: 13px; color: var(--gold);
+  border-bottom: 1px solid var(--border);
+}
+.map-roof-colors { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.map-roof-colors span { margin-right: 5px; font-size: 13px; color: var(--gold); }
+.cartographer .map-roof-colors button {
+  width: 29px; min-width: 29px; height: 27px; padding: 0;
+  color: white; text-shadow: 0 1px 3px #18151b; border: 1px solid #ecd5a781;
+  background-image: linear-gradient(130deg, #ffffff4d, transparent 50%, #10091061);
+}
+.cartographer .map-roof-colors button[aria-pressed=true] { outline: 2px solid var(--gold); outline-offset: 1px; }
 .cartographer .map-current { width: 100%; margin-top: 10px; justify-content: start; }
 .map-current :is(.map-stamp-art,img) { width: 38px; }
 .map-current i { width: 15px; height: 15px; border-radius: 50%; border: 1px solid #ffffe05e; flex-shrink: 0; }

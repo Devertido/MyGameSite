@@ -7,7 +7,7 @@ import { drawMapLabels } from './mapLettering.ts'
 import { drawPlaces } from './mapSurface.ts'
 import { drawGroundCover } from './mapGroundCover.ts'
 import { drawOverlay } from './mapOverlay.ts'
-import { drawLocationPin } from './mapArt.ts'
+import { drawLocationPin, type Paint } from './mapArt.ts'
 import { drawFeature, drawParts } from './mapSymbols.ts'
 import { roadLayers, withBridges, type WaterMask } from '../domain/mapRoads.ts'
 
@@ -34,6 +34,9 @@ export function placeImage(map: WorldMap, stamp?: string, parts?: Place['parts']
   return thumbnails.get(key)
 }
 
+// IDs must also be unique across independent inline SVGs in the stamp picker.
+let nextGradient = 0
+
 // SVG and the PNG worker share the same artwork. Only the coordinate transform and font
 // metrics use a canvas here. The actual paths and labels remain editable SVG elements.
 export class SvgPen {
@@ -57,8 +60,18 @@ export class SvgPen {
     if (!matrix.isIdentity) node.setAttribute('transform', matrix.toString())
     this.root.appendChild(node)
   }
-  path(d: string, fill: string, line?: string, width = 1, cap?: CanvasLineCap) {
-    const path = svgElement('path', { d, fill: fill || 'none' })
+  private gradient(fill: Exclude<Paint, string>) {
+    const { colors, ...points } = fill
+    const id = 'atlas-wash-' + ++nextGradient
+    const gradient = svgElement('linearGradient', { id, gradientUnits: 'userSpaceOnUse', ...points })
+    colors.forEach((color, i) => gradient.append(svgElement('stop', {
+      offset: i / (colors.length - 1), 'stop-color': color,
+    })))
+    this.root.append(gradient)
+    return 'url(#' + id + ')'
+  }
+  path(d: string, fill: Paint, line?: string, width = 1, cap?: CanvasLineCap) {
+    const path = svgElement('path', { d, fill: typeof fill === 'string' ? fill || 'none' : this.gradient(fill) })
     if (line) {
       if (cap) path.setAttribute('stroke-linecap', cap)
       path.setAttribute('stroke', line)

@@ -1,7 +1,10 @@
 import { hitFeature, type MapFeature, type MapPoint, type MapSize, type RoadType, type WorldMap } from './cartographer.ts'
 import { course, pointAt, type Sample } from './mapPaths.ts'
+import type { HeightField } from './mapHeight.ts'
 
-export type WaterMask = MapSize & { land: Uint8Array; dry: Uint8Array; biomeGrid?: MapSize & { cells: Uint8Array } }
+export type WaterMask = MapSize & {
+  land: Uint8Array; dry: Uint8Array; biomeGrid?: MapSize & { cells: Uint8Array }; heights?: HeightField
+}
 type Section = { from: number; to: number; surface: RoadType }
 
 // Draw all casings first, so roads join without a ring or a seam through the junction.

@@ -38,17 +38,18 @@ test('territorial goods and curved name settings persist with the owner after a 
 })
 
 test('catalog symbols are unique, resolvable and individually rotatable; custom data stays in one copy', () => {
-  assert.equal(stampCatalog.length, 100)
-  assert.equal(new Set(stampCatalog.map(e => e.id)).size, 100)
-  assert.equal(new Set(stampCatalog.map(e => e.name)).size, 100)
-  assert.equal(catalogGroups.length, 10)
+  assert.equal(stampCatalog.length, 126)
+  assert.equal(new Set(stampCatalog.map(e => e.id)).size, stampCatalog.length)
+  assert.equal(new Set(stampCatalog.map(e => e.name)).size, stampCatalog.length)
+  assert.equal(catalogGroups.length, 13)
   const asset = { id: 'custom:42', name: 'Башня', src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' }
   let map = { ...blank(), assets: [asset] }
   for (const { id } of [...stampCatalog, asset, asset]) map = appendEdit(map, { ...spot, stamp: id })
-  map = appendEdit(map, { kind: 'adjust', target: 102, angle: 345, x: 500, y: 500, size: 100 })
+  const target = map.cursor - 1
+  map = appendEdit(map, { kind: 'adjust', target, angle: 345, x: 500, y: 500, size: 100 })
   const saved = restore(map)
   assert.equal(saved.assets.length, 1)
-  assert.deepEqual(mapFeatures(saved).at(-1), { ...spot, stamp: asset.id, angle: 345, size: 100, id: 102, points: [500,500] })
+  assert.deepEqual(mapFeatures(saved).at(-1), { ...spot, stamp: asset.id, angle: 345, size: 100, id: target, points: [500,500] })
   assert.equal(mapFeatures({ ...saved, layers: { ...saved.layers, stamp: false } }).length, 0)
   assert.throws(() => restore({ ...saved, assets: [] }))
   assert.throws(() => restore({ ...saved, assets: [{ ...asset, src: 'external' }] }))
@@ -192,6 +193,14 @@ test('river endpoints meet both lakes and open water without modifying history o
     const points = [187,200,370,200,800,200]
     const joined = joinedRiver(points, 9, map, size, land)
     assert.ok(joined[0] < 180 && joined.at(-2) > 810)
+    const heights = { ...map, levels: new Uint8Array(map.width * map.height).fill(5) }
+    heights.levels[200 * map.width + 187] = 104
+    const downhill = joinedRiver(points, 9, map, size, land, heights)
+    assert.equal(downhill[0], 187)
+    assert.ok(downhill.at(-2) > 810)
+    const reversed = joinedRiver([800, 200, 370, 200, 187, 200], 9, map, size, land, heights)
+    assert.equal(reversed.at(-2), 187)
+    assert.ok(reversed[0] > 810)
     assert.deepEqual(points, [187,200,370,200,800,200])
     const inland = [390,270,600,310]
     assert.deepEqual(joinedRiver(inland, 5, map, size, land), inland)
