@@ -101,6 +101,12 @@ const ideas=[
  ['👟','Бодрая прогулка','Если вам подходит такой темп, попробуйте 10 минут быстрой ходьбы в день. Ориентир для темпа — вы можете говорить, но уже не можете петь.','NHS · Ходьба','https://www.nhs.uk/live-well/exercise/walking-for-health/','Быстрая ходьба 10 минут',3],
  ['🌙','Вечер без экрана','Выключайте электронные устройства минимум за 30 минут до сна. Отмечайте привычку, когда удалось провести эти полчаса без экрана.','CDC · Привычки для сна','https://www.cdc.gov/sleep/about/index.html','Без экрана за 30 минут до сна',4],
  ['🧼','Чистые руки','Перед едой вымойте руки с мылом. Трите ладони, тыльную сторону кистей, участки между пальцами и под ногтями не менее 20 секунд. Смойте мыло и высушите руки.','CDC · Мытьё рук','https://www.cdc.gov/clean-hands/about/index.html','Мыть руки перед едой',17],
+ ['📚','Чтение 20 минут','Выберите книгу для удовольствия и оставьте её рядом с креслом. Можно читать перед сном. 20 минут — ваша цель, длительность можно менять.','NHS · Вечерний отдых','https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/how-to-fall-asleep-faster-and-sleep-better/','Читать 20 минут',1],
+ ['🌿','Медитация','Устройтесь удобно. Следите за естественным вдохом и выдохом. Если отвлеклись, спокойно верните внимание к дыханию. Для начала выделите пару минут.','NHS · Медитация для начинающих','https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/how-to-meditate-for-beginners/','Медитация',2],
+ ['🛌','Сон до 23:00','Старайтесь ложиться и вставать примерно в одно время. Если выбрали 23:00, заранее завершите дела. Подберите время под свой подъём и нужную продолжительность сна.','NHS · Режим сна','https://www.nhs.uk/every-mind-matters/mental-health-issues/sleep/','Сон до 23:00',4],
+ ['💧','Пить воду','Пейте регулярно в течение дня. Держите воду под рукой. Количество отметок — это напоминание, а не норма жидкости. При назначенном ограничении жидкости придерживайтесь указаний врача.','NHS · Вода и напитки','https://www.nhs.uk/live-well/eat-well/water-drinks-nutrition/','Пить воду',0],
+ ['🏃','Бег и восстановление','Если начинаете бегать, чередуйте лёгкий бег с ходьбой. В программе NHS предусмотрены три тренировки в неделю с днями отдыха между ними. Не бегайте каждый день ради серии отметок.','NHS · Couch to 5K','https://www.nhs.uk/live-well/exercise/get-running-with-couch-to-5k/','Бег или прогулка',3],
+ ['🚿','Закаливание · прохладный душ','Начните с тёплого душа и постепенно делайте воду прохладнее. При головокружении, нехватке воздуха или сильном сердцебиении остановитесь. При заболеваниях сердца обсудите это с врачом заранее.','Cleveland Clinic · Холодный душ','https://health.clevelandclinic.org/are-cold-showers-good-for-you','Прохладный душ',0],
  ['❄️','Закаливание и холодная вода','При резком погружении в холодную воду дыхание и пульс могут участиться, а давление — подняться. Доказательства пользы ограничены. При заболеваниях сердца обсудите риски с врачом.','Американская кардиологическая ассоциация · Холодовой шок','https://www.heart.org/en/news/2022/12/09/youre-not-a-polar-bear-the-plunge-into-cold-water-comes-with-risks']
 ]
 let journey,toastTimer
@@ -149,10 +155,7 @@ function renderJourney(){
   return '<div class="medal '+(done?'won':'')+'"><b>'+icon+' '+name+'</b><small>'+desc+' · '+Math.min(target,value)+' / '+target+'</small><strong>'+(done?'✓ Получено':'В процессе')+'</strong></div>'
  }).join('')
  renderThemes()
- document.querySelectorAll('#advice button').forEach((b,i)=>{
-  b.disabled=list.some(h=>h.name===ideas[i][5])
-  b.textContent=b.disabled?'✓ Уже в списке':'＋ Добавить привычку'
- })
+ renderAdvice()
 }
 function renderThemes(){
  const active=landscapes[selectedTheme]?.[1]<=journey.won?selectedTheme:0
@@ -212,23 +215,74 @@ function announce(before,removed,complete,repeated,coins){
  toast.replaceChildren(card)
  toastTimer=setTimeout(()=>toast.replaceChildren(),2200)
 }
-for(const [icon,title,body,label,url,name,index] of ideas){
- const card=document.createElement('section')
- card.className='idea'
- card.innerHTML='<h3>'+icon+' '+title+'</h3><p>'+body+'</p><a target="_blank" rel="noopener noreferrer" href="'+url+'">'+label+' ↗</a>'
- if(name){
-  const b=document.createElement('button')
-  b.onclick=()=>{
-   edit()
-   $('habit').value=name
-   if(index===16)$('targetCount').value=2
-   $('icons').children[index].click()
+const matchIdeas={
+ '🪥':/зуб|чистк[аи] зуб/,
+ '☀️':/зарядк|разминк|гимнастик/,
+ '👟':/прогул|гулять|ходьб|шаг[аио]/,
+ '🌙':/без экран|без телефон|без гаджет/,
+ '🧼':/мыть рук|мытье рук|помыть рук/,
+ '📚':/чита|чтени|книг/,
+ '🌿':/медита|осознанност/,
+ '🛌':/(^|[^а-я])(сон|спать|отбой|засып|ложиться)/,
+ '💧':/(пить|стакан|выпи|выпь|пей).*вод|^вод[ауые]($| )/,
+ '🏃':/(^|[^а-я])(бег|пробеж|бежа)/,
+ '🚿':/закал|облива|прохладн.*душ|холодн.*душ|контрастн.*душ/,
+ '❄️':/закал|облива|моржев|холодн.*вод/
+}
+let onlyMine=false
+$('myIdeas').onclick=()=>{onlyMine=true;renderAdvice()}
+$('allIdeas').onclick=()=>{onlyMine=false;renderAdvice()}
+function renderAdvice(){
+ const suggestions=ideas.map(idea=>{
+  const matches=[]
+  list.forEach(({name},index)=>{
+   const text=name.toLowerCase().replaceAll('ё','е')
+   if(name===idea[5]||matchIdeas[idea[0]]?.test(text))matches.push(index)
+  })
+  return {idea,matches}
+ }).sort((a,b)=>Number(!!b.matches.length)-Number(!!a.matches.length))
+ $('myIdeas').setAttribute('aria-pressed',onlyMine)
+ $('allIdeas').setAttribute('aria-pressed',!onlyMine)
+ const area=$('advice')
+ area.replaceChildren()
+ for(const {idea,matches} of suggestions){
+  if(onlyMine&&!matches.length)continue
+  const [icon,title,body,label,url,name,index]=idea
+  const card=document.createElement('section')
+  card.className='idea'+(matches.length?' matched':'')
+  card.innerHTML='<h3>'+icon+' '+title+'</h3><p>'+body+'</p><a target="_blank" rel="noopener noreferrer" href="'+url+'">'+label+' ↗</a>'
+  if(icon==='🚿'){
+   const note=document.createElement('p')
+   note.textContent='В исследовании холодного душа участники не сообщили о значимом сокращении числа дней болезни. Не стремитесь к ледяной воде.'
+   const link=document.createElement('a')
+   link.href='https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0161749'
+   link.target='_blank';link.rel='noopener noreferrer';link.textContent='PLOS ONE · Исследование ↗'
+   card.append(note,link)
   }
-  card.append(b)
- }else{
-  const info=document.createElement('small')
-  info.textContent='Справочная информация · без задания'
-  card.append(info)
+  if(!name){
+   const info=document.createElement('small')
+   info.textContent='Справочная информация · без задания'
+   card.append(info)
+  }else if(matches.length){
+   for(const id of matches){
+    const btn=document.createElement('button')
+    btn.textContent='✎ '+list[id].name
+    btn.title='Изменить привычку'
+    btn.onclick=()=>edit(id)
+    card.append(btn)
+   }
+  }else{
+   const btn=document.createElement('button')
+   btn.textContent='＋ Добавить привычку'
+   btn.onclick=()=>{
+    edit()
+    $('habit').value=name
+    if(index===16)$('targetCount').value=2
+    $('icons').children[index].click()
+   }
+   card.append(btn)
+  }
+  area.append(card)
  }
- $('advice').append(card)
+ if(!area.children.length)area.textContent='Подходящих советов пока нет. Откройте «Все», чтобы выбрать привычку.'
 }

@@ -183,7 +183,7 @@ $('previewWeight').onclick=()=>{
  const lines=$('weightText').value.trim().split(/\r?\n/)
  for(const [i,row] of lines.entries()){
   const [d,v,...extra]=row.trim().split(/[;\t]/)
-  const n=parseKg(v||'')
+  const n=parseKg((v||'').replace(/\s*(кг|kg)$/i,''))
   if(extra.length||!n||!validMeasurementDate(d)||d>iso(today)){
    $('weightPreview').textContent='Проверьте строку '+(i+1)+'. Формат ГГГГ-ММ-ДД;кг';return
   }

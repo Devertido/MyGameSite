@@ -88,8 +88,14 @@ header{position:relative;padding-top:12px}
 <div class="line"><b id="weightDelta"></b><select id="range" aria-label="Период графика"><option value="30">30 дней</option><option value="90">90 дней</option><option value="0">Всё время</option></select></div>
 <div id="plot"></div>
 <details class="import"><summary>Импорт из «Здоровья» iPhone</summary>
-<p>В «Командах» добавьте поиск образцов здоровья (Find Health Samples). Выберите вес, разрешите чтение и ограничьте период. В цикле по образцам получите дату начала в формате yyyy-MM-dd и вес в кг. Соберите строки из даты и значения через точку с запятой. Объедините их через перенос строки и скопируйте результат.</p>
-<p>Вставьте текст ниже. На одну дату останется последняя строка. После импорта очистите буфер обмена.</p>
+<p>Это ручной перенос веса из «Здоровья». «Ритм» не читает другие показатели и не записывает данные в «Здоровье».</p>
+<ol>
+<li>На iPhone откройте «Команды» → «+». Добавьте <a href="https://support.apple.com/ru-ru/guide/shortcuts/apd3c845e881/ios" target="_blank" rel="noopener noreferrer">«Найти данные Здоровья»</a>. Выберите «Вес», нужный период и сортировку от старых замеров к новым.</li>
+<li>Добавьте «Повторить с каждым» для найденных записей. Внутри цикла возьмите дату начала текущей записи и отформатируйте её по шаблону <code>yyyy-MM-dd</code>.</li>
+<li>Из той же записи получите числовое значение веса в килограммах. Если нужно, переведите в кг и округлите до двух знаков. В действии «Текст» вставьте переменную даты, точку с запятой и переменную веса. Пример результата — <code>2026-12-26;72,5</code>.</li>
+<li>После цикла объедините результаты повторения через новые строки и скопируйте в буфер обмена. Запустите команду и разрешите чтение веса.</li>
+<li>Вставьте текст ниже, проверьте даты и число замен. Нажмите «Подтвердить импорт». Для каждой даты останется последняя строка. После импорта очистите буфер обмена.</li>
+</ol>
 <textarea id="weightText" rows="4" aria-label="Дата и вес в кг" placeholder="2026-12-26;72,5&#10;2026-12-27;72,3"></textarea>
 <button id="previewWeight">Проверить данные</button><p id="weightPreview"></p><button id="importWeight" hidden>Подтвердить импорт</button></details>
 <h3>История</h3><div id="weightLog"></div></section>
@@ -264,7 +270,8 @@ header{position:relative;padding-top:12px}
 </section>
 <article id="ideas" hidden>
 <h2>Рекомендации</h2>
-<p>Выберите привычку и настройте её перед добавлением. В каждой карточке есть ссылка на источник.</p>
+<p>Сначала показаны советы, подходящие по названию к вашим привычкам. Подбор выполняется на устройстве.</p>
+<div id="ideaTabs" class="tabs"><button aria-pressed="true" id="allIdeas">Все</button><button aria-pressed="false" id="myIdeas">Мои привычки</button></div>
 <div id="advice"></div>
 </article>
 <article id="lockedPanel">
@@ -665,6 +672,11 @@ setInterval(()=>{const d=day(new Date());if(+d!==+today){if(year===today.getFull
 #weigh{align-items:end}#weigh label{flex:1;min-width:112px}#weigh input{display:block;margin:6px 0 0;height:44px;max-width:100%;min-width:0}
 #range,#weightText{color:var(--ink);background:var(--panel);font:inherit;padding:10px;border:1px solid var(--edge);border-radius:12px}
 #weightText{width:100%;font-size:16px;margin:8px 0}
+.import li{margin:10px 0;line-height:1.5;overflow-wrap:anywhere}.import ol{padding-left:20px}.import a{color:var(--accent)}
+#advice button{overflow-wrap:anywhere}
+#advice .matched{background:var(--soft)}
+#ideaTabs{width:fit-content;max-width:100%}
+#ideaTabs button{padding-inline:12px}
 #plot{padding:16px 0}#plot svg{font-size:14px}
 .import{display:block;margin-top:14px}
 .quoteNav{display:flex;gap:5px;float:right;margin-left:6px}
