@@ -166,10 +166,15 @@ header{position:relative;padding-top:12px}
 </style>
 
 <main>
+<div id="menuBar">
 <nav class="tabs" id="mainNav" aria-label="Разделы">
 <button aria-controls="home" aria-pressed="true">Главная</button>
 <button aria-controls="ideas" aria-pressed="false">Рекомендации</button>
 </nav>
+<div id="syncBar">
+<small id="syncStatus" role="status">Только на устройстве</small>
+<button id="quickSync" aria-describedby="syncStatus"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6M21 13a9 9 0 0 1-16 5l-2-3m0 6v-6h6"/></svg> <span id="syncLabel">Подключить Диск</span></button>
+</div></div>
 <section id="home">
 <section class="hero">
 <svg viewBox="0 0 550 170" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
@@ -268,6 +273,18 @@ body.locked main> :not(#lockedPanel),body.locked header #add{display:none}
 body{background:var(--page);color:var(--ink)}
 .tabs{display:flex;gap:4px;padding:4px;background:var(--panel);border-radius:16px;border:1px solid var(--edge);margin:0 0 16px}
 #mainNav{width:fit-content}
+#menuBar,#syncBar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#menuBar{margin-bottom:16px}
+#menuBar #mainNav{margin:0}
+#quickSync{min-height:44px;flex-shrink:0;color:var(--accent);font-weight:600}
+#syncStatus{max-width:280px;overflow-wrap:anywhere}
+@media(max-width:850px){
+ #menuBar{display:block;margin-bottom:10px}
+ #menuBar #mainNav{width:100%}
+ #syncBar{margin-top:6px;gap:6px}
+ #quickSync{font-size:13px;padding:7px}
+ #syncStatus{font-size:12px}
+}
 .tabs button{flex:1 0 auto;min-height:44px;border:none;font-weight:600;padding:8px 18px;color:var(--muted)}
 .tabs button[aria-pressed=true],.primary,.done,#days button[aria-pressed=true]{background:var(--fill);color:white}
 #account{width:min(610px,96%);padding-top:0}

@@ -3,6 +3,7 @@ const boxKey='ritm-encrypted-v1', clientKey='ritm-google-id'
 const encoder=new TextEncoder(), decoder=new TextDecoder()
 let vaultKey, stored, plain, records={}, pending=Promise.resolve(), importing, busy=false
 let token='', expires=0, timer, revision=0, syncing=false
+let queued=false,expiryTimer
 const uid=()=>crypto.randomUUID()
 let lastChange=0
 const fields=['weight','height','age']
@@ -66,7 +67,7 @@ $('accountForm').onsubmit=async e=>{
   }else writePlain(profile)
   records.profile=profile
   $('account').close()
-  if(token){clearTimeout(timer);timer=setTimeout(sync,100)}
+  scheduleSync()
  }catch{$('accountInfo').textContent='Не удалось сохранить профиль. Проверьте хранилище и другие вкладки «Ритма».'}
  finally{busy=false;button.disabled=false}
 }
@@ -153,7 +154,32 @@ function capture(){
  for(const [id,r] of Object.entries(records))if(id!=='profile'&&!r.deleted&&!list.some(h=>h.id===id))Object.assign(r,{deleted:true,at})
 }
 function state(msg){$('state').textContent=msg}
-function cloud(msg){$('cloud').textContent=msg}
+function cloud(msg,short=msg){
+ $('cloud').textContent=msg
+ $('syncStatus').textContent=short
+ $('syncLabel').textContent=token?'Синхронизировать':'Подключить Диск'
+ $('quickSync').disabled=syncing
+}
+function scheduleSync(){
+ if(!token){cloud('Только на устройстве');return}
+ queued=true
+ cloud('Ожидается отправка изменений')
+ clearTimeout(timer)
+ timer=setTimeout(sync,600)
+}
+function resumeSync(){
+ if(queued&&!editingData()&&!syncing)sync()
+}
+for(const dialog of ['modal','account','vault'])$(dialog).addEventListener('close',resumeSync)
+$('quickSync').onclick=()=>{
+ if(!vaultKey||!/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test($('client').value.trim())){
+  $('profileBtn').click()
+  $('cabinetNav').querySelector('[aria-controls="privacy"]').click()
+  if(vaultKey)$('connect').click()
+  return
+ }
+ $('connect').click()
+}
 function commit(text){
  if(localStorage.getItem(boxKey)!==stored||localStorage.getItem(key)!==plain)throw Error('another tab')
  localStorage.setItem(boxKey,text)
@@ -176,8 +202,11 @@ function save(){
  pending=pending.then(async()=>{
   commit(await seal(k,data))
   state('Зашифровано на устройстве • AES-256-GCM')
-  if(token){clearTimeout(timer);timer=setTimeout(sync,1500)}
- }).catch(()=>state('Не удалось сохранить. Сделайте резервную копию перед перезагрузкой.'))
+  scheduleSync()
+ }).catch(()=>{
+  state('Не удалось сохранить. Сделайте резервную копию перед перезагрузкой.')
+  cloud('Не удалось сохранить изменения на устройстве.')
+ })
 }
 function boot(){
  try{
@@ -271,6 +300,7 @@ $('unlock').onsubmit=async e=>{
   state('Зашифровано на устройстве • AES-256-GCM')
   display()
   if(token)disconnect()
+  cloud($('client').value?'Подключите Google Диск':'Только на устройстве')
  }catch{$('problem').textContent='Проверьте ключ, файл и доступность хранилища. Используйте тот же ключ на всех устройствах.'}
  finally{busy=false;$('accept').disabled=false}
 }
@@ -296,9 +326,9 @@ $('backup').onclick=async()=>{
 }
 const scope='https://www.googleapis.com/auth/drive.appdata'
 function disconnect(){
- token='';expires=0;clearTimeout(timer)
+ token='';expires=0;clearTimeout(timer);clearTimeout(expiryTimer);queued=false
  $('disconnect').hidden=true;$('connect').textContent='Подключить Google Диск'
- cloud('Синхронизация остановлена. Данные на Диске сохранены.')
+ cloud('Синхронизация остановлена.','Диск отключён')
 }
 $('disconnect').onclick=disconnect
 $('connect').onclick=async()=>{
@@ -313,7 +343,7 @@ $('connect').onclick=async()=>{
  if(!window.google?.accounts?.oauth2){
   const s=document.createElement('script')
   s.src='https://accounts.google.com/gsi/client'
-  s.onload=()=>cloud('Google готов. Ещё раз нажмите «Подключить Google Диск» для входа.')
+  s.onload=()=>cloud('Google готов. Ещё раз нажмите «Подключить Google Диск» для входа.','Нажмите ещё раз для входа')
   s.onerror=()=>cloud('Не удалось загрузить Google. Проверьте подключение.')
   cloud('Загрузка Google…');document.head.append(s);return
  }
@@ -321,6 +351,8 @@ $('connect').onclick=async()=>{
  google.accounts.oauth2.initTokenClient({client_id,scope,include_granted_scopes:false,error_callback:fail,callback:r=>{
   if(!r.access_token||!r.scope?.split(' ').includes(scope))return fail()
   token=r.access_token;expires=Date.now()+(Number(r.expires_in)-60)*1000
+  clearTimeout(expiryTimer)
+  expiryTimer=setTimeout(()=>{disconnect();cloud('Войдите в Google снова')},Math.max(0,expires-Date.now()))
   $('disconnect').hidden=false;$('connect').textContent='Синхронизировать'
   sync()
  }}).requestAccessToken({prompt:'select_account'})
@@ -331,17 +363,20 @@ function editingData(){
 async function sync(){
  if(!token||syncing)return
  if(editingData()){
+  queued=true
   if($('account').open&&profileDirty)cloud('Сохраните изменения профиля или закройте кабинет без сохранения и повторите синхронизацию.')
   return
  }
  if(Date.now()>=expires){disconnect();cloud('Сеанс завершён. Подключите Google Диск повторно.');return}
+ clearTimeout(timer)
+ queued=false
  syncing=true
  const session=token
  cloud('Синхронизация…')
  const api=async(path,options={})=>{
   if(session!==token)throw Error()
   const res=await fetch('https://www.googleapis.com/'+path,{...options,headers:{...options.headers,Authorization:'Bearer '+session},signal:AbortSignal.timeout(30000)})
-  if(res.status===401)disconnect()
+  if(res.status===401){disconnect();cloud('Войдите в Google снова')}
   if(!res.ok||session!==token)throw Error()
   return res.text()
  }
@@ -380,10 +415,21 @@ async function sync(){
     await api('upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body})
    }
   }
-  cloud(rev===revision?'Синхронизировано • '+new Date().toLocaleTimeString():'Ожидается отправка изменений')
+  if(rev===revision){
+   queued=false
+   clearTimeout(timer)
+   cloud('Синхронизировано • '+new Date().toLocaleTimeString())
+  }else scheduleSync()
  }catch{
-  if(session===token)cloud('Синхронизация не подтверждена. Проверьте связь, аккаунт и совпадение ключей. Повторите попытку.')
- }finally{syncing=false}
+  if(session===token){
+   if(editingData())queued=true
+   cloud('Синхронизация не подтверждена. Проверьте связь, аккаунт и совпадение ключей. Повторите попытку.',queued?'Ожидается отправка':'Не синхронизировано')
+  }
+ }finally{
+  syncing=false
+  $('quickSync').disabled=false
+  if(queued&&!editingData()){clearTimeout(timer);timer=setTimeout(resumeSync,600)}
+ }
 }
 setInterval(()=>{if(!document.hidden)sync()},60000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
