@@ -97,6 +97,11 @@ header{position:relative;padding-top:12px}
 <div class="setting">
 <div class="line" style="flex-wrap:wrap"><h2>Защита данных</h2><button id="protect" class="primary">Включить шифрование</button></div>
 <p id="state" role="status" style="margin:12px 0">Данные хранятся только в этом браузере без шифрования.</p>
+<div id="passwordTools" hidden>
+<button id="setPassword">Задать пароль</button>
+<button id="forgetPassword" hidden>Отключить пароль</button>
+<p id="passwordInfo" role="status"></p>
+</div>
 </div>
 <div class="setting">
 <h3>Google Диск</h3>
@@ -187,9 +192,9 @@ header{position:relative;padding-top:12px}
 <g fill="#245e51"><path id="pine" d="M482 44l-14 40h6l-14 29h9l-15 30h56l-15-30h9l-14-29h6z"/><use href="#pine" transform="translate(173 43) scale(.71)"/><use href="#pine" transform="translate(148 58) scale(.6)"/><use href="#pine" transform="translate(326 66) scale(.43)"/></g></svg>
 <div class="copy"><div class="tag" id="dateText"></div><h1 id="headline"></h1><p id="quote"></p></div></section>
 <div id="earned" role="status"></div>
-<div class="grid"><article><div class="line"><h2>Мои привычки</h2><div class="tools"><button class="plain" id="now">Сегодня</button><button class="arrow" id="prev" aria-label="Предыдущая неделя">‹</button><b id="week"></b><button class="arrow" id="next" aria-label="Следующая неделя">›</button></div></div><div class="scroll"><table id="tracker"></table></div><small>Нажмите на название, чтобы изменить привычку.</small></article>
+<div class="grid"><article><div class="line"><h2>Мои привычки</h2><div class="tools"><button class="plain" id="now">Сегодня</button><button class="arrow" id="prev" aria-label="Предыдущая неделя">‹</button><b id="week"></b><button class="arrow" id="next" aria-label="Следующая неделя">›</button></div></div><div class="scroll"><table id="tracker"></table></div><small>Нажмите на название или карандаш для редактирования. Счётчик добавляет одно выполнение, «−» отменяет его.</small></article>
 <article><h2>Мой прогресс</h2><div class="stats" id="rings"></div><p class="hint" id="tip"></p></article></div>
-<article style="padding-bottom:51px"><div class="line"><h2>Прогресс по месяцам</h2><div class="tools"><button class="arrow" id="back" aria-label="Предыдущий год">‹</button><b id="yearText"></b><button class="arrow" id="forward" aria-label="Следующий год">›</button></div></div><small>Доля выполненных привычек за прошедшие дни, включая сегодня</small><div class="chart" id="chart"></div></article>
+<article style="padding-bottom:51px"><div class="line"><h2>Прогресс по месяцам</h2><div class="tools"><button class="arrow" id="back" aria-label="Предыдущий год">‹</button><b id="yearText"></b><button class="arrow" id="forward" aria-label="Следующий год">›</button></div></div><small>Доля выполненных повторов за прошедшие дни, включая сегодня</small><div class="chart" id="chart"></div></article>
 </section>
 <article id="ideas" hidden>
 <h2>Рекомендации</h2>
@@ -250,20 +255,31 @@ body.locked #profileBtn{display:none}
 #guide a{color:#196d59}
 @media(max-width:400px){#help{font-size:13px}#add{padding-inline:9px}header{gap:3px}}
 </style>
+<dialog id="passwordDialog"><form id="passwordForm">
+<h2>Пароль на этом устройстве</h2>
+<p>Ключ останется нужен для копий и других устройств. Используйте отдельную длинную фразу, отличную от пароля Google.</p>
+<label>Ключ восстановления<input type="password" required autocomplete="off" id="verifyRecovery"></label>
+<label>Новый пароль · от 15 символов<input type="password" minlength="15" required autocomplete="new-password" id="newPassword"></label>
+<label>Повторите пароль<input type="password" required autocomplete="new-password" id="repeatPassword"></label>
+<p id="passwordError" role="alert"></p>
+<div class="line"><button type="button" id="cancelPassword">Отмена</button><button class="primary">Сохранить</button></div>
+</form></dialog>
 <dialog id="vault"><form id="unlock">
 <h2 id="vaultTitle">Защитить привычки</h2><p id="notice"></p>
 <div id="setup"><button type="button" id="generate">Создать ключ на этом устройстве</button>
 <output id="secret" style="display:block;overflow-wrap:anywhere;font:16px monospace;user-select:all;margin:12px 0"></output>
 <p>Сохраните ключ отдельно, например в менеджере паролей. Без него восстановление невозможно. На другом устройстве введите тот же ключ.</p>
 <label id="emptyOption"><input id="emptyStart" type="checkbox" style="width:auto"> Начать с пустого списка для загрузки с Диска</label></div>
-<label>Ключ восстановления<input id="pass" type="password" autocomplete="off" required placeholder="Вставьте сохранённый ключ"></label>
+<label><span id="passLabel">Ключ восстановления</span><input id="pass" type="password" autocomplete="off" required placeholder="Вставьте сохранённый ключ"></label>
+<button type="button" id="switchUnlock" hidden></button>
 <p id="problem" role="alert"></p><div class="line"><button type="button" id="cancelKey">Отмена</button><button class="primary" id="accept">Открыть</button></div>
 </form></dialog>
 <style>
 #privacy details,#vault p,#cloud{margin-top:14px}summary{cursor:pointer;font-weight:600}#privacy li{margin:10px 0;overflow-wrap:anywhere}#privacy a{color:#196d59}#problem{color:#ad361e}#vault p{margin-bottom:14px}#privacy button{min-height:44px}#vault{max-height:90dvh}
 body.locked main> :not(#lockedPanel),body.locked header #add{display:none}
 </style>
-<dialog id="modal"><form id="form"><div class="line"><h2 id="titleText"></h2><button type="button" class="plain" id="closeBtn" aria-label="Закрыть">✕</button></div><input required maxlength="55" id="habit" placeholder="Название привычки" aria-label="Название привычки"><div id="icons"></div><div class="line"><button type="button" class="plain" style="color:#b34843" id="removeBtn">Удалить</button><button class="primary">Сохранить</button></div></form></dialog>
+<dialog id="modal"><form id="form"><div class="line"><h2 id="titleText"></h2><button type="button" class="plain" id="closeBtn" aria-label="Закрыть">✕</button></div><input required maxlength="55" id="habit" placeholder="Название привычки" aria-label="Название привычки"><div class="targetLine"><label for="targetCount">Раз в день</label><div><button type="button" id="less" aria-label="Уменьшить цель">−</button><input type="number" inputmode="numeric" id="targetCount" min="1" max="99" step="1" required value="1"><button type="button" id="more" aria-label="Увеличить цель">+</button></div></div>
+<p id="goalHint">Новая цель действует с сегодняшнего дня.</p><label for="iconGroup">Значок <span id="selectedIcon"></span></label><select id="iconGroup"></select><div id="icons"></div><div class="line"><button type="button" class="plain" style="color:#b34843" id="removeBtn">Удалить</button><button class="primary">Сохранить</button></div></form></dialog>
 <style>
 :root,[data-palette=mint]{--page:#f5f7f4;--ink:#203c35;--panel:white;--accent:#196d59;--fill:#25856b;--chart:#52aa90;--soft:#e5f4ed;--edge:#dce7e2;--muted:#526b63}
 [data-palette=sea]{--page:#edf5fa;--ink:#173752;--accent:#176494;--fill:#1b74a9;--chart:#499ecd;--soft:#deeffb;--edge:#cbdfea;--muted:#486781}
@@ -337,6 +353,25 @@ td,th,#collection{border-color:var(--edge)}
 #guide .liability h3{margin-top:0}
 #guide .liability p:last-child{margin-bottom:0}
 @media(max-width:450px){#palettes{grid-template-columns:1fr}}
+#iconGroup{width:100%;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:12px;padding:10px;margin:0 0 10px;font:inherit;font-size:16px}
+#icons{display:grid;grid-template-columns:repeat(auto-fit,minmax(42px,1fr));gap:5px}
+#icons button{min-width:0;padding:4px;min-height:44px}
+#icons .chosen{outline:2px solid var(--accent)}
+.targetLine,.targetLine div,.counter{display:flex;align-items:center;gap:6px}
+.targetLine{justify-content:space-between;font-weight:600}
+.targetLine button,.minusOne{min-width:42px;height:44px;padding:0;font-size:20px}
+#targetCount{width:56px;text-align:center;margin:0;padding:9px 2px;appearance:textfield}
+#targetCount::-webkit-inner-spin-button{appearance:none}
+#goalHint{font-size:13px;margin:8px 0 14px}
+#modal,#passwordDialog{max-height:92dvh;overflow:auto}
+#passwordDialog p{margin:12px 0}
+#passwordTools button{margin:3px}
+.name:after{content:"✎";font-size:18px;margin-left:auto;color:var(--accent)}
+.counter{flex-direction:column;justify-content:center;gap:3px;padding:4px 0}
+.counter .box{font-size:13px;font-weight:600;width:44px;min-height:40px}
+.counter .partial{border-color:var(--fill);color:var(--accent);background:var(--soft)}
+.minusOne{height:28px;min-width:40px;border:none;background:transparent;color:var(--accent)}
+@media(max-width:650px){.counter{flex-direction:row-reverse;gap:5px}.counter .box{width:50px;min-height:44px}.minusOne{min-width:44px;height:44px;border:1px solid var(--edge)}}
 body:not(.locked) #lockedPanel{display:none}
 #lockedPanel{max-width:580px;margin:5vh auto}
 #lockMessage{margin:14px 0}
@@ -362,6 +397,38 @@ const day=(d,n=0)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12)
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 const fmt=(d,options)=>d.toLocaleDateString('ru-RU',options)
 const symbols=Array.from('💧📚🌿🏃🌙🎯☀🎨🎧🍎💪💻📝🚲⭐🌸🪥🧼')
+const iconGroups=[
+ ['Основные',symbols.slice()],
+ ['Спорт',['🏋️','🧘','🏊','⚽','🏀','🎾','🥊','🥋','🏓','⛷️','🛼','🤸','🧗','🏸','👟','🥇','🏒','🛹']],
+ ['Здоровье',['🦷','🛁','🚿','🧴','🧖','🛌','🩺','💊','🧠','❤️','🩹','🫧','🪒','🪮','🧊','🌡️','🫁','😴']],
+ ['Питание',['🥗','🥦','🥑','🥕','🍌','🍓','🥣','🥚','🥛','☕','🍵','🍊','🥜','🍽️','🫐','🍲','🐟','🍳']],
+ ['Учёба и работа',['🎓','📖','✍️','📓','🧮','🔬','🔭','🗣️','📐','🧩','💡','⌨️','🖥️','💼','📅','⏳','📈','💰']],
+ ['Дом и близкие',['🏡','🧹','🧺','🧽','🪴','🐕','🐈','🐾','👪','💬','📞','🤝','🫂','🎁','🛒','🔧','🛏️','🗑️']],
+ ['Отдых и творчество',['🎸','🎹','🎤','🎻','🎮','🎲','♟️','📷','🎬','🧶','🖌️','🎭','🏕️','🌳','🌊','🕯️','🙏','🌅']]
+]
+for(const [i,[label,items]] of iconGroups.entries()){
+ if(i)symbols.push(...items)
+ $('iconGroup').add(new Option(label,i))
+}
+function showIcons(){
+ const group=iconGroups[Number($('iconGroup').value)][1]
+ $('icons').replaceChildren(...group.map(s=>{
+  const n=symbols.indexOf(s),b=document.createElement('button')
+  b.type='button';b.textContent=s
+  b.classList.toggle('chosen',n===icon)
+  b.setAttribute('aria-pressed',n===icon)
+  b.onclick=()=>{
+   icon=n
+   $('selectedIcon').textContent=s
+   for(const item of $('icons').children){
+    item.classList.toggle('chosen',item===b)
+    item.setAttribute('aria-pressed',item===b)
+   }
+  }
+  return b
+ }))
+}
+$('iconGroup').onchange=showIcons
 let today=day(new Date()),offset=0,year=today.getFullYear(),editing,icon,selectedDay=null
 const picker=document.createElement('div')
 picker.id='days'
@@ -371,11 +438,19 @@ $('tracker').parentElement.before(picker)
 let list=['Пить воду','Читать 20 минут','Медитация','Прогулка','Сон до 23:00'].map((name,i)=>({name,i,start:iso(today),checks:{}}))
 function warn(){$('status').textContent='Не удалось открыть хранилище браузера. Изменения могут потеряться.'}
 const defaults=structuredClone(list)
+function goalFor(h,date){
+ let since='',target=1
+ for(const d in h.goals)if(d<=date&&d>since){since=d;target=h.goals[d]}
+ return target
+}
+function completed(h,date){
+ return Math.min(Number(h.checks[date]||0),goalFor(h,date))
+}
 function score(a,b){
  let yes=0,total=0
  for(let d=a;d<=b&&d<=today;d=day(d,1)){
  const k=iso(d)
- for(const h of list)if(h.start<=k){total++;if(h.checks[k])yes++}
+ for(const h of list)if(h.start<=k){total+=goalFor(h,k);yes+=completed(h,k)}
  }
  return {yes,total,p:total?Math.round(100*yes/total):0}
 }
@@ -409,23 +484,38 @@ function render(){
  list.forEach((h,index)=>{
  const row=table.insertRow(),btn=document.createElement('button')
  btn.className='name';btn.innerHTML='<span class="icon" style="background:'+['#e2f3ff','#fff0de','#e3f5e5','#ffebe5','#efebff'][h.i%5]+'">'+symbols[h.i]+'</span>'
- btn.append(h.name);btn.onclick=()=>edit(index);row.insertCell().append(btn)
+ btn.append(h.name);btn.title='Изменить привычку «'+h.name+'»';btn.setAttribute('aria-label',btn.title)
+ btn.onclick=()=>edit(index);row.insertCell().append(btn)
  days.forEach((d,i)=>{
- const td=row.insertCell(),b=document.createElement('button'),k=iso(d),checked=!!h.checks[k]
+ const td=row.insertCell(),b=document.createElement('button'),k=iso(d)
+ const goal=goalFor(h,k),count=completed(h,k),checked=count===goal
  if(+d===+today)td.className='today'
- b.className='box'+(checked?' done':'');b.textContent=checked?'✓':''
+ b.className='box'+(checked?' done':count?' partial':'');b.textContent=goal>1?count+'/'+goal:checked?'✓':''
  b.disabled=d>today||k<h.start;b.title=h.name+' · '+fmt(d,{dateStyle:'long'})+(k<h.start?' · до начала привычки':'')
- b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',checked)
+ b.setAttribute('aria-label',b.title+' · '+count+' из '+goal)
+ if(goal===1)b.setAttribute('aria-pressed',checked)
  if(i===active)td.classList.add('active')
  if(k<h.start)b.textContent='–'
- b.onclick=()=>{
+ function change(delta){
   const before=journey
-  if(checked)delete h.checks[k];else h.checks[k]=true
+  const next=count+delta
+  if(next<0||next>goal)return
+  if(next)h.checks[k]=next;else delete h.checks[k]
   save()
-  announce(before,checked)
-  table.rows[index+1].cells[i+1].firstChild.focus({preventScroll:true})
+  announce(before,delta<0)
+  const cell=table.rows[index+1].cells[i+1]
+  cell.querySelector(next===goal&&goal>1?'.minusOne':'.box').focus({preventScroll:true})
  }
- td.append(b)})
+ b.onclick=()=>change(goal===1&&checked?-1:1)
+ if(goal===1||b.disabled){td.append(b);return}
+ const controls=document.createElement('div'),subtract=document.createElement('button')
+ controls.className='counter'
+ subtract.className='minusOne';subtract.textContent='−';subtract.disabled=count===0
+ subtract.setAttribute('aria-label','Убрать одно выполнение · '+b.title)
+ subtract.onclick=()=>change(-1)
+ b.setAttribute('aria-disabled',checked)
+ b.title+=checked?' · Цель выполнена':' · Добавить выполнение'
+ controls.append(b,subtract);td.append(controls)})
  })
  $('rings').innerHTML=[current,score(monday,today)].map(({yes,total,p},i)=>`<div><div class="ring" style="background:conic-gradient(${i?'#eea965':'var(--fill)'} ${p}%,var(--edge) 0)"><b>${p}%</b></div><b>${i?'Эта неделя':'Сегодня'}</b><small>${yes} из ${total}</small></div>`).join('')
  $('tip').textContent=!list.length?'Добавьте первую привычку, чтобы начать.':left?'Сегодня осталось выполнить '+left+' из '+current.total+'. Отмечайте сделанное в таблице.':'Отличная работа! Сегодня вы выполнили весь план.'
@@ -436,21 +526,31 @@ function render(){
  return `<div class="bar" title="${m} · ${total?yes+' из '+total:'нет данных'}">${total?p+'%':''}<i style="height:${p}%;background:${!total?'#e6ebe8':p?'var(--chart)':'#efae6c'}"></i><span>${m}</span></div>`
  }).join('')
 }
+$('less').onclick=()=>$('targetCount').stepDown()
+$('more').onclick=()=>$('targetCount').stepUp()
 function edit(i){
  editing=i;icon=list[i]?.i??0
+ $('targetCount').value=list[i]?goalFor(list[i],iso(today)):1
+ $('goalHint').textContent=i==null?'От 1 до 99 выполнений за день.':'Новая цель действует с сегодняшнего дня. Прошлые дни не изменятся.'
  $('titleText').textContent=i==null?'Новая привычка':'Изменить привычку'
  $('habit').value=list[i]?.name??'';$('removeBtn').hidden=i==null
- $('icons').replaceChildren(...symbols.map((s,n)=>{
- const b=document.createElement('button');b.type='button';b.textContent=s
- b.classList.toggle('chosen',n===icon)
- b.onclick=()=>{$('icons').querySelector('.chosen').classList.remove('chosen');icon=n;b.classList.add('chosen')}
- return b}))
+ $('iconGroup').value=iconGroups.findIndex(([,items])=>items.includes(symbols[icon]))
+ $('selectedIcon').textContent=symbols[icon]
+ showIcons()
  $('modal').showModal()
 }
 $('form').onsubmit=e=>{
  e.preventDefault();const name=$('habit').value.trim();if(!name)return $('habit').focus()
- if(editing==null){if(!$('ideas').hidden)$('mainNav').firstElementChild.click();list.push({name,i:icon,start:iso(today),checks:{}});offset=0;selectedDay=null}
- else Object.assign(list[editing],{name,i:icon})
+ const target=$('targetCount').valueAsNumber,date=iso(today)
+ if(editing==null){
+  if(!$('ideas').hidden)$('mainNav').firstElementChild.click()
+  list.push({name,i:icon,start:date,checks:{},goals:{[date]:target}})
+  offset=0;selectedDay=null
+ }else{
+  const h=list[editing]
+  Object.assign(h,{name,i:icon})
+  if(goalFor(h,date)!==target)h.goals={...h.goals,[date]:target}
+ }
  $('modal').close();save()
 }
 $('removeBtn').onclick=()=>{if(confirm('Удалить привычку «'+list[editing].name+'» и все её отметки?')){list.splice(editing,1);$('modal').close();save()}}

@@ -76,7 +76,7 @@ const landscapes=[
  ['Рассвет',6,185,'#fae3ee,#e5e7ff']
 ]
 const ideas=[
- ['🪥','Чистка зубов','Чистите зубы пастой с фтором около двух минут дважды в день. Один раз перед сном, второй — в другое время. Поставьте отметку после обеих чисток.','NHS · Уход за зубами','https://www.nhs.uk/live-well/healthy-teeth-and-gums/how-to-keep-your-teeth-clean/','Чистить зубы дважды в день',16],
+ ['🪥','Чистка зубов','Чистите зубы пастой с фтором около двух минут дважды в день. Один раз перед сном, второй — в другое время. Отмечайте каждую чистку отдельно.','NHS · Уход за зубами','https://www.nhs.uk/live-well/healthy-teeth-and-gums/how-to-keep-your-teeth-clean/','Чистить зубы дважды в день',16],
  ['☀️','Зарядка сидя','Сядьте прямо на устойчивый стул без колёс. Держась за края сиденья, поочерёдно поднимайте согнутые ноги на комфортную высоту и плавно опускайте. Ориентир — пять раз каждой ногой.','NHS · Упражнения сидя','https://www.nhs.uk/live-well/exercise/sitting-exercises/','Зарядка сидя',6],
  ['👟','Бодрая прогулка','Если вам подходит такой темп, попробуйте 10 минут быстрой ходьбы в день. Ориентир для темпа — вы можете говорить, но уже не можете петь.','NHS · Ходьба','https://www.nhs.uk/live-well/exercise/walking-for-health/','Быстрая ходьба 10 минут',3],
  ['🌙','Вечер без экрана','Выключайте электронные устройства минимум за 30 минут до сна. Отмечайте привычку, когда удалось провести эти полчаса без экрана.','CDC · Привычки для сна','https://www.cdc.gov/sleep/about/index.html','Без экрана за 30 минут до сна',4],
@@ -92,7 +92,7 @@ function progressFor(habits,now){
  let count=0
  for(const h of habits){
   for(const [date,done] of Object.entries(h.checks)){
-   if(done&&date>=h.start&&date<=last){dates.add(date);count++}
+   if(done&&date>=h.start&&date<=last){dates.add(date);count+=Math.min(Number(done),goalFor(h,date))}
   }
  }
  let best=0,run=0,previous=''
@@ -171,6 +171,7 @@ for(const [icon,title,body,label,url,name,index] of ideas){
   b.onclick=()=>{
    edit()
    $('habit').value=name
+   if(index===16)$('targetCount').value=2
    $('icons').children[index].click()
   }
   card.append(b)

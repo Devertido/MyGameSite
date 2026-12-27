@@ -104,7 +104,11 @@ async function openData(k,text){
    continue
   }
   if(!/^(base[0-4]|[a-f0-9-]{36})$/.test(id)||typeof r.name!=='string'||!symbols[r.i]||!Number.isInteger(r.i)||!validDate(r.start)||typeof r.at!=='string'||!r.days)throw Error()
-  for(const [d,v] of Object.entries(r.days))if(!validDate(d)||typeof v.at!=='string'||typeof v.done!=='boolean')throw Error()
+  for(const [d,n] of Object.entries(r.goals??{}))if(!validDate(d)||!Number.isInteger(n)||n<1||n>99)throw Error()
+  for(const [d,v] of Object.entries(r.days)){
+   if(!validDate(d)||typeof v.at!=='string'||typeof v.done!=='boolean')throw Error()
+   if(v.count!==undefined&&(!Number.isInteger(v.count)||v.count<0||v.count>99))throw Error()
+  }
  }
  return result
 }
@@ -114,7 +118,7 @@ function initial(items){
  items.forEach((h,i)=>{
   const n=defaults.findIndex(x=>x.name===h.name&&x.i===h.i)
   const id=n>=0&&!data['base'+n]?'base'+n:uid()
-  data[id]={name:h.name,i:h.i,start:h.start,at:'0',pos:i,days:Object.fromEntries(Object.keys(h.checks).map(d=>[d,{done:true,at:'0'}]))}
+  data[id]={name:h.name,i:h.i,start:h.start,goals:h.goals??{},at:'0',pos:i,days:Object.fromEntries(Object.entries(h.checks).map(([d,n])=>[d,{done:!!n,count:Number(n),at:'0'}]))}
  })
  return data
 }
@@ -136,7 +140,7 @@ function merge(a,b){
 }
 function display(){
  list=Object.entries(records).filter(([id,r])=>id!=='profile'&&!r.deleted).sort((a,b)=>a[1].pos-b[1].pos||a[0].localeCompare(b[0])).map(([id,r])=>({
- id,name:r.name,i:r.i,start:r.start,checks:Object.fromEntries(Object.entries(r.days).filter(([,v])=>v.done).map(([d])=>[d,true]))
+ id,name:r.name,i:r.i,start:r.start,goals:r.goals??{},checks:Object.fromEntries(Object.entries(r.days).filter(([,v])=>v.done).map(([d,v])=>[d,v.count??1]))
  }))
  render()
 }
@@ -145,10 +149,10 @@ function capture(){
  for(const h of list){
   h.id??=uid()
   const r=records[h.id]??={start:h.start,days:{},pos:Date.now()}
-  if(h.name!==r.name||h.i!==r.i)Object.assign(r,{name:h.name,i:h.i,at})
+  if(h.name!==r.name||h.i!==r.i||JSON.stringify(h.goals??{})!==JSON.stringify(r.goals??{}))Object.assign(r,{name:h.name,i:h.i,goals:h.goals,at})
   for(const d of new Set([...Object.keys(h.checks),...Object.keys(r.days)])){
-   const done=!!h.checks[d]
-   if(done!==!!r.days[d]?.done)r.days[d]={done,at}
+   const count=Number(h.checks[d]||0),old=r.days[d]
+   if(count!==(old?.count??Number(!!old?.done)))r.days[d]={done:count>0,count,at}
   }
  }
  for(const [id,r] of Object.entries(records))if(id!=='profile'&&!r.deleted&&!list.some(h=>h.id===id))Object.assign(r,{deleted:true,at})
@@ -227,13 +231,81 @@ function boot(){
   }
  }catch{warn();document.body.classList.add('locked');$('unlockNow').disabled=true;$('lockMessage').textContent=$('status').textContent}
 }
+const pwStore='ritm-local-password-v1'
+let usingPassword=false
+async function wrappingKey(password,salt){
+ const base=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveKey'])
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},base,
+  {name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+}
+async function fromPassword(password,entry){
+ const key=await wrappingKey(password,un64(entry.salt))
+ const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(entry.iv)},key,un64(entry.data))
+ return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])
+}
+function passwordStatus(){
+ const enabled=!!localStorage.getItem(pwStore)
+ $('passwordTools').hidden=false
+ $('setPassword').textContent=enabled?'Изменить пароль':'Задать пароль'
+ $('forgetPassword').hidden=!enabled
+ $('passwordInfo').textContent=enabled?'Пароль включён только в этом браузере. Можно также войти по ключу.':'Можно настроить вход по паролю на этом устройстве.'
+ $('status').textContent='Для восстановления копии и подключения нового устройства сохраните исходный ключ.'
+}
+$('setPassword').onclick=()=>{
+ $('passwordError').textContent=''
+ $('passwordDialog').showModal()
+}
+$('cancelPassword').onclick=()=>$('passwordDialog').close()
+$('passwordDialog').onclose=()=>$('passwordForm').reset()
+$('forgetPassword').onclick=()=>{
+ if(!confirm('Отключить пароль? Для следующего входа понадобится исходный ключ.'))return
+ localStorage.removeItem(pwStore)
+ passwordStatus()
+}
+$('passwordForm').onsubmit=async e=>{
+ e.preventDefault()
+ if(busy||!vaultKey)return
+ const password=$('newPassword').value
+ if(password.trim().length<15||password!==$('repeatPassword').value){
+  $('passwordError').textContent='Проверьте длину и совпадение паролей.';return
+ }
+ const raw=$('verifyRecovery').value.trim()
+ busy=true
+ $('passwordError').textContent='Проверка ключа…'
+ try{
+  await openData(await readKey(raw),stored)
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12))
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await wrappingKey(password,salt),un64(raw))
+  const entry={salt:bytes64(salt),iv:bytes64(iv),data:bytes64(data)}
+  await openData(await fromPassword(password,entry),stored)
+  if(!$('passwordDialog').open)return
+  localStorage.setItem(pwStore,JSON.stringify(entry))
+  passwordStatus()
+  $('passwordDialog').close()
+ }catch{$('passwordError').textContent='Пароль не сохранён. Проверьте ключ восстановления и доступ к хранилищу.'}
+ finally{busy=false}
+}
+function unlockMode(byPassword){
+ usingPassword=byPassword
+ $('pass').value=''
+ $('pass').autocomplete=byPassword?'current-password':'off'
+ $('passLabel').textContent=byPassword?'Пароль «Ритма»':'Ключ восстановления'
+ $('pass').placeholder=byPassword?'Введите пароль':'Вставьте сохранённый ключ'
+ $('switchUnlock').textContent=byPassword?'Войти по ключу восстановления':'Войти по паролю'
+ $('problem').textContent=''
+}
+$('switchUnlock').onclick=()=>{unlockMode(!usingPassword);$('pass').focus()}
 function ask(file=null){
  importing=file
+ const passwordEnabled=!!stored&&!file&&!!localStorage.getItem(pwStore)
+ $('switchUnlock').hidden=!passwordEnabled
+ unlockMode(passwordEnabled)
  $('emptyOption').hidden=!!plain
  $('emptyStart').checked=!plain
  $('setup').hidden=!!stored||!!file
  $('vaultTitle').textContent=file?'Восстановление':stored?'Разблокировка':'Шифрование'
  $('notice').textContent=file?'Копия будет проверена до замены данных.':stored?'Введите сохранённый ключ.':'Создайте ключ один раз. Если он уже есть, вставьте его ниже. После перезагрузки ключ потребуется снова.'
+ if(passwordEnabled)$('notice').textContent='Используйте пароль этого устройства или ключ восстановления.'
  $('accept').textContent=stored||file?'Открыть':'Зашифровать'
  $('problem').textContent=''
  $('vault').showModal()
@@ -260,7 +332,8 @@ $('unlock').onsubmit=async e=>{
   await pending
   const input=$('pass').value.trim()
   if($('secret').textContent&&input!==$('secret').textContent)throw Error()
-  const k=await readKey(input)
+  const k=usingPassword?await fromPassword($('pass').value,JSON.parse(localStorage.getItem(pwStore))):await readKey(input)
+  if(!$('vault').open)return
   let data=stored?await openData(k,stored):initial(plain?list:[])
   if(!stored&&records.profile)data.profile=records.profile
   if(importing){
@@ -296,12 +369,12 @@ $('unlock').onsubmit=async e=>{
    if(importing||!profileDirty)refreshProfile()
    else $('accountInfo').textContent='Шифрование включено. Сохраните изменения профиля.'
   }
-  $('status').textContent='После перезагрузки понадобится ключ. Храните его отдельно от копий.'
+  passwordStatus()
   state('Зашифровано на устройстве • AES-256-GCM')
   display()
   if(token)disconnect()
   cloud($('client').value?'Подключите Google Диск':'Только на устройстве')
- }catch{$('problem').textContent='Проверьте ключ, файл и доступность хранилища. Используйте тот же ключ на всех устройствах.'}
+ }catch{$('problem').textContent=usingPassword?'Проверьте пароль или войдите по ключу восстановления.':'Проверьте ключ, файл и доступность хранилища. Используйте тот же ключ на всех устройствах.'}
  finally{busy=false;$('accept').disabled=false}
 }
 $('backup').onclick=async()=>{
