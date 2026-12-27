@@ -64,6 +64,44 @@ header{position:relative;padding-top:12px}
 <p id="accountInfo" role="status"></p>
 <div class="line"><button type="button" id="clearProfile" class="plain">Очистить</button><button class="primary">Сохранить</button></div>
 </form></dialog>
+<style>
+#journey,#ideas{margin-top:20px}
+#journey{padding:16px 22px}
+.levelRow,#themes{display:flex;align-items:center;gap:16px}
+#levelSeal{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#fff1ce;color:#80551b;border:3px double #dca850;font-size:23px;font-weight:700}
+.levelTrack{flex:1;min-width:0}
+#meter{display:block;width:100%;height:9px;margin:7px 0;border:0;border-radius:10px;overflow:hidden;appearance:none;background:#e8f1ed;accent-color:#28856a}
+#meter::-webkit-progress-bar{background:#e8f1ed}
+#meter::-webkit-progress-value{background:linear-gradient(90deg,#278367,#71c19b);border-radius:10px}
+#trophies,#themes button,#advice button{min-height:44px;color:#196d59;font-weight:600}
+#trophies,#themes [aria-pressed=true]{background:#e5f4ed;border-color:#a9d7c3}
+#collection{border-top:1px solid #e7ede9;padding-top:18px;margin-top:16px}
+#collection p,#ideas>p{margin:8px 0 14px;font-size:14px}
+#collection h3{margin-bottom:0}
+#themes{flex-wrap:wrap;gap:8px}
+#themes button:disabled{opacity:.65}
+#badges,#advice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.medal,.idea{padding:16px;border-radius:16px;background:#f5f7f6;display:flex;flex-direction:column;gap:7px}
+.medal.won{background:#fff5dc;color:#815319}
+.medal small{color:#52665e}
+.idea{background:#f4f8f4}
+.idea:last-child{background:#f0f5fa}
+.idea h3{font-size:16px;margin:0}
+.idea p,.idea a{font-size:14px}
+.idea a{color:#176b56;margin-top:auto;padding:8px 0}
+.idea button:disabled{opacity:.75}
+#earned:not(:empty){position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#174f42;color:white;border-radius:16px;padding:13px 20px;text-align:center;z-index:10;width:max-content;max-width:92vw;pointer-events:none;box-shadow:0 4px 16px #143c2830}
+@media(max-width:870px){#badges,#advice{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+#journey,#ideas{margin-top:13px;padding:14px}
+.levelRow{gap:10px;flex-wrap:wrap}
+#levelSeal{width:42px;height:42px;font-size:19px}
+#trophies{width:100%}
+.levelTrack .line{gap:4px}
+#badges,#advice{grid-template-columns:1fr}
+.medal{padding:12px}
+}
+</style>
 <main><section class="hero">
 <svg viewBox="0 0 550 170" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
 <circle cx="365" cy="70" r="50" fill="#ffcd82"/><path fill="#bcd9bc" d="M0 170Q120 105 190 112T355 87T550 44V170"/>
@@ -74,9 +112,32 @@ header{position:relative;padding-top:12px}
 <g stroke="#355d51" stroke-width="2" fill="none"><path d="M215 50q8 0 12 6q4-8 12-8M250 32q6 0 10 5q3-6 10-7"/></g>
 <g fill="#245e51"><path id="pine" d="M482 44l-14 40h6l-14 29h9l-15 30h56l-15-30h9l-14-29h6z"/><use href="#pine" transform="translate(173 43) scale(.71)"/><use href="#pine" transform="translate(148 58) scale(.6)"/><use href="#pine" transform="translate(326 66) scale(.43)"/></g></svg>
 <div class="copy"><div class="tag" id="dateText"></div><h1 id="headline"></h1><p id="quote"></p></div></section>
+<article id="journey">
+<div class="levelRow">
+<div id="levelSeal" aria-hidden="true"></div>
+<div class="levelTrack"><div class="line"><b id="level"></b><small id="experience"></small></div>
+<progress id="meter" max="100" aria-label="Опыт на текущем уровне"></progress>
+<small id="nextLevel"></small></div>
+<button id="trophies" aria-expanded="false" aria-controls="collection"></button>
+</div>
+<section id="collection" hidden>
+<h2>Достижения и награды</h2>
+<p>Одна отметка приносит 10 очков опыта (XP). Каждые 100 XP дают уровень. Учитываются все сохранённые отметки. При отмене отметки или удалении привычки прогресс пересчитывается.</p>
+<div id="badges"></div>
+<h3>Пейзаж на главной</h3>
+<p>За достижения открываются новые цвета пейзажа. Выбор сохраняется на этом устройстве.</p>
+<div id="themes"></div>
+</section>
+<div id="earned" role="status"></div>
+</article>
 <div class="grid"><article><div class="line"><h2>Мои привычки</h2><div class="tools"><button class="plain" id="now">Сегодня</button><button class="arrow" id="prev" aria-label="Предыдущая неделя">‹</button><b id="week"></b><button class="arrow" id="next" aria-label="Следующая неделя">›</button></div></div><div class="scroll"><table id="tracker"></table></div><small>Нажмите на название, чтобы изменить привычку.</small></article>
 <article><h2>Мой прогресс</h2><div class="stats" id="rings"></div><p class="hint" id="tip"></p></article></div>
 <article style="padding-bottom:51px"><div class="line"><h2>Прогресс по месяцам</h2><div class="tools"><button class="arrow" id="back" aria-label="Предыдущий год">‹</button><b id="yearText"></b><button class="arrow" id="forward" aria-label="Следующий год">›</button></div></div><small>Доля выполненных привычек за прошедшие дни, включая сегодня</small><div class="chart" id="chart"></div></article>
+<article id="ideas">
+<h2>Рекомендации</h2>
+<p>Выберите привычку и настройте её перед добавлением. В каждой карточке есть ссылка на источник.</p>
+<div id="advice"></div>
+</article>
 <article style="margin-top:20px" id="privacy">
 <div class="line" style="flex-wrap:wrap"><h2>Защита данных</h2><button id="protect" class="primary">Включить шифрование</button></div>
 <p id="state" role="status" style="margin:12px 0">Данные хранятся только в этом браузере без шифрования.</p>
@@ -163,7 +224,7 @@ const $=id=>document.getElementById(id), key='ritm-v1'
 const day=(d,n=0)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12)
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 const fmt=(d,options)=>d.toLocaleDateString('ru-RU',options)
-const symbols=Array.from('💧📚🌿🏃🌙🎯☀🎨🎧🍎💪💻📝🚲⭐🌸')
+const symbols=Array.from('💧📚🌿🏃🌙🎯☀🎨🎧🍎💪💻📝🚲⭐🌸🪥🧼')
 let today=day(new Date()),offset=0,year=today.getFullYear(),editing,icon,selectedDay=null
 const picker=document.createElement('div')
 picker.id='days'
@@ -182,6 +243,7 @@ function score(a,b){
  return {yes,total,p:total?Math.round(100*yes/total):0}
 }
 function render(){
+ renderJourney()
  const monday=day(today,-((today.getDay()+6)%7)),start=day(monday,offset*7)
  const days=Array.from({length:7},(_,i)=>day(start,i)),short=d=>fmt(d,{day:'numeric',month:'short'}).replace('.','')
  $('week').textContent=short(start)+' – '+short(days[6])
@@ -220,7 +282,13 @@ function render(){
  b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',checked)
  if(i===active)td.classList.add('active')
  if(k<h.start)b.textContent='–'
- b.onclick=()=>{if(checked)delete h.checks[k];else h.checks[k]=true;save();table.rows[index+1].cells[i+1].firstChild.focus({preventScroll:true})}
+ b.onclick=()=>{
+  const before=journey
+  if(checked)delete h.checks[k];else h.checks[k]=true
+  save()
+  announce(before,checked)
+  table.rows[index+1].cells[i+1].firstChild.focus({preventScroll:true})
+ }
  td.append(b)})
  })
  $('rings').innerHTML=[current,score(monday,today)].map(({yes,total,p},i)=>`<div><div class="ring" style="background:conic-gradient(${i?'#eea965':'#30967b'} ${p}%,#edf1ee 0)"><b>${p}%</b></div><b>${i?'Эта неделя':'Сегодня'}</b><small>${yes} из ${total}</small></div>`).join('')
@@ -257,6 +325,7 @@ $('back').onclick=()=>{year--;render()};$('forward').onclick=()=>{year++;render(
 setInterval(()=>{const d=day(new Date());if(+d!==+today){if(year===today.getFullYear())year=d.getFullYear();today=d;render()}},30000)
 </script>
 <script src="./vault.js"></script>
+<script src="./journey.js"></script>
 <script>
 $('googleSteps').append($('privacy').querySelector('ol').cloneNode(true))
 $('add').setAttribute('aria-label','Добавить привычку')
