@@ -1,4 +1,33 @@
 'use strict'
+for(const nav of [$('mainNav'),$('cabinetNav')]){
+ const buttons=[...nav.children]
+ for(const button of buttons)button.onclick=()=>{
+  for(const item of buttons){
+   item.setAttribute('aria-pressed',item===button)
+   $(item.getAttribute('aria-controls')).hidden=item!==button
+  }
+  if(nav.id==='cabinetNav')$('account').scrollTop=0
+  else window.scrollTo(0,0)
+ }
+}
+const palettes={mint:'Мята',sea:'Море',berry:'Сирень',sand:'Терракота',night:'Ночь'}
+function applyPalette(id){
+ document.documentElement.dataset.palette=id
+ for(const b of $('palettes').children)b.setAttribute('aria-pressed',b.dataset.palette===id)
+}
+for(const [id,label] of Object.entries(palettes)){
+ const b=document.createElement('button')
+ b.dataset.palette=id
+ b.textContent=label
+ b.onclick=()=>{
+  applyPalette(id)
+  try{localStorage.setItem('ritm-palette',id)}catch{warn()}
+ }
+ $('palettes').append(b)
+}
+let palette
+try{palette=localStorage.getItem('ritm-palette')}catch{}
+applyPalette(Object.hasOwn(palettes,palette)?palette:'mint')
 const landscapes=[
  ['Лес',0,0,''],
  ['Лагуна',1,55,'#d6f0f8,#fdf3d5'],
@@ -52,7 +81,7 @@ function renderJourney(){
  $('experience').textContent=xp+' XP всего'
  $('meter').value=xp%100
  $('nextLevel').textContent='До уровня '+(level+1)+' ещё '+(100-xp%100)+' XP'
- $('trophies').textContent='🏆 Достижения · '+won+' из '+goals.length+($('collection').hidden?' ▾':' ▴')
+ $('trophies').textContent=won+' из '+goals.length
  $('badges').innerHTML=goals.map(([icon,name,desc,value,target])=>{
   const done=value>=target
   return '<div class="medal '+(done?'won':'')+'"><b>'+icon+' '+name+'</b><small>'+desc+' · '+Math.min(target,value)+' / '+target+'</small><strong>'+(done?'✓ Получено':'В процессе')+'</strong></div>'
@@ -92,11 +121,6 @@ function announce(before,removed){
  $('earned').textContent=messages.join(' · ')
  clearTimeout(toastTimer)
  toastTimer=setTimeout(()=>{$('earned').textContent=''},3000)
-}
-$('trophies').onclick=()=>{
- $('collection').hidden=!$('collection').hidden
- $('trophies').setAttribute('aria-expanded',!$('collection').hidden)
- renderJourney()
 }
 for(const [icon,title,body,label,url,name,index] of ideas){
  const card=document.createElement('section')

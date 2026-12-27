@@ -25,6 +25,7 @@ function readMetrics(){
 }
 $('profileBtn').onclick=()=>{
  if(stored&&!vaultKey)return
+ $('cabinetNav').firstElementChild.click()
  for(const f of fields)$(f).value=String(records.profile?.[f]?.value??'').replace('.',',')
  $('accountInfo').textContent=vaultKey?'Профиль сохраняется вместе с привычками в зашифрованном виде.':'Шифрование выключено. Чтобы защитить профиль, сначала включите шифрование в разделе «Защита данных».'
  readMetrics()

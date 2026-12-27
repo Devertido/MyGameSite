@@ -52,8 +52,13 @@ header{position:relative;padding-top:12px}
 </style>
 <header><b class="logo"><svg width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="14" fill="#196d59"/><path d="M6 22h7l4-11 6 18 4-11h7" stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round"/></svg> Ритм</b><button id=help>Справка</button><button id="profileBtn" aria-label="Личный кабинет" title="Личный кабинет"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg><span>Личный кабинет</span></button><button class="primary" id="add">＋ Добавить привычку</button><small id=version title=Версия>__RITM_VERSION__</small></header>
 <dialog id="account" aria-labelledby="accountTitle">
-<form id="accountForm" autocomplete="off">
 <div class="line"><h2 id="accountTitle">Личный кабинет</h2><button type="button" class="plain" id="exitAccount" aria-label="Закрыть личный кабинет">✕</button></div>
+<nav class="tabs" id="cabinetNav" aria-label="Личный кабинет">
+<button aria-controls="accountForm" aria-pressed="true">Профиль</button>
+<button aria-controls="journey" aria-pressed="false">Достижения</button>
+<button aria-controls="appearance" aria-pressed="false">Темы</button>
+</nav>
+<form id="accountForm" autocomplete="off">
 <p>Заполните нужные поля. Возраст обновляется вручную.</p>
 <div class="metrics">
 <label>Вес, кг<input id="weight" inputmode="decimal" placeholder="70,5" maxlength="6"></label>
@@ -63,18 +68,41 @@ header{position:relative;padding-top:12px}
 <div class="hint"><b>Индекс массы тела</b><output id="bmi" aria-live="polite"></output><small>ИМТ = вес (кг) / рост² (м²)</small></div>
 <p id="accountInfo" role="status"></p>
 <div class="line"><button type="button" id="clearProfile" class="plain">Очистить</button><button class="primary">Сохранить</button></div>
-</form></dialog>
+</form>
+<section id="journey" hidden>
+<div class="levelRow">
+<div id="levelSeal" aria-hidden="true"></div>
+<div class="levelTrack"><div class="line"><b id="level"></b><small id="experience"></small></div>
+<progress id="meter" max="100" aria-label="Опыт на текущем уровне"></progress>
+<small id="nextLevel"></small></div>
+
+</div>
+<section id="collection">
+<h2>Достижения и награды <small id="trophies"></small></h2>
+<p>Одна отметка приносит 10 очков опыта (XP). Каждые 100 XP дают уровень. Учитываются все сохранённые отметки. При отмене отметки или удалении привычки прогресс пересчитывается.</p>
+<div id="badges"></div>
+<h3>Пейзаж на главной</h3>
+<p>За достижения открываются новые цвета пейзажа. Выбор сохраняется на этом устройстве.</p>
+<div id="themes"></div>
+</section>
+
+</section>
+<section id="appearance" hidden>
+<h2>Оформление</h2>
+<p>Выберите тему для этого устройства. Пейзажи открываются за достижения.</p>
+<div id="palettes"></div>
+</section>
+</dialog>
 <style>
-#journey,#ideas{margin-top:20px}
-#journey{padding:16px 22px}
+
 .levelRow,#themes{display:flex;align-items:center;gap:16px}
 #levelSeal{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#fff1ce;color:#80551b;border:3px double #dca850;font-size:23px;font-weight:700}
 .levelTrack{flex:1;min-width:0}
 #meter{display:block;width:100%;height:9px;margin:7px 0;border:0;border-radius:10px;overflow:hidden;appearance:none;background:#e8f1ed;accent-color:#28856a}
 #meter::-webkit-progress-bar{background:#e8f1ed}
 #meter::-webkit-progress-value{background:linear-gradient(90deg,#278367,#71c19b);border-radius:10px}
-#trophies,#themes button,#advice button{min-height:44px;color:#196d59;font-weight:600}
-#trophies,#themes [aria-pressed=true]{background:#e5f4ed;border-color:#a9d7c3}
+#themes button,#advice button{min-height:44px;color:#196d59;font-weight:600}
+#themes [aria-pressed=true]{background:#e5f4ed;border-color:#a9d7c3}
 #collection{border-top:1px solid #e7ede9;padding-top:18px;margin-top:16px}
 #collection p,#ideas>p{margin:8px 0 14px;font-size:14px}
 #collection h3{margin-bottom:0}
@@ -93,16 +121,23 @@ header{position:relative;padding-top:12px}
 #earned:not(:empty){position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#174f42;color:white;border-radius:16px;padding:13px 20px;text-align:center;z-index:10;width:max-content;max-width:92vw;pointer-events:none;box-shadow:0 4px 16px #143c2830}
 @media(max-width:870px){#badges,#advice{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){
-#journey,#ideas{margin-top:13px;padding:14px}
+#ideas{padding:14px}
 .levelRow{gap:10px;flex-wrap:wrap}
 #levelSeal{width:42px;height:42px;font-size:19px}
-#trophies{width:100%}
+
 .levelTrack .line{gap:4px}
 #badges,#advice{grid-template-columns:1fr}
 .medal{padding:12px}
 }
 </style>
-<main><section class="hero">
+
+<main>
+<nav class="tabs" id="mainNav" aria-label="Разделы">
+<button aria-controls="home" aria-pressed="true">Главная</button>
+<button aria-controls="ideas" aria-pressed="false">Рекомендации</button>
+</nav>
+<section id="home">
+<section class="hero">
 <svg viewBox="0 0 550 170" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
 <circle cx="365" cy="70" r="50" fill="#ffcd82"/><path fill="#bcd9bc" d="M0 170Q120 105 190 112T355 87T550 44V170"/>
 <path fill="#80b6a0" d="M50 170Q146 89 265 121T460 100L550 68V170"/>
@@ -112,28 +147,12 @@ header{position:relative;padding-top:12px}
 <g stroke="#355d51" stroke-width="2" fill="none"><path d="M215 50q8 0 12 6q4-8 12-8M250 32q6 0 10 5q3-6 10-7"/></g>
 <g fill="#245e51"><path id="pine" d="M482 44l-14 40h6l-14 29h9l-15 30h56l-15-30h9l-14-29h6z"/><use href="#pine" transform="translate(173 43) scale(.71)"/><use href="#pine" transform="translate(148 58) scale(.6)"/><use href="#pine" transform="translate(326 66) scale(.43)"/></g></svg>
 <div class="copy"><div class="tag" id="dateText"></div><h1 id="headline"></h1><p id="quote"></p></div></section>
-<article id="journey">
-<div class="levelRow">
-<div id="levelSeal" aria-hidden="true"></div>
-<div class="levelTrack"><div class="line"><b id="level"></b><small id="experience"></small></div>
-<progress id="meter" max="100" aria-label="Опыт на текущем уровне"></progress>
-<small id="nextLevel"></small></div>
-<button id="trophies" aria-expanded="false" aria-controls="collection"></button>
-</div>
-<section id="collection" hidden>
-<h2>Достижения и награды</h2>
-<p>Одна отметка приносит 10 очков опыта (XP). Каждые 100 XP дают уровень. Учитываются все сохранённые отметки. При отмене отметки или удалении привычки прогресс пересчитывается.</p>
-<div id="badges"></div>
-<h3>Пейзаж на главной</h3>
-<p>За достижения открываются новые цвета пейзажа. Выбор сохраняется на этом устройстве.</p>
-<div id="themes"></div>
-</section>
 <div id="earned" role="status"></div>
-</article>
 <div class="grid"><article><div class="line"><h2>Мои привычки</h2><div class="tools"><button class="plain" id="now">Сегодня</button><button class="arrow" id="prev" aria-label="Предыдущая неделя">‹</button><b id="week"></b><button class="arrow" id="next" aria-label="Следующая неделя">›</button></div></div><div class="scroll"><table id="tracker"></table></div><small>Нажмите на название, чтобы изменить привычку.</small></article>
 <article><h2>Мой прогресс</h2><div class="stats" id="rings"></div><p class="hint" id="tip"></p></article></div>
 <article style="padding-bottom:51px"><div class="line"><h2>Прогресс по месяцам</h2><div class="tools"><button class="arrow" id="back" aria-label="Предыдущий год">‹</button><b id="yearText"></b><button class="arrow" id="forward" aria-label="Следующий год">›</button></div></div><small>Доля выполненных привычек за прошедшие дни, включая сегодня</small><div class="chart" id="chart"></div></article>
-<article id="ideas">
+</section>
+<article id="ideas" hidden>
 <h2>Рекомендации</h2>
 <p>Выберите привычку и настройте её перед добавлением. В каждой карточке есть ссылка на источник.</p>
 <div id="advice"></div>
@@ -219,6 +238,47 @@ body.locked #profileBtn{display:none}
 body.locked main> :not(#privacy,footer),body.locked header #add{display:none}
 </style>
 <dialog id="modal"><form id="form"><div class="line"><h2 id="titleText"></h2><button type="button" class="plain" id="closeBtn" aria-label="Закрыть">✕</button></div><input required maxlength="55" id="habit" placeholder="Название привычки" aria-label="Название привычки"><div id="icons"></div><div class="line"><button type="button" class="plain" style="color:#b34843" id="removeBtn">Удалить</button><button class="primary">Сохранить</button></div></form></dialog>
+<style>
+:root,[data-palette=mint]{--page:#f5f7f4;--ink:#203c35;--panel:white;--accent:#196d59;--fill:#25856b;--chart:#52aa90;--soft:#e5f4ed;--edge:#dce7e2;--muted:#526b63}
+[data-palette=sea]{--page:#edf5fa;--ink:#173752;--accent:#176494;--fill:#1b74a9;--chart:#499ecd;--soft:#deeffb;--edge:#cbdfea;--muted:#486781}
+[data-palette=berry]{--page:#f5f1fb;--ink:#413153;--accent:#744699;--fill:#8755ab;--chart:#ac84cf;--soft:#efe5fa;--edge:#e2d5ef;--muted:#6d587a}
+[data-palette=sand]{--page:#faf3e9;--ink:#51352a;--accent:#98472a;--fill:#b35431;--chart:#db8660;--soft:#fbe9d7;--edge:#eadacb;--muted:#795848}
+[data-palette=night]{--page:#111c29;--panel:#1c2b3c;--ink:#eef5fc;--accent:#8bdfc7;--fill:#247d6b;--chart:#72cdb9;--soft:#283f50;--edge:#395263;--muted:#bbccda}
+body{background:var(--page);color:var(--ink)}
+.tabs{display:flex;gap:4px;padding:4px;background:var(--panel);border-radius:16px;border:1px solid var(--edge);margin:0 0 16px}
+#mainNav{width:fit-content}
+.tabs button{flex:1 0 auto;min-height:44px;border:none;font-weight:600;padding:8px 18px;color:var(--muted)}
+.tabs button[aria-pressed=true],.primary,.done,#days button[aria-pressed=true]{background:var(--fill);color:white}
+#account{width:min(610px,96%);padding-top:0}
+#account>.line{position:sticky;top:0;background:var(--panel);padding:12px 0;z-index:1}
+#badges,#palettes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#palettes button{display:flex;align-items:center;gap:10px;background:var(--page);color:var(--ink);min-height:62px;border:2px solid var(--edge);font-weight:600}
+#palettes button:before{content:"";width:24px;height:24px;flex:none;border-radius:50%;background:linear-gradient(135deg,var(--accent) 50%,var(--chart) 50%)}
+#palettes [aria-pressed=true]{border-color:var(--accent)}
+#palettes [aria-pressed=true]:after{content:"✓";margin-left:auto}
+#profileBtn,.hint,#themes [aria-pressed=true],#icons .chosen,.today,#days button[aria-current]{background:var(--soft);border-color:var(--edge);color:var(--ink)}
+article,dialog,input,button,.ring b,#guide .line{background-color:var(--panel);border-color:var(--edge)}
+article,dialog{color:var(--ink)}
+.plain,#help,#themes button,#advice button,#privacy a,#guide a,.idea a,#bmi,.today{color:var(--accent)}
+.logo rect{fill:var(--fill)}
+p,small,footer,th,.axis,.bar,#version,#days button,.medal small{color:var(--muted)}
+.hero{color:#203c35}.hero p{color:#425f55}
+td,th,#collection{border-color:var(--edge)}
+.idea,.idea:last-child,.medal{background:var(--page)}
+.medal.won{background:var(--soft);color:var(--accent)}
+.box:not(.done){background:var(--page);border-color:var(--edge)}
+.chart{background:repeating-linear-gradient(to top,var(--edge) 0 1px,transparent 1px 50%)}
+[data-palette=night] #problem,[data-palette=night] #clearProfile,[data-palette=night] #removeBtn{color:#ffb5a6!important}
+[data-palette=night] .ring{--edge:#486079}
+@media(max-width:600px){
+ #mainNav{width:100%}
+ .tabs button{font-size:13px;padding:6px 3px}
+ #account{padding:0 12px 16px}
+ #badges{grid-template-columns:1fr}
+ #palettes button{font-size:13px;gap:6px;padding:7px}
+}
+@media(max-width:365px){#palettes{grid-template-columns:1fr}}
+</style>
 <script>
 const $=id=>document.getElementById(id), key='ritm-v1'
 const day=(d,n=0)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12)
@@ -291,13 +351,13 @@ function render(){
  }
  td.append(b)})
  })
- $('rings').innerHTML=[current,score(monday,today)].map(({yes,total,p},i)=>`<div><div class="ring" style="background:conic-gradient(${i?'#eea965':'#30967b'} ${p}%,#edf1ee 0)"><b>${p}%</b></div><b>${i?'Эта неделя':'Сегодня'}</b><small>${yes} из ${total}</small></div>`).join('')
+ $('rings').innerHTML=[current,score(monday,today)].map(({yes,total,p},i)=>`<div><div class="ring" style="background:conic-gradient(${i?'#eea965':'var(--fill)'} ${p}%,var(--edge) 0)"><b>${p}%</b></div><b>${i?'Эта неделя':'Сегодня'}</b><small>${yes} из ${total}</small></div>`).join('')
  $('tip').textContent=!list.length?'Добавьте первую привычку, чтобы начать.':left?'Сегодня осталось выполнить '+left+' из '+current.total+'. Отмечайте сделанное в таблице.':'Отличная работа! Сегодня вы выполнили весь план.'
  $('yearText').textContent=year;$('forward').disabled=year>=today.getFullYear()
  $('chart').innerHTML=[0,50,100].map(v=>`<span class="axis" style="bottom:${v}%">${v}%</span>`).join('')+
  'Янв Фев Мар Апр Май Июн Июл Авг Сен Окт Ноя Дек'.split(' ').map((m,i)=>{
  const {total,yes,p}=score(new Date(year,i,1,12),new Date(year,i+1,0,12))
- return `<div class="bar" title="${m} · ${total?yes+' из '+total:'нет данных'}">${total?p+'%':''}<i style="height:${p}%;background:${!total?'#e6ebe8':p?'#52aa90':'#efae6c'}"></i><span>${m}</span></div>`
+ return `<div class="bar" title="${m} · ${total?yes+' из '+total:'нет данных'}">${total?p+'%':''}<i style="height:${p}%;background:${!total?'#e6ebe8':p?'var(--chart)':'#efae6c'}"></i><span>${m}</span></div>`
  }).join('')
 }
 function edit(i){
@@ -313,7 +373,7 @@ function edit(i){
 }
 $('form').onsubmit=e=>{
  e.preventDefault();const name=$('habit').value.trim();if(!name)return $('habit').focus()
- if(editing==null){list.push({name,i:icon,start:iso(today),checks:{}});offset=0;selectedDay=null}
+ if(editing==null){if(!$('ideas').hidden)$('mainNav').firstElementChild.click();list.push({name,i:icon,start:iso(today),checks:{}});offset=0;selectedDay=null}
  else Object.assign(list[editing],{name,i:icon})
  $('modal').close();save()
 }
