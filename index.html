@@ -268,6 +268,11 @@ header{position:relative;padding-top:12px}
 <g fill="#245e51"><path id="pine" d="M482 44l-14 40h6l-14 29h9l-15 30h56l-15-30h9l-14-29h6z"/><use href="#pine" transform="translate(173 43) scale(.71)"/><use href="#pine" transform="translate(148 58) scale(.6)"/><use href="#pine" transform="translate(326 66) scale(.43)"/></g></svg>
 <div class="copy"><div class="tag" id="dateText"></div><h1 id="headline"></h1><p id="quote"></p></div></section>
 <div id="earned" role="status"></div>
+<div id="characterBar">
+<button type="button" id="heroStats" title="Открыть достижения"><span id="heroFace"></span><span><b id="heroRank"></b><small id="heroLevel"></small></span></button>
+<div id="heroXP"><div><b id="heroTotal"></b><small id="heroNext"></small></div><progress id="heroMeter" aria-label="Опыт текущего уровня"></progress></div>
+<button type="button" id="heroShop" title="Открыть магазин"><span aria-hidden="true">🪙</span><span><small>Монеты</small><b id="heroGold"></b></span></button>
+</div>
 <div class="grid"><article><div class="line"><h2>Мои привычки</h2><div class="tools"><button class="plain" id="now">Сегодня</button><button class="arrow" id="prev" aria-label="Предыдущая неделя">‹</button><b id="week"></b><button class="arrow" id="next" aria-label="Следующая неделя">›</button></div></div><div id="groupFilters" aria-label="Группы привычек" role="group"></div><div class="scroll"><table id="tracker"></table></div><small>Нажмите на название или карандаш для редактирования. Счётчик добавляет одно выполнение, «−» отменяет его.</small></article>
 <article><h2>Мой прогресс</h2><div class="stats" id="rings"></div><p class="hint" id="tip"></p></article></div>
 <article style="padding-bottom:51px"><div class="line"><h2>Прогресс по месяцам</h2><div class="tools"><button class="arrow" id="back" aria-label="Предыдущий год">‹</button><b id="yearText"></b><button class="arrow" id="forward" aria-label="Следующий год">›</button></div></div><small>Доля выполненных повторов за прошедшие дни, включая сегодня</small><div class="chart" id="chart"></div></article>
@@ -482,7 +487,26 @@ body:not(.locked) #lockedPanel{display:none}
 #privacy summary{color:var(--accent);padding:8px 0}
 #cabinetNav button{padding-inline:8px}
 @media(max-width:500px){
- #groupFilters{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
+ .name .statTag{flex:none;font-size:11px;letter-spacing:.03em;color:var(--accent);background:var(--soft);border-radius:6px;padding:5px 0;text-align:center;width:34px}
+#tracker .name{gap:7px}
+#characterBar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:clamp(16px,5vw,72px);margin-top:16px;padding:10px 22px;border:1px solid var(--edge);background:var(--panel);border-radius:20px}
+#characterBar button{display:flex;align-items:center;text-align:left;gap:10px;background:transparent;border:none;padding:4px;color:inherit}
+#characterBar button:hover{background:var(--soft)}
+#heroFace{display:grid;place-items:center;background:var(--soft);border-radius:50%;min-width:42px;height:42px;font-size:22px}
+#characterBar small{display:block;font-size:13px;color:var(--muted)}
+#heroShop>span:first-child{font-size:25px}
+#heroXP>div{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#heroMeter{display:block;width:100%;height:12px;accent-color:var(--fill);margin-top:5px}
+@media(max-width:680px){
+ #characterBar{grid-template-columns:1fr auto;gap:9px;padding:10px 12px}
+ #heroXP{grid-area:2/1/3/3;font-size:13px}
+ #characterBar small{font-size:12px}
+ #characterBar button{gap:6px}
+ #tracker .name{gap:5px}
+ #tracker .statTag{font-size:10px;width:29px}
+}
+@media(max-width:390px){#tracker .name:after{display:none}}
+#groupFilters{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
 #groupFilters button{font-size:13px;min-height:36px;padding:6px 9px;border-radius:18px}
 #groupFilters button[aria-pressed=true]{background:var(--fill);color:white}
 #statPanel{margin-top:18px;border-top:1px solid var(--edge);grid-column:1/-1}
@@ -593,7 +617,12 @@ function render(){
  if(abilityFilter!==-1&&trackerAbility(h)!==abilityFilter)return
  const row=table.insertRow(),btn=document.createElement('button')
  btn.className='name';btn.innerHTML='<span class="icon" style="background:'+['#e2f3ff','#fff0de','#e3f5e5','#ffebe5','#efebff'][h.i%5]+'">'+symbols[h.i]+'</span>'
- btn.append(h.name);btn.title='Изменить привычку «'+h.name+'»';btn.setAttribute('aria-label',btn.title)
+ const stat=trackerAbility(h),tag=document.createElement('span')
+ tag.className='statTag'
+ tag.textContent=['СИЛ','ЛОВ','ИНТ','МДР','ХАР','ТЕЛ'][stat]
+ tag.title=abilities[stat][0]
+ btn.prepend(tag)
+ btn.append(h.name);btn.title='Изменить привычку «'+h.name+'»';btn.setAttribute('aria-label',btn.title+' · '+tag.title)
  btn.onclick=()=>edit(index);row.insertCell().append(btn)
  days.forEach((d,i)=>{
  const td=row.insertCell(),b=document.createElement('button'),k=iso(d)
@@ -610,9 +639,10 @@ function render(){
   const next=count+delta
   if(next<0||next>goal)return
   if(next)h.checks[k]=next;else delete h.checks[k]
+  const visibleRow=row.rowIndex
   save()
   announce(before,delta<0,next===goal,goal>1,lastRewardTotal-coinsBefore)
-  const cell=table.rows[index+1].cells[i+1]
+  const cell=table.rows[visibleRow].cells[i+1]
   cell.querySelector(next===goal&&goal>1?'.minusOne':'.box').focus({preventScroll:true})
  }
  b.onclick=()=>change(goal===1&&checked?-1:1)

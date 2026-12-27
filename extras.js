@@ -69,6 +69,12 @@ function season(){
  return {quests,balance:Math.max(0,coins-spent),days:days.size,coins}
 }
 const ranks=[[1,'Новичок'],[3,'Искатель'],[6,'Знаток'],[10,'Мастер'],[20,'Чемпион'],[35,'Легенда']]
+for(const [id,page] of [['heroStats','journey'],['heroShop','storePage']]){
+ $(id).onclick=()=>{
+  $('profileBtn').click()
+  $('cabinetNav').querySelector('[aria-controls="'+page+'"]').click()
+ }
+}
 function renderExtras(){
  const {quests,balance,days,coins}=season()
  lastRewardTotal=coins
@@ -89,6 +95,14 @@ function renderExtras(){
  if(document.documentElement.dataset.palette!==choice)applyPalette(choice)
  const avatar=equipped('avatar'),frame=equipped('frame')
  $('identity').textContent=(avatar?.[3]||'')+(frame?.[3]||'')
+ $('heroFace').textContent=$('identity').textContent||'🧭'
+ $('heroRank').textContent=rank
+ $('heroLevel').textContent='Уровень '+level
+ $('heroTotal').textContent=$('experience').textContent
+ $('heroNext').textContent=$('nextLevel').textContent
+ $('heroMeter').max=$('meter').max
+ $('heroMeter').value=$('meter').value
+ $('heroGold').textContent=balance
  $('identity').title=rank+' · '+balance+' 🪙'
  $('profileBtn').querySelector('svg').style.display=avatar||frame?'none':''
  $('wares').replaceChildren()
