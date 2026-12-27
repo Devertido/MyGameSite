@@ -218,6 +218,7 @@ function boot(){
   $('client').value=localStorage.getItem(clientKey)||''
   if(stored){
    document.body.classList.add('locked')
+   bioStatus()
    $('protect').textContent='Разблокировать'
    state('Данные зашифрованы. Введите ключ, чтобы открыть привычки.')
    $('status').textContent='Ключ хранится в памяти только до блокировки или перезагрузки.'
@@ -266,7 +267,7 @@ $('passwordForm').onsubmit=async e=>{
  e.preventDefault()
  if(busy||!vaultKey)return
  const password=$('newPassword').value
- if(password.trim().length<15||password!==$('repeatPassword').value){
+ if(Array.from(password.trim()).length<6||password!==$('repeatPassword').value){
   $('passwordError').textContent='Проверьте длину и совпадение паролей.';return
  }
  const raw=$('verifyRecovery').value.trim()
@@ -284,6 +285,113 @@ $('passwordForm').onsubmit=async e=>{
   $('passwordDialog').close()
  }catch{$('passwordError').textContent='Пароль не сохранён. Проверьте ключ восстановления и доступ к хранилищу.'}
  finally{busy=false}
+}
+const bioStore='ritm-passkey-v1'
+const bioAvailable=location.protocol==='https:'&&!!window.PublicKeyCredential&&!!navigator.credentials
+const applePhone=/iPhone|iPad|iPod/.test(navigator.userAgent)
+const random32=()=>crypto.getRandomValues(new Uint8Array(32))
+let enrolling=null
+function bioStatus(){
+ const enabled=!!localStorage.getItem(bioStore)
+ $('bioTools').hidden=false
+ $('bioSetup').hidden=!bioAvailable||enabled
+ $('bioSetup').textContent=applePhone?'Настроить Face ID':'Настроить ключ доступа'
+ $('bioRemove').hidden=!enabled
+ $('bioInfo').textContent=!bioAvailable?'Для ключа доступа откройте HTTPS-версию в поддерживаемом браузере.':
+  enabled?'Вход по ключу доступа включён в этом браузере.':'На iPhone с Safari 18 или новее можно использовать Face ID. Способ подтверждения выбирает устройство.'
+ $('bioOpen').hidden=!enabled||!bioAvailable
+ $('bioOpen').textContent=applePhone?'Войти с Face ID':'Войти по ключу доступа'
+ $('unlockNow').textContent=localStorage.getItem(pwStore)?'Пароль или ключ':'Ввести ключ'
+ if(!vaultKey)$('lockMessage').textContent='Выберите способ разблокировки.'
+}
+function bioMessage(error){
+ if(error.name==='NotAllowedError'||error.name==='AbortError')return 'Подтверждение отменено или недоступно. Повторите попытку или войдите обычным способом.'
+ if(error.name==='NotSupportedError')return 'Этот браузер или менеджер ключей не поддерживает PRF. Используйте пароль или ключ восстановления.'
+ return 'Не удалось открыть данные. Проверьте ключ доступа и ключ восстановления «Ритма».'
+}
+async function deviceKey(entry){
+ const credential=await navigator.credentials.get({publicKey:{
+  challenge:random32(),rpId:location.hostname,userVerification:'required',timeout:60000,
+  allowCredentials:[{type:'public-key',id:un64(entry.id)}],
+  extensions:{prf:{eval:{first:un64(entry.salt)}}}
+ }})
+ const result=credential?.getClientExtensionResults().prf?.results?.first
+ if(!result||result.byteLength!==32)throw new DOMException('PRF','NotSupportedError')
+ if(bytes64(credential.rawId)!==entry.id)throw Error()
+ return crypto.subtle.importKey('raw',result,'AES-GCM',false,['encrypt','decrypt'])
+}
+$('bioSetup').onclick=()=>{
+ $('bioForm').hidden=true
+ $('bioCreate').hidden=false
+ $('bioError').textContent=''
+ $('bioDialog').showModal()
+}
+$('bioCancel').onclick=()=>$('bioDialog').close()
+$('bioDialog').onclose=()=>{enrolling=null;$('bioForm').reset()}
+$('bioCreate').onclick=async()=>{
+ if(busy||!vaultKey)return
+ busy=true
+ $('bioCreate').disabled=true
+ $('bioError').textContent=''
+ try{
+  const credential=await navigator.credentials.create({publicKey:{
+   challenge:random32(),rp:{id:location.hostname,name:'Ритм'},
+   user:{id:random32(),name:'Ritm '+uid().slice(0,6),displayName:'Ритм'},
+   pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+   authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'required',userVerification:'required'},
+   timeout:60000,attestation:'none',extensions:{prf:{}}
+  }})
+  if(!$('bioDialog').open)return
+  if(credential.getClientExtensionResults().prf?.enabled===false)throw new DOMException('PRF','NotSupportedError')
+  enrolling={id:bytes64(credential.rawId),salt:bytes64(random32())}
+  $('bioCreate').hidden=true
+  $('bioForm').hidden=false
+  $('bioRecovery').focus()
+ }catch(e){$('bioError').textContent=bioMessage(e)}
+ finally{busy=false;$('bioCreate').disabled=false}
+}
+$('bioForm').onsubmit=async e=>{
+ e.preventDefault()
+ if(!enrolling||busy||!vaultKey)return
+ const entry=enrolling,raw=$('bioRecovery').value.trim()
+ busy=true
+ $('bioConfirm').disabled=true
+ $('bioError').textContent=''
+ try{
+  const wrapping=await deviceKey(entry)
+  const iv=crypto.getRandomValues(new Uint8Array(12))
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},wrapping,un64(raw))
+  const saved={...entry,iv:bytes64(iv),data:bytes64(data)}
+  await openData(await unwrapBio(wrapping,saved),stored)
+  if(!$('bioDialog').open||entry!==enrolling)return
+  localStorage.setItem(bioStore,JSON.stringify(saved))
+  $('bioDialog').close()
+  bioStatus()
+ }catch(error){$('bioError').textContent=bioMessage(error)}
+ finally{busy=false;$('bioConfirm').disabled=false}
+}
+async function unwrapBio(wrapping,entry){
+ const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(entry.iv)},wrapping,un64(entry.data))
+ if(raw.byteLength!==32)throw Error()
+ return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])
+}
+$('bioRemove').onclick=()=>{
+ if(!confirm('Отключить быстрый вход в этом браузере? Запись в менеджере ключей останется. Для входа понадобится пароль или ключ восстановления.'))return
+ localStorage.removeItem(bioStore)
+ bioStatus()
+}
+$('bioOpen').onclick=async()=>{
+ if(busy||vaultKey||!stored)return
+ busy=true
+ $('bioOpen').disabled=true
+ try{
+  const entry=JSON.parse(localStorage.getItem(bioStore))
+  const k=await unwrapBio(await deviceKey(entry),entry)
+  const data=await openData(k,stored)
+  if(localStorage.getItem(boxKey)!==stored||$('vault').open)return
+  showUnlocked(k,data)
+ }catch(error){$('lockMessage').textContent=bioMessage(error)}
+ finally{busy=false;$('bioOpen').disabled=false}
 }
 function unlockMode(byPassword){
  usingPassword=byPassword
@@ -357,8 +465,13 @@ $('unlock').onsubmit=async e=>{
   const text=await seal(k,data)
   await openData(k,text)
   commit(text)
-  records=data;vaultKey=k;revision++
   $('vault').close()
+  showUnlocked(k,data)
+ }catch{$('problem').textContent=usingPassword?'Проверьте пароль или войдите по ключу восстановления.':'Проверьте ключ, файл и доступность хранилища. Используйте тот же ключ на всех устройствах.'}
+ finally{busy=false;$('accept').disabled=false}
+}
+function showUnlocked(k,data){
+  records=data;vaultKey=k;revision++
   document.body.classList.remove('locked')
   $('protect').textContent='Заблокировать'
   $('secureTools').hidden=false
@@ -370,12 +483,11 @@ $('unlock').onsubmit=async e=>{
    else $('accountInfo').textContent='Шифрование включено. Сохраните изменения профиля.'
   }
   passwordStatus()
+  bioStatus()
   state('Зашифровано на устройстве • AES-256-GCM')
   display()
   if(token)disconnect()
   cloud($('client').value?'Подключите Google Диск':'Только на устройстве')
- }catch{$('problem').textContent=usingPassword?'Проверьте пароль или войдите по ключу восстановления.':'Проверьте ключ, файл и доступность хранилища. Используйте тот же ключ на всех устройствах.'}
- finally{busy=false;$('accept').disabled=false}
 }
 $('backup').onclick=async()=>{
  const name='Ritm-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'

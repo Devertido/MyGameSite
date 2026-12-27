@@ -101,6 +101,11 @@ header{position:relative;padding-top:12px}
 <button id="setPassword">Задать пароль</button>
 <button id="forgetPassword" hidden>Отключить пароль</button>
 <p id="passwordInfo" role="status"></p>
+<div id="bioTools" hidden>
+<button id="bioSetup">Настроить Face ID</button>
+<button id="bioRemove" hidden>Отключить вход по ключу доступа</button>
+<p id="bioInfo" role="status"></p>
+</div>
 </div>
 </div>
 <div class="setting">
@@ -204,6 +209,7 @@ header{position:relative;padding-top:12px}
 <article id="lockedPanel">
 <h2>Ритм заблокирован</h2>
 <p id="lockMessage">Введите ключ, чтобы открыть привычки и личный кабинет.</p>
+<button class="primary" id="bioOpen" hidden>Войти с Face ID</button>
 <div class="backupActions"><button class="primary" id="unlockNow">Разблокировать</button><button id="restoreLocked">Восстановить из файла</button></div>
 </article></main>
 <dialog id="guide" aria-labelledby="guideTitle">
@@ -255,11 +261,24 @@ body.locked #profileBtn{display:none}
 #guide a{color:#196d59}
 @media(max-width:400px){#help{font-size:13px}#add{padding-inline:9px}header{gap:3px}}
 </style>
+<dialog id="bioDialog" aria-labelledby="bioTitle">
+<h2 id="bioTitle">Ключ доступа</h2>
+<p>Сначала создайте ключ доступа для «Ритма». На iPhone выберите «Пароли» Apple. Затем один раз введите ключ восстановления «Ритма» и подтвердите вход на устройстве.</p>
+<p>Ключ доступа может синхронизироваться между устройствами. Настройка разблокировки действует только здесь. Сохраните ключ восстановления отдельно.</p>
+<button class="primary" id="bioCreate">Создать ключ доступа</button>
+<form id="bioForm" hidden autocomplete="off">
+<label>Ключ восстановления «Ритма»<input type="password" id="bioRecovery" autocomplete="off" required></label>
+<button class="primary" id="bioConfirm">Подтвердить и включить</button>
+</form>
+<p id="bioError" role="alert"></p>
+<button id="bioCancel">Отмена</button>
+</dialog>
 <dialog id="passwordDialog"><form id="passwordForm">
 <h2>Пароль на этом устройстве</h2>
 <p>Ключ останется нужен для копий и других устройств. Используйте отдельную длинную фразу, отличную от пароля Google.</p>
 <label>Ключ восстановления<input type="password" required autocomplete="off" id="verifyRecovery"></label>
-<label>Новый пароль · от 15 символов<input type="password" minlength="15" required autocomplete="new-password" id="newPassword"></label>
+<label>Новый пароль · от 6 символов<input type="password" minlength="6" required autocomplete="new-password" id="newPassword"></label>
+<small>Короткий пароль легче подобрать. Рекомендуем от 15 символов или вход по ключу доступа.</small>
 <label>Повторите пароль<input type="password" required autocomplete="new-password" id="repeatPassword"></label>
 <p id="passwordError" role="alert"></p>
 <div class="line"><button type="button" id="cancelPassword">Отмена</button><button class="primary">Сохранить</button></div>
@@ -366,6 +385,11 @@ td,th,#collection{border-color:var(--edge)}
 #modal,#passwordDialog{max-height:92dvh;overflow:auto}
 #passwordDialog p{margin:12px 0}
 #passwordTools button{margin:3px}
+#bioTools{border-top:1px solid var(--edge);padding-top:12px}
+#bioOpen{margin-bottom:14px;width:100%}
+#bioDialog{max-height:90dvh;overflow:auto}
+#bioDialog p{margin:12px 0}
+#bioDialog button{min-height:44px}
 .name:after{content:"✎";font-size:18px;margin-left:auto;color:var(--accent)}
 .counter{flex-direction:column;justify-content:center;gap:3px;padding:4px 0}
 .counter .box{font-size:13px;font-weight:600;width:44px;min-height:40px}
