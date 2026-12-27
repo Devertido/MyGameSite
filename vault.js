@@ -23,18 +23,24 @@ function readMetrics(){
   weight&&height&&age?(weight/(height/100)**2).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+' кг/м²':'Укажите вес, рост и возраст для расчёта.'
  return values
 }
+let profileDirty=false
+function refreshProfile(){
+ profileDirty=false
+ for(const f of fields)$(f).value=String(records.profile?.[f]?.value??'').replace('.',',')
+ $('accountInfo').textContent=vaultKey?'Профиль сохраняется вместе с привычками в зашифрованном виде.':'Шифрование выключено. Чтобы защитить профиль, включите шифрование во вкладке «Настройки».'
+ readMetrics()
+}
 $('profileBtn').onclick=()=>{
  if(stored&&!vaultKey)return
  $('cabinetNav').firstElementChild.click()
- for(const f of fields)$(f).value=String(records.profile?.[f]?.value??'').replace('.',',')
- $('accountInfo').textContent=vaultKey?'Профиль сохраняется вместе с привычками в зашифрованном виде.':'Шифрование выключено. Чтобы защитить профиль, сначала включите шифрование в разделе «Защита данных».'
- readMetrics()
+ refreshProfile()
  $('account').showModal()
 }
 $('exitAccount').onclick=()=>$('account').close()
 $('account').onclose=()=>{$('accountForm').reset();$('bmi').textContent=''}
-$('accountForm').oninput=readMetrics
+$('accountForm').oninput=()=>{profileDirty=true;readMetrics()}
 $('clearProfile').onclick=()=>{
+ profileDirty=true
  for(const f of fields)$(f).value=''
  readMetrics()
  $('accountInfo').textContent='Нажмите «Сохранить», чтобы удалить данные профиля. Старые резервные копии не изменятся.'
@@ -190,7 +196,7 @@ function boot(){
    }
    render()
   }
- }catch{warn();document.body.classList.add('locked');$('protect').disabled=true}
+ }catch{warn();document.body.classList.add('locked');$('unlockNow').disabled=true;$('lockMessage').textContent=$('status').textContent}
 }
 function ask(file=null){
  importing=file
@@ -213,6 +219,8 @@ $('protect').onclick=async()=>{
  else state('Не удалось сохранить изменения. Сделайте резервную копию.')
 }
 $('restore').onclick=()=>$('source').click()
+$('unlockNow').onclick=()=>ask()
+$('restoreLocked').onclick=()=>$('source').click()
 $('source').onchange=()=>{const f=$('source').files[0];if(f)ask(f);$('source').value=''}
 $('unlock').onsubmit=async e=>{
  e.preventDefault()
@@ -252,6 +260,13 @@ $('unlock').onsubmit=async e=>{
   document.body.classList.remove('locked')
   $('protect').textContent='Заблокировать'
   $('secureTools').hidden=false
+  $('syncHint').hidden=true
+  $('backup').hidden=false
+  $('backupHint').textContent='Сохраните зашифрованную копию привычек и профиля. Для восстановления нужен тот же ключ.'
+  if($('account').open){
+   if(importing||!profileDirty)refreshProfile()
+   else $('accountInfo').textContent='Шифрование включено. Сохраните изменения профиля.'
+  }
   $('status').textContent='После перезагрузки понадобится ключ. Храните его отдельно от копий.'
   state('Зашифровано на устройстве • AES-256-GCM')
   display()
@@ -310,8 +325,15 @@ $('connect').onclick=async()=>{
   sync()
  }}).requestAccessToken({prompt:'select_account'})
 }
+function editingData(){
+ return busy||$('modal').open||$('vault').open||($('account').open&&($('privacy').hidden||profileDirty))
+}
 async function sync(){
- if(!token||syncing||busy||$('account').open||$('modal').open||$('vault').open)return
+ if(!token||syncing)return
+ if(editingData()){
+  if($('account').open&&profileDirty)cloud('Сохраните изменения профиля или закройте кабинет без сохранения и повторите синхронизацию.')
+  return
+ }
  if(Date.now()>=expires){disconnect();cloud('Сеанс завершён. Подключите Google Диск повторно.');return}
  syncing=true
  const session=token
@@ -342,12 +364,13 @@ async function sync(){
    if(file.name===name)mine=file
   }
   await pending
-  if($('account').open||$('modal').open||$('vault').open||busy||session!==token)throw Error()
+  if(editingData()||session!==token)throw Error()
   const rev=revision
   const merged=merge(records,remote)
   const text=await seal(vaultKey,merged)
-  if(rev!==revision||session!==token||$('account').open||$('modal').open||$('vault').open||busy)throw Error()
+  if(rev!==revision||session!==token||editingData())throw Error()
   commit(text);records=merged;display()
+  if($('account').open)refreshProfile()
   if(JSON.stringify(merged)!==JSON.stringify(remote)||!files.length){
    if(mine)await api('upload/drive/v3/files/'+encodeURIComponent(mine.id)+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:text})
    else{

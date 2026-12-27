@@ -57,6 +57,7 @@ header{position:relative;padding-top:12px}
 <button aria-controls="accountForm" aria-pressed="true">Профиль</button>
 <button aria-controls="journey" aria-pressed="false">Достижения</button>
 <button aria-controls="appearance" aria-pressed="false">Темы</button>
+<button aria-controls="privacy" aria-pressed="false">Настройки</button>
 </nav>
 <form id="accountForm" autocomplete="off">
 <p>Заполните нужные поля. Возраст обновляется вручную.</p>
@@ -91,6 +92,39 @@ header{position:relative;padding-top:12px}
 <h2>Оформление</h2>
 <p>Выберите тему для этого устройства. Пейзажи открываются за достижения.</p>
 <div id="palettes"></div>
+</section>
+<section id="privacy" hidden>
+<div class="setting">
+<div class="line" style="flex-wrap:wrap"><h2>Защита данных</h2><button id="protect" class="primary">Включить шифрование</button></div>
+<p id="state" role="status" style="margin:12px 0">Данные хранятся только в этом браузере без шифрования.</p>
+</div>
+<div class="setting">
+<h3>Google Диск</h3>
+<p id="syncHint">Включите шифрование, чтобы подключить синхронизацию.</p>
+<div id="secureTools" hidden>
+<div style="display:flex;gap:9px;flex-wrap:wrap"><button id="connect">Подключить Google Диск</button><button id="disconnect" hidden>Отключить</button></div>
+<p id="cloud" role="status"></p>
+<details><summary>Как настроить Google Диск</summary>
+<p>Один раз на компьютере войдите в Google Cloud под своим аккаунтом. На телефоне используйте тот же аккаунт, ID и ключ.</p>
+<ol>
+<li>Создайте проект Ritm в <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer">Google Cloud</a>. Выберите его и включите <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener noreferrer">Google Drive API</a>.</li>
+<li>В <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">Google Auth Platform</a> нажмите Get started. Название — Ritm, почта — ваша. Выберите External. В Audience → Test users добавьте свой адрес. В Data Access выберите только drive.appdata.</li>
+<li>В <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Clients</a> выберите Create client → Web application. В Authorized JavaScript origins укажите <b>https://devertido.github.io</b> без пути. Нажмите Create.</li>
+<li>Скопируйте Client ID, который заканчивается на <b>.apps.googleusercontent.com</b>. Секрет клиента (Client Secret) не нужен.</li>
+<li>В «Ритме» откройте «Личный кабинет» → «Настройки» → «Как настроить Google Диск». Вставьте Client ID в поле и нажмите «Подключить Google Диск». После загрузки Google нажмите кнопку ещё раз, выберите аккаунт и подтвердите доступ.</li>
+</ol>
+<label>Публичный Client ID<input id="client" autocomplete="off" placeholder="…apps.googleusercontent.com"></label>
+<p>Подключайте один и тот же Диск. Изменения объединяются отдельно по дням. Для одной отметки действует последнее изменение по часам устройства. При повторном входе снова нажмите «Подключить».</p>
+</details>
+</div>
+</div>
+<div class="setting">
+<h3>Резервные копии</h3>
+<p id="backupHint">После включения шифрования вы сможете сохранить копию в файл. Для восстановления нужен ключ.</p>
+<div class="backupActions"><button id="backup" hidden>↓ Резервная копия</button>
+<button id="restore">Восстановить из файла</button><input hidden type="file" id="source" accept=".json">
+</div></div>
+<footer id="status">Данные сохраняются в этом браузере на устройстве</footer>
 </section>
 </dialog>
 <style>
@@ -157,33 +191,20 @@ header{position:relative;padding-top:12px}
 <p>Выберите привычку и настройте её перед добавлением. В каждой карточке есть ссылка на источник.</p>
 <div id="advice"></div>
 </article>
-<article style="margin-top:20px" id="privacy">
-<div class="line" style="flex-wrap:wrap"><h2>Защита данных</h2><button id="protect" class="primary">Включить шифрование</button></div>
-<p id="state" role="status" style="margin:12px 0">Данные хранятся только в этом браузере без шифрования.</p>
-<div id="secureTools" hidden>
-<div style="display:flex;gap:9px;flex-wrap:wrap"><button id="backup">↓ Резервная копия</button><button id="connect">Подключить Google Диск</button><button id="disconnect" hidden>Отключить</button></div>
-<p id="cloud" role="status"></p>
-<details><summary>Как настроить Google Диск</summary>
-<p>Один раз на компьютере войдите в Google Cloud под своим аккаунтом. На телефоне используйте тот же аккаунт, ID и ключ.</p>
-<ol>
-<li>Создайте проект Ritm в <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer">Google Cloud</a>. Выберите его и включите <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener noreferrer">Google Drive API</a>.</li>
-<li>В <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">Google Auth Platform</a> нажмите Get started. Название — Ritm, почта — ваша. Выберите External. В Audience → Test users добавьте свой адрес. В Data Access выберите только drive.appdata.</li>
-<li>В <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Clients</a> выберите Create client → Web application. В Authorized JavaScript origins укажите <b>https://devertido.github.io</b> без пути. Нажмите Create.</li>
-<li>Скопируйте Client ID, который заканчивается на <b>.apps.googleusercontent.com</b>. Секрет клиента (Client Secret) не нужен.</li>
-<li>В «Ритме» откройте «Защита данных» → «Как настроить Google Диск». Вставьте Client ID в поле и нажмите «Подключить Google Диск». После загрузки Google нажмите кнопку ещё раз, выберите аккаунт и подтвердите доступ.</li>
-</ol>
-<label>Публичный Client ID<input id="client" autocomplete="off" placeholder="…apps.googleusercontent.com"></label>
-<p>Подключайте один и тот же Диск. Изменения объединяются отдельно по дням. Для одной отметки действует последнее изменение по часам устройства. При повторном входе снова нажмите «Подключить».</p>
-</details>
-</div>
-<button id="restore">Восстановить из файла</button><input hidden type="file" id="source" accept=".json">
-</article>
-<footer id="status">Данные сохраняются в этом браузере на устройстве</footer></main>
+<article id="lockedPanel">
+<h2>Ритм заблокирован</h2>
+<p id="lockMessage">Введите ключ, чтобы открыть привычки и личный кабинет.</p>
+<div class="backupActions"><button class="primary" id="unlockNow">Разблокировать</button><button id="restoreLocked">Восстановить из файла</button></div>
+</article></main>
 <dialog id="guide" aria-labelledby="guideTitle">
-<form method="dialog" class="line"><h2 id="guideTitle">Справка · Google Диск</h2><button aria-label="Закрыть справку">✕</button></form>
+<form method="dialog" class="line"><h2 id="guideTitle">Справка</h2><button aria-label="Закрыть справку">✕</button></form>
+<section class="liability"><h3>Ответственность пользователя</h3>
+<p>Вы самостоятельно решаете, как пользоваться «Ритмом» и применять информацию из приложения. Вы несёте ответственность за свои решения и все их последствия, включая выбор упражнений, нагрузки и привычек.</p>
+<p>Рекомендации и расчёты носят справочный характер и не заменяют консультацию врача. Учитывайте состояние здоровья и противопоказания. Храните ключ восстановления отдельно от резервных копий.</p></section>
+<h2>Подключение Google Диска</h2>
 <p>Начните на компьютере. Для подключения нужен обычный аккаунт Google и Client ID — номер, который Google выдаст вашему приложению. Настройка проекта нужна один раз.</p>
 <h3>1. Сохраните ключ и сделайте копию</h3>
-<p>Откройте <a href="https://devertido.github.io/MyGameSite/" target="_blank" rel="noopener noreferrer">веб-версию «Ритма»</a>. Под графиком найдите «Защита данных». Если шифрование уже включено, разблокируйте привычки своим ключом.</p>
+<p>Откройте <a href="https://devertido.github.io/MyGameSite/" target="_blank" rel="noopener noreferrer">веб-версию «Ритма»</a>. Откройте «Личный кабинет» → «Настройки» → «Защита данных». Если шифрование уже включено, разблокируйте привычки своим ключом.</p>
 <ol>
 <li>Нажмите «Включить шифрование» → «Создать ключ на этом устройстве».</li>
 <li>Сохраните всю строку в менеджере паролей, вставьте её в поле «Ключ восстановления» и нажмите «Зашифровать». Этот ключ понадобится после перезагрузки и на телефоне. Не отправляйте его никому. Google не сможет его восстановить.</li>
@@ -193,13 +214,13 @@ header{position:relative;padding-top:12px}
 <div id="googleSteps"></div>
 <p>Дождитесь сообщения «Синхронизировано» с указанием времени. Только после этого переходите к телефону.</p>
 <h3>3. Подключите iPhone</h3>
-<p>Откройте «Ритм» тем же способом, которым обычно отмечаете привычки. Включите шифрование и вставьте <b>тот же ключ с компьютера</b>. Не создавайте второй ключ. Если на телефоне есть отметки, сохраните их резервную копию перед подключением. На новом устройстве оставьте галочку «Начать с пустого списка для загрузки с Диска».</p>
+<p>Откройте «Ритм» тем же способом, которым обычно отмечаете привычки. В личном кабинете откройте «Настройки», включите шифрование и вставьте <b>тот же ключ с компьютера</b>. Не создавайте второй ключ. Если на телефоне есть отметки, сохраните их резервную копию перед подключением. На новом устройстве оставьте галочку «Начать с пустого списка для загрузки с Диска».</p>
 <p>Введите тот же Client ID в «Как настроить Google Диск» и подключите тот же аккаунт Google. Повторно создавать проект не нужно.</p>
 <h3>4. Проверьте обмен</h3>
 <p>Поставьте отметку на телефоне, нажмите «Синхронизировать» и дождитесь подтверждения. Нажмите «Синхронизировать» на компьютере и проверьте отметку за тот же день. После проверки сделайте свежую копию на компьютере.</p>
 <h3>Если возникла проблема</h3>
 <p>Если окно входа не открылось, разрешите всплывающие окна для сайта и повторите подключение. При ошибке доступа проверьте адрес в Test users и точное совпадение адреса сайта в Authorized JavaScript origins. После перезагрузки или окончания сеанса подключите Google снова. Пока приложение закрыто, обмен не идёт.</p>
-<p>Для восстановления нажмите «Восстановить из файла», выберите сохранённый JSON и введите ключ. Восстановление заменит местные данные. Перед этим сохраните текущую копию.</p>
+<p>Для восстановления в «Настройках» или на экране блокировки нажмите «Восстановить из файла», выберите сохранённый JSON и введите ключ. Восстановление заменит местные данные. Перед этим сохраните текущую копию.</p>
 <form method="dialog"><button class="primary">Понятно</button></form>
 </dialog>
 <style>
@@ -234,8 +255,8 @@ body.locked #profileBtn{display:none}
 <p id="problem" role="alert"></p><div class="line"><button type="button" id="cancelKey">Отмена</button><button class="primary" id="accept">Открыть</button></div>
 </form></dialog>
 <style>
-#privacy details,#restore,#vault p,#cloud{margin-top:14px}summary{cursor:pointer;font-weight:600}#privacy li{margin:10px 0;overflow-wrap:anywhere}#privacy a{color:#196d59}#problem{color:#ad361e}#vault p{margin-bottom:14px}#privacy button{min-height:44px}#vault{max-height:90dvh}
-body.locked main> :not(#privacy,footer),body.locked header #add{display:none}
+#privacy details,#vault p,#cloud{margin-top:14px}summary{cursor:pointer;font-weight:600}#privacy li{margin:10px 0;overflow-wrap:anywhere}#privacy a{color:#196d59}#problem{color:#ad361e}#vault p{margin-bottom:14px}#privacy button{min-height:44px}#vault{max-height:90dvh}
+body.locked main> :not(#lockedPanel),body.locked header #add{display:none}
 </style>
 <dialog id="modal"><form id="form"><div class="line"><h2 id="titleText"></h2><button type="button" class="plain" id="closeBtn" aria-label="Закрыть">✕</button></div><input required maxlength="55" id="habit" placeholder="Название привычки" aria-label="Название привычки"><div id="icons"></div><div class="line"><button type="button" class="plain" style="color:#b34843" id="removeBtn">Удалить</button><button class="primary">Сохранить</button></div></form></dialog>
 <style>
@@ -279,6 +300,45 @@ td,th,#collection{border-color:var(--edge)}
 }
 @media(max-width:365px){#palettes{grid-template-columns:1fr}}
 </style>
+<style>
+[data-palette=war]{--page:#211c1a;--panel:#332a26;--ink:#fff4d9;--accent:#ffd489;--fill:#89512c;--chart:#dfa54d;--soft:#49382b;--edge:#765535;--muted:#e4c9aa}
+[data-palette=space]{--page:#071626;--panel:#10273c;--ink:#edfaff;--accent:#78e0ff;--fill:#11688a;--chart:#35bade;--soft:#183d56;--edge:#28546f;--muted:#b1d4e8}
+[data-palette=kung]{--page:#f6efdf;--panel:#fffaf0;--ink:#302724;--accent:#982f24;--fill:#a83527;--chart:#c56243;--soft:#f5e2cc;--edge:#dcc6a6;--muted:#715044}
+[data-palette=yoga]{--page:#fcf3f6;--panel:#fffdfb;--ink:#51334f;--accent:#853963;--fill:#984979;--chart:#ce81ac;--soft:#f8e6f1;--edge:#ebd2e0;--muted:#77546b}
+:root[data-palette=war] .hero{background:linear-gradient(100deg,#ffedc8,#debb86)}
+:root[data-palette=kung] .hero{background:linear-gradient(100deg,#faf0d5,#f8d0a9)}
+:root[data-palette=yoga] .hero{background:linear-gradient(100deg,#fae9ff,#ffe1ca)}
+:root[data-palette=space] .hero{background:linear-gradient(110deg,#153854,#0d1d37);color:white}
+:root[data-palette=space] .hero:not([style*="linear-gradient"]) :is(.tag,p){color:#b7eaff}
+:root[data-palette=space] .hero[style*="linear-gradient"]{color:#203c35}
+:root:is([data-palette=war],[data-palette=kung]) :is(h1,h2,.logo){font-family:Georgia,serif}
+:root[data-palette=space] :is(article,button,.hero){border-radius:8px}
+:root[data-palette=war] article{box-shadow:inset 0 0 0 3px var(--panel),inset 0 0 0 4px var(--edge)}
+:root:is([data-palette=war],[data-palette=space]) :is(#problem,#clearProfile,#removeBtn){color:#ffb3ad!important}
+.daily,.liability{border-radius:12px;background:var(--soft);padding:12px 14px;margin:12px 0;font-size:14px;line-height:1.5}
+.daily b{display:block;font-size:12px;color:var(--accent);margin-bottom:3px}
+#guide .liability h3{margin-top:0}
+#guide .liability p:last-child{margin-bottom:0}
+@media(max-width:450px){#palettes{grid-template-columns:1fr}}
+body:not(.locked) #lockedPanel{display:none}
+#lockedPanel{max-width:580px;margin:5vh auto}
+#lockMessage{margin:14px 0}
+.setting{background:var(--page);border:1px solid var(--edge);border-radius:16px;padding:16px;margin-top:12px}
+.setting h2,.setting h3{margin:0;font-size:17px}
+.setting p{font-size:14px;overflow-wrap:anywhere}
+.setting button{background:var(--panel)}
+.setting .primary{background:var(--fill)}
+.backupActions{display:flex;flex-wrap:wrap;gap:9px}
+#privacy footer{padding:16px 0}
+#privacy ol{padding-left:20px}
+#privacy summary{color:var(--accent);padding:8px 0}
+#cabinetNav button{padding-inline:8px}
+@media(max-width:500px){
+ #cabinetNav{display:grid;grid-template-columns:1fr 1fr}
+ .setting{padding:12px}
+ .setting button,.backupActions button{width:100%;min-height:44px}
+}
+</style>
 <script>
 const $=id=>document.getElementById(id), key='ritm-v1'
 const day=(d,n=0)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12)
@@ -309,10 +369,9 @@ function render(){
  $('week').textContent=short(start)+' – '+short(days[6])
  $('next').disabled=!offset
  $('dateText').textContent=fmt(today,{weekday:'long',day:'numeric',month:'long'}).toUpperCase()
- const quotes=[['Начните с малого','Выберите одно дело на пару минут. Сегодня этого достаточно, чтобы начать.'],['Каждый шаг важен','Если вчера не получилось, начните снова сегодня. Одна отметка уже меняет ритм дня.'],['В своём темпе','Привяжите привычку к знакомому делу. Например, откройте книгу сразу после завтрака.'],['Время для себя','Вспомните, ради чего вы начали. Выделите этому пять минут прямо сейчас.']]
  const current=score(today,today),left=current.total-current.yes
- const [head,msg]=current.total&&!left?['На сегодня всё готово!','Все привычки отмечены. Запомните, что помогло вам сегодня, и повторите это завтра.']:quotes[today.getDate()%4]
- $('headline').textContent=head;$('quote').textContent=msg
+ $('headline').textContent=current.total&&!left?'На сегодня всё готово!':'Цитата дня'
+ updateQuote()
  const active=Math.min(selectedDay??((today.getDay()+6)%7),offset?6:(today.getDay()+6)%7)
  picker.replaceChildren(...days.map((d,i)=>{
  const button=document.createElement('button')

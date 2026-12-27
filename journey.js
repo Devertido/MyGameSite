@@ -10,9 +10,49 @@ for(const nav of [$('mainNav'),$('cabinetNav')]){
   else window.scrollTo(0,0)
  }
 }
-const palettes={mint:'Мята',sea:'Море',berry:'Сирень',sand:'Терракота',night:'Ночь'}
+const thoughts=[
+ 'Иногда вся тренировка начинается с того, что ты надеваешь кроссовки.',
+ 'Оставь на завтра самый простой первый шаг. Например, положи книгу на подушку.',
+ 'Если день пошёл не по плану, у тебя всё ещё есть следующие пять минут.',
+ 'У прогулки нет обязательного маршрута. Сегодня можно просто дойти до любимого дерева.',
+ 'Пауза между занятиями не стирает то, чему ты уже научился.',
+ 'Маленькое обещание себе легче сдержать. Начни с одной страницы.',
+ 'Порой лучший способ позаботиться о завтрашнем дне — вовремя закончить сегодняшний.',
+ 'Вчерашняя отметка — память о том, что у тебя уже получилось.',
+ 'У каждого дела есть короткая версия. Она выручает в занятый день.',
+ 'Выбирай такой темп, в котором хочется продолжать.',
+ 'Поставь стакан воды там, где утром первым делом окажется твоя рука.',
+ 'Заметь, что сегодня далось легче, чем неделю назад.',
+ 'Необязательно ждать понедельника, чтобы начать с одной минуты.',
+ 'Привычка растёт и в те дни, когда никто не видит твоих усилий.'
+]
+for(const selector of ['#cabinetNav','#ideas h2','#guideTitle','#lockedPanel h2','#titleText','#vaultTitle']){
+ const el=document.querySelector(selector)
+ const quote=document.createElement('aside')
+ quote.className='daily'
+ quote.innerHTML='<b>Цитата дня</b> <span></span>'
+ const anchor=el.matches('#guideTitle,#titleText')?el.parentElement:el
+ anchor.after(quote)
+}
+function updateQuote(){
+ const i=Math.floor(Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())/86400000)%thoughts.length
+ const line='«'+thoughts[i]+'»'
+ $('quote').textContent=line
+ document.querySelectorAll('.daily span').forEach(s=>s.textContent=line)
+}
+updateQuote()
+const palettes={mint:'Стандартная',war:'Warcraft',space:'Mass Effect',kung:'Кунг-фу',yoga:'Йога',sea:'Море',berry:'Сирень',sand:'Терракота',night:'Ночь'}
+const landscapeArt=document.querySelector('.hero svg')
+const originalArt=landscapeArt.innerHTML
+const art={
+ war:'<circle cx="381" cy="71" r="62" fill="#eac381"/><path fill="#8e7564" d="M30 170 201 81 245 110 333 43 415 131 512 52 550 83V170"/><path fill="#504044" d="M200 170 313 118H362V75H357L377 38 396 75H391V95H410V53H405L427 9 449 53H444V95H461V72H456L475 35 495 72H489V128L550 100V170"/><path fill="#efbd68" d="M423 62h7v20h-7zM373 83h6v15h-6zM473 81h6v15h-6zM427 10V0l30 5z"/><path fill="#302934" d="M110 170Q243 120 400 141T550 118V170"/>',
+ space:'<defs><linearGradient id="orb" x2=".8" y2="1"><stop stop-color="#b7f4ff"/><stop offset=".5" stop-color="#3984c5"/><stop offset="1" stop-color="#152044"/></linearGradient></defs><circle cx="380" cy="75" r="68" fill="url(#orb)"/><ellipse cx="380" cy="75" rx="135" ry="17" fill="none" stroke="#9defff" stroke-width="4" transform="rotate(-19 380 75)"/><path d="M128 170Q350 130 550 105V170" fill="#102741"/><path d="M436 89l70-31-24 29 16 10z" fill="#fbfcff"/><path stroke="#66dfff" stroke-width="3" d="M496 81l54-8M501 88l42 1"/><g fill="white"><circle cx="283" cy="19" r="2"/><circle cx="207" cy="99" r="2"/><circle cx="484" cy="18" r="2"/><circle cx="533" cy="41" r="3"/></g>',
+ kung:'<circle cx="345" cy="78" r="58" fill="#da6041"/><path fill="#958876" d="M0 170 248 90 312 129 442 56 550 97V170"/><path fill="#403e37" d="M131 170Q300 107 550 137V170M429 140V92h48v48zM453 9Q441 40 404 44Q453 56 502 44Q466 39 453 9M453 42Q428 76 389 75Q451 91 517 75Q473 72 453 42M453 70Q422 102 376 101Q453 122 530 101Q484 103 453 70"/><path stroke="#403e37" stroke-width="9" d="M441 45v54m24 0V45"/>',
+ yoga:'<circle cx="399" cy="88" r="78" fill="#ffc98c"/><path fill="#e1a9b2" d="M40 170Q170 92 329 124T550 85V170"/><path fill="#8f6793" d="M180 170Q355 135 550 124V170"/><g fill="#fcf2ff" stroke="#925486" stroke-width="3"><path d="M399 134Q336 144 302 82Q360 74 399 134M399 134Q462 144 496 82Q438 74 399 134"/><path d="M399 134Q342 112 344 49Q392 68 399 134M399 134Q456 112 454 49Q406 68 399 134"/><path d="M399 134Q352 84 399 22Q446 84 399 134"/></g>'
+}
 function applyPalette(id){
  document.documentElement.dataset.palette=id
+ landscapeArt.innerHTML=art[id]||originalArt
  for(const b of $('palettes').children)b.setAttribute('aria-pressed',b.dataset.palette===id)
 }
 for(const [id,label] of Object.entries(palettes)){
