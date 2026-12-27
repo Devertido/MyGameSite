@@ -5,6 +5,69 @@ let vaultKey, stored, plain, records={}, pending=Promise.resolve(), importing, b
 let token='', expires=0, timer, revision=0, syncing=false
 const uid=()=>crypto.randomUUID()
 let lastChange=0
+const fields=['weight','height','age']
+function validMetric(field,n){
+ return n===null||Number.isFinite(n)&&n>0&&n<=({weight:1000,height:300,age:130})[field]&&(field!=='age'||Number.isInteger(n))
+}
+function readMetrics(){
+ const values={}
+ for(const field of fields){
+  const input=$(field),raw=input.value.trim().replace(',','.')
+  const n=raw===''?null:/^\d+(\.\d{1,2})?$/.test(raw)?Number(raw):NaN
+  input.setCustomValidity(validMetric(field,n)?'':field==='age'?'Введите целое число от 1 до 130.':'Введите положительное число до '+(field==='height'?'300 см':'1000 кг')+', до двух знаков после запятой.')
+  values[field]=n
+ }
+ const {weight,height,age}=values
+ $('bmi').textContent=!$('accountForm').matches(':valid')?'Проверьте введённые значения.':
+  age&&age<20?'Расчёт доступен с 20 лет.':
+  weight&&height&&age?(weight/(height/100)**2).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+' кг/м²':'Укажите вес, рост и возраст для расчёта.'
+ return values
+}
+$('profileBtn').onclick=()=>{
+ if(stored&&!vaultKey)return
+ for(const f of fields)$(f).value=String(records.profile?.[f]?.value??'').replace('.',',')
+ $('accountInfo').textContent=vaultKey?'Профиль сохраняется вместе с привычками в зашифрованном виде.':'Шифрование выключено. Чтобы защитить профиль, сначала включите шифрование в разделе «Защита данных».'
+ readMetrics()
+ $('account').showModal()
+}
+$('exitAccount').onclick=()=>$('account').close()
+$('account').onclose=()=>{$('accountForm').reset();$('bmi').textContent=''}
+$('accountForm').oninput=readMetrics
+$('clearProfile').onclick=()=>{
+ for(const f of fields)$(f).value=''
+ readMetrics()
+ $('accountInfo').textContent='Нажмите «Сохранить», чтобы удалить данные профиля. Старые резервные копии не изменятся.'
+}
+$('accountForm').onsubmit=async e=>{
+ e.preventDefault()
+ const values=readMetrics()
+ if(!$('accountForm').reportValidity())return
+ const changed=fields.filter(f=>(records.profile?.[f]?.value??null)!==values[f])
+ if(!changed.length)return $('account').close()
+ if(!vaultKey&&Object.values(values).some(v=>v!==null)&&!confirm('Сохранить личные данные в этом браузере без шифрования?'))return
+ const at=stamp(),profile={...records.profile}
+ for(const f of changed)profile[f]={value:values[f],at}
+ const button=e.submitter||$('accountForm').querySelector('.primary')
+ button.disabled=true
+ busy=true
+ try{
+  await pending
+  if(vaultKey){
+   const next={...records,profile}
+   commit(await seal(vaultKey,next))
+   revision++
+  }else writePlain(profile)
+  records.profile=profile
+  $('account').close()
+  if(token){clearTimeout(timer);timer=setTimeout(sync,100)}
+ }catch{$('accountInfo').textContent='Не удалось сохранить профиль. Проверьте хранилище и другие вкладки «Ритма».'}
+ finally{busy=false;button.disabled=false}
+}
+function writePlain(profile){
+ if(localStorage.getItem(boxKey)||plain!==localStorage.getItem(key))throw Error('another tab')
+ const text=JSON.stringify(profile?{list,profile}:list)
+ localStorage.setItem(key,text);plain=text
+}
 const stamp=()=>{
  lastChange=Math.max(Date.now(),lastChange+1)
  return lastChange+'-'+uid()
@@ -28,6 +91,10 @@ async function openData(k,text){
  const result=JSON.parse(decoder.decode(raw))
  if(!result||typeof result!=='object'||Array.isArray(result))throw Error()
  for(const [id,r] of Object.entries(result)){
+  if(id==='profile'){
+   for(const [f,item] of Object.entries(r))if(!fields.includes(f)||!validMetric(f,item.value)||typeof item.at!=='string')throw Error()
+   continue
+  }
   if(!/^(base[0-4]|[a-f0-9-]{36})$/.test(id)||typeof r.name!=='string'||!symbols[r.i]||!Number.isInteger(r.i)||!validDate(r.start)||typeof r.at!=='string'||!r.days)throw Error()
   for(const [d,v] of Object.entries(r.days))if(!validDate(d)||typeof v.at!=='string'||typeof v.done!=='boolean')throw Error()
  }
@@ -46,6 +113,11 @@ function initial(items){
 function merge(a,b){
  const out=structuredClone(a)
  for(const [id,r] of Object.entries(b)){
+  if(id==='profile'){
+   out.profile??={}
+   for(const f of fields)if(r[f]&&(!out.profile[f]||out.profile[f].at<r[f].at))out.profile[f]=r[f]
+   continue
+  }
   const old=out[id]
   if(!old){out[id]=structuredClone(r);continue}
   const days={...old.days}
@@ -55,7 +127,7 @@ function merge(a,b){
  return out
 }
 function display(){
- list=Object.entries(records).filter(([,r])=>!r.deleted).sort((a,b)=>a[1].pos-b[1].pos||a[0].localeCompare(b[0])).map(([id,r])=>({
+ list=Object.entries(records).filter(([id,r])=>id!=='profile'&&!r.deleted).sort((a,b)=>a[1].pos-b[1].pos||a[0].localeCompare(b[0])).map(([id,r])=>({
  id,name:r.name,i:r.i,start:r.start,checks:Object.fromEntries(Object.entries(r.days).filter(([,v])=>v.done).map(([d])=>[d,true]))
  }))
  render()
@@ -71,7 +143,7 @@ function capture(){
    if(done!==!!r.days[d]?.done)r.days[d]={done,at}
   }
  }
- for(const [id,r] of Object.entries(records))if(!r.deleted&&!list.some(h=>h.id===id))Object.assign(r,{deleted:true,at})
+ for(const [id,r] of Object.entries(records))if(id!=='profile'&&!r.deleted&&!list.some(h=>h.id===id))Object.assign(r,{deleted:true,at})
 }
 function state(msg){$('state').textContent=msg}
 function cloud(msg){$('cloud').textContent=msg}
@@ -87,7 +159,7 @@ function save(){
  if(!vaultKey){
   try{
    if(localStorage.getItem(boxKey)||plain!==localStorage.getItem(key))return location.reload()
-   localStorage.setItem(key,JSON.stringify(list));plain=JSON.stringify(list)
+   writePlain(records.profile)
   }catch{warn()}
   return
  }
@@ -109,7 +181,14 @@ function boot(){
    $('protect').textContent='Разблокировать'
    state('Данные зашифрованы. Введите ключ, чтобы открыть привычки.')
    $('status').textContent='Ключ хранится в памяти только до блокировки или перезагрузки.'
-  }else{if(plain)list=JSON.parse(plain);render()}
+  }else{
+   if(plain){
+    const saved=JSON.parse(plain)
+    if(Array.isArray(saved))list=saved
+    else{list=saved.list;records.profile=saved.profile}
+   }
+   render()
+  }
  }catch{warn();document.body.classList.add('locked');$('protect').disabled=true}
 }
 function ask(file=null){
@@ -145,15 +224,23 @@ $('unlock').onsubmit=async e=>{
   if($('secret').textContent&&input!==$('secret').textContent)throw Error()
   const k=await readKey(input)
   let data=stored?await openData(k,stored):initial(plain?list:[])
+  if(!stored&&records.profile)data.profile=records.profile
   if(importing){
    const copy=await openData(k,await importing.text())
-   if(!confirm('Заменить местные привычки копией? После синхронизации изменения попадут на другие устройства.'))return
+   if(!confirm('Заменить привычки и профиль копией? Старая копия без профиля оставит его без изменений. После синхронизации изменения попадут на другие устройства.'))return
    const at=stamp()
    for(const [id,r] of Object.entries(data)){
+    if(id==='profile')continue
     if(!copy[id])copy[id]={...r,deleted:true}
     for(const d of Object.keys(r.days))copy[id].days[d]??={done:false,at}
    }
-   for(const r of Object.values(copy)){r.at=at;for(const v of Object.values(r.days))v.at=at}
+   for(const [id,r] of Object.entries(copy)){
+    if(id==='profile')continue
+    r.at=at;for(const v of Object.values(r.days))v.at=at
+   }
+   if(copy.profile){
+    for(const f of fields)copy.profile[f]={value:copy.profile[f]?.value??null,at}
+   }else if(data.profile)copy.profile=data.profile
    data=copy
   }else if(!stored&&!plain&&!$('emptyStart').checked)data=initial(list)
   const text=await seal(k,data)
@@ -223,7 +310,7 @@ $('connect').onclick=async()=>{
  }}).requestAccessToken({prompt:'select_account'})
 }
 async function sync(){
- if(!token||syncing||busy||$('modal').open||$('vault').open)return
+ if(!token||syncing||busy||$('account').open||$('modal').open||$('vault').open)return
  if(Date.now()>=expires){disconnect();cloud('Сеанс завершён. Подключите Google Диск повторно.');return}
  syncing=true
  const session=token
@@ -254,11 +341,11 @@ async function sync(){
    if(file.name===name)mine=file
   }
   await pending
-  if($('modal').open||$('vault').open||busy||session!==token)throw Error()
+  if($('account').open||$('modal').open||$('vault').open||busy||session!==token)throw Error()
   const rev=revision
   const merged=merge(records,remote)
   const text=await seal(vaultKey,merged)
-  if(rev!==revision||session!==token||$('modal').open||$('vault').open||busy)throw Error()
+  if(rev!==revision||session!==token||$('account').open||$('modal').open||$('vault').open||busy)throw Error()
   commit(text);records=merged;display()
   if(JSON.stringify(merged)!==JSON.stringify(remote)||!files.length){
    if(mine)await api('upload/drive/v3/files/'+encodeURIComponent(mine.id)+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:text})
