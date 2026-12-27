@@ -47,8 +47,10 @@ footer{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
  dialog{padding:16px}
 }
 @media(max-width:370px){.bar{font-size:8px}.hero{padding-inline:14px}.tools{gap:2px}}
+header{position:relative;padding-top:12px}
+#version{position:absolute;right:0;top:3px;font-size:11px;line-height:14px;color:#536e65;font-variant-numeric:tabular-nums}
 </style>
-<header><b class="logo"><svg width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="14" fill="#196d59"/><path d="M6 22h7l4-11 6 18 4-11h7" stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round"/></svg> Ритм</b><button class="primary" id="add">＋ Добавить привычку</button></header>
+<header><b class="logo"><svg width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="14" fill="#196d59"/><path d="M6 22h7l4-11 6 18 4-11h7" stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round"/></svg> Ритм</b><button class="primary" id="add">＋ Добавить привычку</button><small id=version title=Версия>__RITM_VERSION__</small></header>
 <main><section class="hero">
 <svg viewBox="0 0 550 170" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
 <circle cx="365" cy="70" r="50" fill="#ffcd82"/><path fill="#bcd9bc" d="M0 170Q120 105 190 112T355 87T550 44V170"/>
