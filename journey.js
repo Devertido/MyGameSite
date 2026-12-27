@@ -7,6 +7,7 @@ for(const nav of [$('mainNav'),$('cabinetNav')]){
    $(item.getAttribute('aria-controls')).hidden=item!==button
   }
   if(nav.id==='cabinetNav')$('account').scrollTop=0
+  if(nav.id==='cabinetNav')renderExtras()
   else window.scrollTo(0,0)
  }
 }
@@ -34,9 +35,27 @@ for(const selector of ['#cabinetNav','#ideas h2','#guideTitle','#lockedPanel h2'
  const anchor=el.matches('#guideTitle,#titleText')?el.parentElement:el
  anchor.after(quote)
 }
+let quoteDay='',quoteOffset=0
+try{const q=JSON.parse(localStorage.getItem('ritm-quote'));if(q&&Number.isInteger(q.offset)){quoteDay=q.day;quoteOffset=q.offset}}catch{}
+for(const area of document.querySelectorAll('.daily,.copy')){
+ const nav=document.createElement('div')
+ nav.className='quoteNav'
+ for(const delta of [-1,1]){
+  const b=document.createElement('button');b.type='button';b.textContent=delta<0?'‹':'›'
+  b.setAttribute('aria-label',delta<0?'Предыдущая цитата':'Следующая цитата')
+  b.onclick=()=>{
+   quoteOffset=(quoteOffset+delta+thoughts.length)%thoughts.length
+   updateQuote()
+   try{localStorage.setItem('ritm-quote',JSON.stringify({day:quoteDay,offset:quoteOffset}))}catch{}
+  }
+  nav.append(b)
+ }
+ if(area.classList.contains('daily'))area.prepend(nav);else area.append(nav)
+}
 function updateQuote(){
+ if(quoteDay!==iso(today)){quoteDay=iso(today);quoteOffset=0}
  const i=Math.floor(Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())/86400000)%thoughts.length
- const line='«'+thoughts[i]+'»'
+ const line='«'+thoughts[(i+quoteOffset)%thoughts.length]+'»'
  $('quote').textContent=line
  document.querySelectorAll('.daily span').forEach(s=>s.textContent=line)
 }
@@ -60,6 +79,7 @@ for(const [id,label] of Object.entries(palettes)){
  b.dataset.palette=id
  b.textContent=label
  b.onclick=()=>{
+  if(records.profile?.['equip:theme']?.value)updateExtras({'equip:theme':null},$('storeStatus'))
   applyPalette(id)
   try{localStorage.setItem('ritm-palette',id)}catch{warn()}
  }
@@ -87,6 +107,7 @@ let journey,toastTimer
 let selectedTheme=0
 try{selectedTheme=Number(localStorage.getItem('ritm-landscape'))||0}catch{}
 
+const xpPerCheck=10,xpPerLevel=100
 function progressFor(habits,now){
  const dates=new Set(),last=iso(now)
  let count=0
@@ -111,7 +132,7 @@ function progressFor(habits,now){
   ['🏆','Долгая дистанция','Разные дни с отметками',dates.size,30]
  ]
  const won=goals.filter(g=>g[3]>=g[4]).length
- return {xp:count*10,level:1+Math.floor(count/10),goals,won}
+ return {xp:count*xpPerCheck,level:1+Math.floor(count*xpPerCheck/xpPerLevel),goals,won}
 }
 function renderJourney(){
  journey=progressFor(list,today)
@@ -119,8 +140,9 @@ function renderJourney(){
  $('levelSeal').textContent=level
  $('level').textContent='Уровень '+level
  $('experience').textContent=xp+' XP всего'
- $('meter').value=xp%100
- $('nextLevel').textContent='До уровня '+(level+1)+' ещё '+(100-xp%100)+' XP'
+ $('meter').max=xpPerLevel
+ $('meter').value=xp%xpPerLevel
+ $('nextLevel').textContent='До уровня '+(level+1)+' ещё '+(xpPerLevel-xp%xpPerLevel)+' XP'
  $('trophies').textContent=won+' из '+goals.length
  $('badges').innerHTML=goals.map(([icon,name,desc,value,target])=>{
   const done=value>=target
@@ -153,19 +175,20 @@ function renderThemes(){
 }
 let praiseIndex=0
 const compliments=['Отлично!','Так держать!','Здорово получается!','Ещё один шаг!','Хорошая работа!']
-function announce(before,removed,complete,repeated){
+function announce(before,removed,complete,repeated,coins){
  const toast=$('earned')
  clearTimeout(toastTimer)
  const card=document.createElement('div')
  card.className='praise'
  if(removed){
-  card.textContent='Отметка отменена · −10 XP'
+  card.textContent='Отметка отменена · −'+xpPerCheck+' XP · '+coins+' 🪙'
   card.style.animation='none'
   toast.replaceChildren(card)
   toastTimer=setTimeout(()=>toast.replaceChildren(),1500)
   return
  }
- const messages=['+10 XP']
+ const messages=['+'+xpPerCheck+' XP','+'+coins+' 🪙']
+ if(coins>2)messages.push('Задание выполнено!')
  if(before.level<journey.level)messages.push('Уровень '+journey.level)
  journey.goals.forEach(([icon,name,,value,target],i)=>{
   if(value>=target&&before.goals[i][3]<target)messages.push(icon+' '+name)

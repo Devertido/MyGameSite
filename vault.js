@@ -55,6 +55,7 @@ $('accountForm').onsubmit=async e=>{
  if(!vaultKey&&Object.values(values).some(v=>v!==null)&&!confirm('Сохранить личные данные в этом браузере без шифрования?'))return
  const at=stamp(),profile={...records.profile}
  for(const f of changed)profile[f]={value:values[f],at}
+ if(changed.includes('weight')&&values.weight!==null)profile['kg:'+iso(today)]={value:values.weight,at}
  const button=e.submitter||$('accountForm').querySelector('.primary')
  button.disabled=true
  busy=true
@@ -100,7 +101,7 @@ async function openData(k,text){
  if(!result||typeof result!=='object'||Array.isArray(result))throw Error()
  for(const [id,r] of Object.entries(result)){
   if(id==='profile'){
-   for(const [f,item] of Object.entries(r))if(!fields.includes(f)||!validMetric(f,item.value)||typeof item.at!=='string')throw Error()
+   for(const [f,item] of Object.entries(r))if(!validProfileEntry(f,item.value)||typeof item.at!=='string')throw Error()
    continue
   }
   if(!/^(base[0-4]|[a-f0-9-]{36})$/.test(id)||typeof r.name!=='string'||!symbols[r.i]||!Number.isInteger(r.i)||!validDate(r.start)||typeof r.at!=='string'||!r.days)throw Error()
@@ -127,7 +128,8 @@ function merge(a,b){
  for(const [id,r] of Object.entries(b)){
   if(id==='profile'){
    out.profile??={}
-   for(const f of fields)if(r[f]&&(!out.profile[f]||out.profile[f].at<r[f].at))out.profile[f]=r[f]
+   for(const f of Object.keys(r))if(!out.profile[f]||out.profile[f].at<r[f].at)out.profile[f]=r[f]
+   if(Object.keys(out.profile).some(f=>f.startsWith('kg:')))alignWeight(out.profile)
    continue
   }
   const old=out[id]
@@ -489,7 +491,7 @@ $('unlock').onsubmit=async e=>{
     r.at=at;for(const v of Object.values(r.days))v.at=at
    }
    if(copy.profile){
-    for(const f of fields)copy.profile[f]={value:copy.profile[f]?.value??null,at}
+    for(const f of new Set([...fields,...Object.keys(data.profile??{}),...Object.keys(copy.profile)]))copy.profile[f]={value:copy.profile[f]?.value??null,at}
    }else if(data.profile)copy.profile=data.profile
    data=copy
   }else if(!stored&&!plain&&!$('emptyStart').checked)data=initial(list)

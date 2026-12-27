@@ -1,5 +1,7 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ритм · Трекер привычек</title>
+<meta name="theme-color" content="#176d59"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ритм">
+<link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./ritm-180.png"><link rel="icon" href="./ritm-192.png">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f7f4;color:#203c35;font:15px "Segoe UI",sans-serif}main,header{width:min(1120px,94%);margin:auto}header,.line,.tools,.name,.stats{display:flex;align-items:center;gap:12px}header,.line{justify-content:space-between}header{height:88px}b.logo{font-size:26px;letter-spacing:-1px}svg{vertical-align:middle}button,input{font:inherit;color:inherit;border:1px solid #dfe7e2;background:white;border-radius:12px;padding:10px;cursor:pointer}button:hover{filter:brightness(.95)}.primary{background:#196d59;color:white;border:0;font-weight:600;padding:13px 19px}.hero{background:linear-gradient(105deg,#e0f1e7,#fcf1d6);position:relative;overflow:hidden;border-radius:24px;padding:30px 34px}.hero svg{position:absolute;right:0;bottom:0;height:100%;max-width:57%}.copy{position:relative;width:58%}h1{font-size:clamp(24px,3vw,34px);letter-spacing:-1px;margin:10px 0}p{margin:0;line-height:1.55;color:#506861}small,.muted,footer{color:#71857f;font-size:13px}.tag{font-weight:700;letter-spacing:1.6px;color:#367363;font-size:11px}.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(305px,1fr);gap:20px;margin:20px 0}article{background:white;border-radius:23px;padding:24px;border:1px solid #e7ede9;box-shadow:0 4px 14px #183b2e04}h2{font-size:20px;margin:0;letter-spacing:-.5px}.tools{gap:6px;font-size:14px}.arrow{font:21px/1 Arial;width:32px;padding:5px;border-radius:9px}.plain{padding:5px;border:0;color:#227961;font-weight:600}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;margin-top:14px;table-layout:fixed;min-width:470px}td,th{text-align:center;height:54px;border-bottom:1px solid #eef1ef}tr:last-child td{border:none}th{font-size:12px;font-weight:500;color:#74867e}th strong{display:block;font-size:15px;margin:3px}th:first-child{text-align:left;width:36%}.today{background:#eef8f3;color:#137359}th.today{border-radius:11px 11px 0 0}.name{text-align:left;border:none;padding:3px;background:transparent;font-weight:600;width:100%;overflow-wrap:anywhere}.icon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;font-size:19px}.box{width:31px;height:31px;border-radius:10px;padding:0;background:#f5f7f6;border:1px solid #e5ebe7;font-size:18px}.done{background:#30967b;color:white;border-color:transparent}button:disabled{opacity:.38;cursor:default}.stats{justify-content:space-evenly;text-align:center;margin:30px 0 22px}.ring{width:112px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;margin:0 auto 10px}.ring b{background:white;width:81%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:23px}.stats small{display:block;margin-top:5px}.hint{padding:16px;background:#f4f7ef;border-radius:15px;font-size:14px}.chart{display:flex;height:150px;margin:24px 0 0 36px;align-items:end;position:relative;background:repeating-linear-gradient(to top,#e9eeeb 0 1px,transparent 1px 50%)}.axis{position:absolute;left:-37px;transform:translateY(50%);font-size:11px;color:#74867e}.bar{width:8.333%;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;font-size:12px;color:#57756a;position:relative}.bar i{width:50%;max-width:48px;background:#86c7b0;border-radius:7px 7px 0 0;min-height:3px;margin-top:4px}.bar span{position:absolute;top:105%}footer{text-align:center;padding:21px}dialog{border:none;border-radius:20px;padding:24px;width:min(400px,95%);color:inherit}dialog::backdrop{background:#142f2855}input{width:100%;margin:14px 0;cursor:text}#icons{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}#icons button{font-size:19px}#icons .chosen{background:#d6f4e6;border-color:#196d59}
 @media(max-width:900px){.grid{grid-template-columns:100%}.hero svg{right:-10%}article{padding:17px}}@media(max-width:600px){.copy{width:100%}.hero{padding:20px 20px 90px}.hero svg{max-width:100%;height:105px}.line{flex-wrap:wrap}header{height:74px}.primary{padding:12px;font-size:14px}.chart{margin-left:26px}.bar,.axis{font-size:10px}table{min-width:0}.box{width:24px;height:26px;border-radius:7px}.name{font-size:12px;gap:4px}.icon{width:22px;height:25px;font-size:14px}th:first-child{width:34%}article{padding:13px}.grid{gap:13px;margin:13px 0}h2{font-size:18px}.tools{font-size:12px;gap:3px}}
@@ -50,17 +52,26 @@ footer{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 header{position:relative;padding-top:12px}
 #version{position:absolute;right:0;top:3px;font-size:11px;line-height:14px;color:#536e65;font-variant-numeric:tabular-nums}
 </style>
-<header><b class="logo"><svg width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="14" fill="#196d59"/><path d="M6 22h7l4-11 6 18 4-11h7" stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round"/></svg> Ритм</b><button id=help>Справка</button><button id="profileBtn" aria-label="Личный кабинет" title="Личный кабинет"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg><span>Личный кабинет</span></button><button class="primary" id="add">＋ Добавить привычку</button><small id=version title=Версия>__RITM_VERSION__</small></header>
+<header><b class="logo"><svg width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="14" fill="#196d59"/><path d="M6 22h7l4-11 6 18 4-11h7" stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round"/></svg> Ритм</b><button id=help>Справка</button><button id="profileBtn" aria-label="Личный кабинет" title="Личный кабинет"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg><b id="identity"></b><span>Личный кабинет</span></button><button class="primary" id="add">＋ Добавить привычку</button><small id=version title=Версия>__RITM_VERSION__</small></header>
+<style>
+#splash{position:fixed;inset:0;z-index:1000;background:#125746;color:white;display:grid;justify-items:center;align-content:center;gap:16px;font:600 34px system-ui;pointer-events:none;animation:launch .85s forwards}
+#splash svg{width:92px;height:92px}
+@keyframes launch{75%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#splash{display:none}}
+</style>
+<div id="splash" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="14" fill="#196d59"/><path d="M6 22h7l4-11 6 18 4-11h7" stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round"/></svg>Ритм</div>
 <dialog id="account" aria-labelledby="accountTitle">
 <div class="line"><h2 id="accountTitle">Личный кабинет</h2><button type="button" class="plain" id="exitAccount" aria-label="Закрыть личный кабинет">✕</button></div>
 <nav class="tabs" id="cabinetNav" aria-label="Личный кабинет">
 <button aria-controls="accountForm" aria-pressed="true">Профиль</button>
+<button aria-controls="diary" aria-pressed="false">Вес</button>
 <button aria-controls="journey" aria-pressed="false">Достижения</button>
+<button aria-controls="storePage" aria-pressed="false">Магазин</button>
 <button aria-controls="appearance" aria-pressed="false">Темы</button>
 <button aria-controls="privacy" aria-pressed="false">Настройки</button>
 </nav>
 <form id="accountForm" autocomplete="off">
-<p>Заполните нужные поля. Возраст обновляется вручную.</p>
+<p>При изменении веса замер сохраняется в дневнике за сегодня. Очистка профиля не удаляет дневник. Возраст обновляется вручную.</p>
 <div class="metrics">
 <label>Вес, кг<input id="weight" inputmode="decimal" placeholder="70,5" maxlength="6"></label>
 <label>Рост, см<input id="height" inputmode="decimal" placeholder="175" maxlength="6"></label>
@@ -70,6 +81,21 @@ header{position:relative;padding-top:12px}
 <p id="accountInfo" role="status"></p>
 <div class="line"><button type="button" id="clearProfile" class="plain">Очистить</button><button class="primary">Сохранить</button></div>
 </form>
+<section id="diary" hidden>
+<h2>Дневник веса</h2><p>Последний замер обновляет вес в профиле. На каждую дату сохраняется один замер.</p>
+<form id="weigh"><label>Дата<input id="weighDay" type="date" required></label><label>Вес, кг<input id="kg" inputmode="decimal" required placeholder="70,5"></label><button class="primary">Записать</button></form>
+<p id="diaryStatus" role="status"></p>
+<div class="line"><b id="weightDelta"></b><select id="range" aria-label="Период графика"><option value="30">30 дней</option><option value="90">90 дней</option><option value="0">Всё время</option></select></div>
+<div id="plot"></div>
+<details class="import"><summary>Импорт из «Здоровья» iPhone</summary>
+<p>В «Командах» добавьте поиск образцов здоровья (Find Health Samples). Выберите вес, разрешите чтение и ограничьте период. В цикле по образцам получите дату начала в формате yyyy-MM-dd и вес в кг. Соберите строки из даты и значения через точку с запятой. Объедините их через перенос строки и скопируйте результат.</p>
+<p>Вставьте текст ниже. На одну дату останется последняя строка. После импорта очистите буфер обмена.</p>
+<textarea id="weightText" rows="4" aria-label="Дата и вес в кг" placeholder="2026-12-26;72,5&#10;2026-12-27;72,3"></textarea>
+<button id="previewWeight">Проверить данные</button><p id="weightPreview"></p><button id="importWeight" hidden>Подтвердить импорт</button></details>
+<h3>История</h3><div id="weightLog"></div></section>
+<section id="storePage" hidden><div class="line"><h2>Магазин</h2><b id="wallet"></b></div>
+<p>Монеты начисляются за отметки и задания. После отмены отметок покупки сохраняются, их стоимость вычитается из заработанных монет.</p>
+<p role="status" id="storeStatus"></p><div id="wares"></div></section>
 <section id="journey" hidden>
 <div class="levelRow">
 <div id="levelSeal" aria-hidden="true"></div>
@@ -78,6 +104,10 @@ header{position:relative;padding-top:12px}
 <small id="nextLevel"></small></div>
 
 </div>
+<div id="rankBar" class="hint"></div>
+<h3>Задания</h3><div id="quests"></div>
+<p>За каждое выполнение — 2 монеты. Бонусы начисляются автоматически. День обновляется в полночь, неделя — в понедельник.</p>
+<h3>Коллекция</h3><div id="relics"></div>
 <section id="collection">
 <h2>Достижения и награды <small id="trophies"></small></h2>
 <p>Одна отметка приносит 10 очков опыта (XP). Каждые 100 XP дают уровень. Учитываются все сохранённые отметки. При отмене отметки или удалении привычки прогресс пересчитывается.</p>
@@ -96,7 +126,7 @@ header{position:relative;padding-top:12px}
 <section id="privacy" hidden>
 <div class="setting">
 <div class="line" style="flex-wrap:wrap"><h2>Версия приложения</h2><button id="checkUpdate">Проверить обновления</button></div>
-<p id="updateStatus" role="status"></p>
+<p id="updateStatus" role="status"></p><p id="offlineStatus" role="status"></p>
 </div>
 <div class="setting">
 <div class="line" style="flex-wrap:wrap"><h2>Защита данных</h2><button id="protect" class="primary">Включить шифрование</button></div>
@@ -511,6 +541,7 @@ function score(a,b){
 }
 function render(){
  renderJourney()
+ renderExtras()
  const monday=day(today,-((today.getDay()+6)%7)),start=day(monday,offset*7)
  const days=Array.from({length:7},(_,i)=>day(start,i)),short=d=>fmt(d,{day:'numeric',month:'short'}).replace('.','')
  $('week').textContent=short(start)+' – '+short(days[6])
@@ -552,12 +583,12 @@ function render(){
  if(i===active)td.classList.add('active')
  if(k<h.start)b.textContent='–'
  function change(delta){
-  const before=journey
+  const before=journey,coinsBefore=lastRewardTotal
   const next=count+delta
   if(next<0||next>goal)return
   if(next)h.checks[k]=next;else delete h.checks[k]
   save()
-  announce(before,delta<0,next===goal,goal>1)
+  announce(before,delta<0,next===goal,goal>1,lastRewardTotal-coinsBefore)
   const cell=table.rows[index+1].cells[i+1]
   cell.querySelector(next===goal&&goal>1?'.minusOne':'.box').focus({preventScroll:true})
  }
@@ -615,8 +646,38 @@ $('prev').onclick=()=>{offset--;render()};$('next').onclick=()=>{offset++;render
 $('back').onclick=()=>{year--;render()};$('forward').onclick=()=>{year++;render()}
 setInterval(()=>{const d=day(new Date());if(+d!==+today){if(year===today.getFullYear())year=d.getFullYear();today=d;render()}},30000)
 </script>
+<style>
+#cabinetNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#cabinetNav button{padding:6px 2px;font-size:clamp(12px,3.2vw,15px)}
+@media(max-width:370px){#cabinetNav{grid-template-columns:1fr 1fr}}
+#identity{font-size:18px;white-space:nowrap}
+#identity:not(:empty){margin-right:5px}
+@media(max-width:450px){#identity:not(:empty){font-size:15px;margin:0}#profileBtn:has(#identity:not(:empty)){padding:4px}}
+#quests,#relics{display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#relics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.quest,.relic,.import{display:grid;gap:5px;border-radius:14px;padding:12px;background:var(--page);font-size:14px}
+.quest progress{accent-color:var(--fill);height:10px;width:100%}
+.relic{text-align:center;padding:12px 2px}.relic strong{font-size:25px}.found{background:var(--soft)}
+#rankBar{margin-top:14px;font-weight:600}
+.product,#weigh{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:7px 0;flex-wrap:wrap;border-bottom:1px solid var(--edge)}
+.product button,.import button{min-height:44px;color:var(--accent);font-weight:600}
+.product button:disabled{opacity:.72}
+#weigh{align-items:end}#weigh label{flex:1;min-width:112px}#weigh input{display:block;margin:6px 0 0;height:44px;max-width:100%;min-width:0}
+#range,#weightText{color:var(--ink);background:var(--panel);font:inherit;padding:10px;border:1px solid var(--edge);border-radius:12px}
+#weightText{width:100%;font-size:16px;margin:8px 0}
+#plot{padding:16px 0}#plot svg{font-size:14px}
+.import{display:block;margin-top:14px}
+.quoteNav{display:flex;gap:5px;float:right;margin-left:6px}
+.quoteNav button{min-height:42px;width:42px;padding:0;font-size:23px}
+.daily{display:flow-root}.copy .quoteNav{float:none;margin:8px 0 0}
+.copy .quoteNav button{background:#ffffffbf;color:#203c35;border:none}
+[data-palette=dawn]{--page:#fff3eb;--panel:#fffdf8;--ink:#582e37;--fill:#ab4453;--accent:#973046;--chart:#ee8178;--edge:#f1d3c7;--soft:#ffe0ce;--muted:#80525c}
+[data-palette=ocean]{--page:#0c182c;--panel:#162742;--ink:#f3f3ff;--fill:#6456ad;--accent:#8bf6de;--chart:#978aff;--edge:#404a79;--soft:#273954;--muted:#c5c9eb}
+[data-palette=jade]{--page:#e1f2ea;--panel:#fafbf4;--ink:#143b34;--fill:#126958;--accent:#105d50;--chart:#bb953b;--edge:#b9d5c5;--soft:#ccebdd;--muted:#476861}
+</style>
 <script src="./vault.js"></script>
 <script src="./journey.js"></script>
+<script src="./extras.js"></script>
 <script>
 $('googleSteps').append($('privacy').querySelector('ol').cloneNode(true))
 $('add').setAttribute('aria-label','Добавить привычку')
