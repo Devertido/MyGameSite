@@ -95,6 +95,10 @@ header{position:relative;padding-top:12px}
 </section>
 <section id="privacy" hidden>
 <div class="setting">
+<div class="line" style="flex-wrap:wrap"><h2>Версия приложения</h2><button id="checkUpdate">Проверить обновления</button></div>
+<p id="updateStatus" role="status"></p>
+</div>
+<div class="setting">
 <div class="line" style="flex-wrap:wrap"><h2>Защита данных</h2><button id="protect" class="primary">Включить шифрование</button></div>
 <p id="state" role="status" style="margin:12px 0">Данные хранятся только в этом браузере без шифрования.</p>
 <div id="passwordTools" hidden>
@@ -186,6 +190,11 @@ header{position:relative;padding-top:12px}
 <button id="quickSync" aria-describedby="syncStatus"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6M21 13a9 9 0 0 1-16 5l-2-3m0 6v-6h6"/></svg> <span id="syncLabel">Подключить Диск</span></button>
 </div></div>
 <section id="home">
+<article id="localWelcome" hidden style="margin-bottom:14px">
+<h2>Ритм на компьютере</h2>
+<p>Здесь отдельное хранилище. Для переноса данных выберите свежую зашифрованную копию из веб-версии и введите ключ восстановления. Для подключения Google добавьте адрес <b>http://127.0.0.1:47839</b> к разрешённым адресам JavaScript.</p>
+<button id="localRestore">Восстановить из файла</button>
+</article>
 <section class="hero">
 <svg viewBox="0 0 550 170" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
 <circle cx="365" cy="70" r="50" fill="#ffcd82"/><path fill="#bcd9bc" d="M0 170Q120 105 190 112T355 87T550 44V170"/>

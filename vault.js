@@ -212,9 +212,40 @@ function save(){
   cloud('Не удалось сохранить изменения на устройстве.')
  })
 }
+const localApp=location.origin==='http://127.0.0.1:47839'
+const webApp=location.origin==='https://devertido.github.io'
+const currentVersion=$('version').textContent
+$('updateStatus').textContent=(localApp?'Локальная версия ':'Версия ')+currentVersion
+$('checkUpdate').hidden=!webApp
+$('checkUpdate').onclick=async()=>{
+ const button=$('checkUpdate'),status=$('updateStatus')
+ button.disabled=true
+ try{
+  status.textContent='Проверяем версию…'
+  const url=new URL(location.href)
+  url.searchParams.set('update',Date.now())
+  const response=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)})
+  if(!response.ok)throw Error()
+  const latest=(await response.text()).match(/<small id=version [^>]*>(\d+\.\d+)<\/small>/)?.[1]
+  if(!latest)throw Error()
+  if(latest===currentVersion){status.textContent='Установлена актуальная версия '+latest;return}
+  status.textContent='Доступна версия '+latest
+  await pending
+  if(busy||syncing||queued||profileDirty){status.textContent+=' • Сохраните профиль и дождитесь синхронизации.';return}
+  if(confirm('Загрузить версию '+latest+'? Потребуется снова разблокировать приложение и подключить Google Диск.'))location.replace(url.href)
+ }catch{status.textContent='Не удалось проверить версию. Проверьте подключение к интернету.'}
+ finally{button.disabled=false}
+}
+if(localApp){
+ document.title='Ритм · Локально'
+ $('version').textContent='Локально · '+currentVersion
+ $('localRestore').onclick=()=>$('source').click()
+ $('client').closest('details').querySelector('ol b').textContent=location.origin
+}
 function boot(){
  try{
   stored=localStorage.getItem(boxKey);plain=localStorage.getItem(key)
+  $('localWelcome').hidden=!localApp||!!stored||!!plain
   $('client').value=localStorage.getItem(clientKey)||''
   if(stored){
    document.body.classList.add('locked')
@@ -471,6 +502,7 @@ $('unlock').onsubmit=async e=>{
  finally{busy=false;$('accept').disabled=false}
 }
 function showUnlocked(k,data){
+  $('localWelcome').hidden=true
   records=data;vaultKey=k;revision++
   document.body.classList.remove('locked')
   $('protect').textContent='Заблокировать'
@@ -523,7 +555,7 @@ $('connect').onclick=async()=>{
   $('client').closest('details').open=true
   cloud('Введите Client ID по инструкции ниже.');$('client').focus();return
  }
- if(location.origin!=='https://devertido.github.io')return cloud('Откройте https://devertido.github.io/MyGameSite/ для подключения Google.')
+ if(!localApp&&!webApp)return cloud('Откройте установленный «Ритм» или веб-версию для подключения Google.')
  localStorage.setItem(clientKey,client_id)
  if(!window.google?.accounts?.oauth2){
   const s=document.createElement('script')
