@@ -275,6 +275,14 @@ header{position:relative;padding-top:12px}
 </div>
 <div class="grid"><article><div class="line"><h2>Мои привычки</h2><div class="tools"><button class="plain" id="now">Сегодня</button><button class="arrow" id="prev" aria-label="Предыдущая неделя">‹</button><b id="week"></b><button class="arrow" id="next" aria-label="Следующая неделя">›</button></div></div><div id="groupFilters" aria-label="Группы привычек" role="group"></div><div class="scroll"><table id="tracker"></table></div><small>Нажмите на название или карандаш для редактирования. Счётчик добавляет одно выполнение, «−» отменяет его.</small></article>
 <article><h2>Мой прогресс</h2><div class="stats" id="rings"></div><p class="hint" id="tip"></p></article></div>
+<article id="radarPanel">
+<div class="line"><h2>Характеристики персонажа</h2><small id="radarWeek"></small></div>
+<div class="radarBody">
+<svg id="statRadar" viewBox="0 0 340 284" role="img"></svg>
+<div><b>До повышения в понедельник</b>
+<div id="weekTargets"></div>
+<small>Для +1 нужно выполнить 70% недельного плана группы. Каждый повтор учитывается отдельно. Максимум — 20 очков.</small></div>
+</div></article>
 <article style="padding-bottom:51px"><div class="line"><h2>Прогресс по месяцам</h2><div class="tools"><button class="arrow" id="back" aria-label="Предыдущий год">‹</button><b id="yearText"></b><button class="arrow" id="forward" aria-label="Следующий год">›</button></div></div><small>Доля выполненных повторов за прошедшие дни, включая сегодня</small><div class="chart" id="chart"></div></article>
 </section>
 <article id="ideas" hidden>
@@ -489,6 +497,21 @@ body:not(.locked) #lockedPanel{display:none}
 @media(max-width:500px){
  .name .statTag{flex:none;font-size:11px;letter-spacing:.03em;color:var(--accent);background:var(--soft);border-radius:6px;padding:5px 0;text-align:center;width:34px}
 #tracker .name{gap:7px}
+#radarPanel{margin-bottom:20px}
+#radarPanel .line{flex-wrap:wrap;gap:6px}
+.radarBody{display:grid;grid-template-columns:minmax(280px,36%) minmax(0,1fr);align-items:center;gap:4%;margin-top:12px}
+#statRadar{display:block;width:100%;max-width:360px;margin:auto;overflow:visible}
+#statRadar text{fill:var(--ink);font-size:14px;font-weight:600;text-anchor:middle}
+#weekTargets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.weekTarget{border-radius:14px;background:var(--page);padding:10px 13px;font-size:14px}
+.weekTarget b{display:flex;justify-content:space-between;gap:3px;flex-wrap:wrap}
+.weekTarget i{display:block;border-radius:8px;height:6px;background:var(--edge);margin:8px 0}
+.weekTarget i span{display:block;height:100%;background:var(--fill);border-radius:inherit}
+.weekTarget.ready{background:var(--soft);color:var(--accent)}
+#radarPanel small{font-size:13px;line-height:1.4}
+@media(max-width:740px){.radarBody{grid-template-columns:1fr;gap:16px}}
+@media(max-width:460px){#weekTargets{gap:6px}.weekTarget{padding:9px 7px;font-size:13px}#weekTargets small{font-size:12px}}
+@media(max-width:355px){#weekTargets{grid-template-columns:1fr}}
 #characterBar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:clamp(16px,5vw,72px);margin-top:16px;padding:10px 22px;border:1px solid var(--edge);background:var(--panel);border-radius:20px}
 #characterBar button{display:flex;align-items:center;text-align:left;gap:10px;background:transparent;border:none;padding:4px;color:inherit}
 #characterBar button:hover{background:var(--soft)}
@@ -619,7 +642,7 @@ function render(){
  btn.className='name';btn.innerHTML='<span class="icon" style="background:'+['#e2f3ff','#fff0de','#e3f5e5','#ffebe5','#efebff'][h.i%5]+'">'+symbols[h.i]+'</span>'
  const stat=trackerAbility(h),tag=document.createElement('span')
  tag.className='statTag'
- tag.textContent=['СИЛ','ЛОВ','ИНТ','МДР','ХАР','ТЕЛ'][stat]
+ tag.textContent=abilityLabels[stat]
  tag.title=abilities[stat][0]
  btn.prepend(tag)
  btn.append(h.name);btn.title='Изменить привычку «'+h.name+'»';btn.setAttribute('aria-label',btn.title+' · '+tag.title)

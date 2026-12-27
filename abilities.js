@@ -59,6 +59,7 @@ function renderAbilities(){
  const stats=abilityScores()
  const label=d=>fmt(d,{day:'numeric',month:'short'})
  $('statWeek').textContent=label(mondayOf(today))+' — '+label(day(mondayOf(today),6))
+ drawRadar(stats)
  $('abilities').replaceChildren(...stats.map((r,i)=>{
   const [name,icon,hint]=abilities[i],card=document.createElement('div')
   card.className='statCard'
@@ -83,3 +84,30 @@ function suggestLabel(){
  $('ability').options[0].textContent='Авто · '+abilities[suggestAbility($('habit').value)][0]
 }
 $('habit').addEventListener('input',suggestLabel)
+const abilityLabels=['СИЛ','ЛОВ','ИНТ','МДР','ХАР','ТЕЛ']
+function drawRadar(stats){
+ const svg=$('statRadar')
+ const point=(i,r)=>{
+  const a=i*Math.PI/3
+  return [170+Math.sin(a)*r,142-Math.cos(a)*r]
+ }
+ const polygon=values=>values.map((v,i)=>point(i,v*5).join(',')).join(' ')
+ const grid=[5,10,15,20].map(v=>'<polygon points="'+polygon(stats.map(()=>v))+'" fill="none" stroke="var(--edge)" stroke-width="1.5"/>').join('')
+ const axes=stats.map((r,i)=>'<path d="M170 142L'+point(i,100).join(' ')+'" stroke="var(--edge)"/>').join('')
+ const shape='<polygon points="'+polygon(stats.map(r=>r.value))+'" fill="var(--accent)" fill-opacity=".21" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>'
+ const labels=stats.map((r,i)=>{
+  const [x,y]=point(i,r.value*5),[tx,ty]=point(i,132)
+  return '<circle cx="'+x+'" cy="'+y+'" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/><text x="'+tx+'" y="'+(ty+5)+'">'+abilityLabels[i]+' '+r.value+'</text>'
+ }).join('')
+ svg.innerHTML=grid+axes+shape+labels
+ svg.setAttribute('aria-label',stats.map((r,i)=>abilities[i][0]+' '+r.value+' из 20').join(', '))
+ $('radarWeek').textContent='Эта неделя · '+$('statWeek').textContent
+ $('weekTargets').replaceChildren(...stats.map((r,i)=>{
+  const row=document.createElement('div')
+  const goal=Math.ceil(r.total*7/10),left=Math.max(0,goal-r.yes)
+  const status=r.value===20?'Максимум':!goal?'Нет привычек':!left?'✓ Условие +1 выполнено':'Ещё '+left+' до +1'
+  row.className='weekTarget'+(r.won?' ready':'')
+  row.innerHTML='<b>'+abilities[i][0]+'<span>'+r.value+'</span></b><i aria-hidden="true"><span style="width:'+(goal?Math.min(100,100*r.yes/goal):0)+'%"></span></i><small>'+(goal&&left&&r.value<20?r.yes+' из '+goal+' · ':'')+status+'</small>'
+  return row
+ }))
+}
