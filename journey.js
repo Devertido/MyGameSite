@@ -151,16 +151,43 @@ function renderThemes(){
   return b
  }))
 }
-function announce(before,removed){
- const messages=[removed?'−10 XP':'+10 XP']
+let praiseIndex=0
+const compliments=['Отлично!','Так держать!','Здорово получается!','Ещё один шаг!','Хорошая работа!']
+function announce(before,removed,complete,repeated){
+ const toast=$('earned')
+ clearTimeout(toastTimer)
+ const card=document.createElement('div')
+ card.className='praise'
+ if(removed){
+  card.textContent='Отметка отменена · −10 XP'
+  card.style.animation='none'
+  toast.replaceChildren(card)
+  toastTimer=setTimeout(()=>toast.replaceChildren(),1500)
+  return
+ }
+ const messages=['+10 XP']
  if(before.level<journey.level)messages.push('Уровень '+journey.level)
  journey.goals.forEach(([icon,name,,value,target],i)=>{
   if(value>=target&&before.goals[i][3]<target)messages.push(icon+' '+name)
  })
  for(const [name,need] of landscapes)if(before.won<need&&journey.won>=need)messages.push('Открыт пейзаж «'+name+'»')
- $('earned').textContent=messages.join(' · ')
- clearTimeout(toastTimer)
- toastTimer=setTimeout(()=>{$('earned').textContent=''},3000)
+ const star=document.createElement('div')
+ star.className='spark'
+ star.setAttribute('aria-hidden','true')
+ star.textContent='★'
+ for(let i=0;i<12;i++){
+  const bit=document.createElement('i')
+  bit.style.setProperty('--angle',i*30+'deg')
+  bit.style.background=['#ffc34e','#5adab4','#ff9381','#98b3ff'][i%4]
+  star.append(bit)
+ }
+ const words=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('span')
+ title.textContent=complete&&repeated?'Дневная цель выполнена!':compliments[praiseIndex++%compliments.length]
+ detail.textContent=messages.join(' · ')
+ words.append(title,detail)
+ card.append(star,words)
+ toast.replaceChildren(card)
+ toastTimer=setTimeout(()=>toast.replaceChildren(),2200)
 }
 for(const [icon,title,body,label,url,name,index] of ideas){
  const card=document.createElement('section')

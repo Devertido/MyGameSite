@@ -166,7 +166,29 @@ header{position:relative;padding-top:12px}
 .idea p,.idea a{font-size:14px}
 .idea a{color:#176b56;margin-top:auto;padding:8px 0}
 .idea button:disabled{opacity:.75}
-#earned:not(:empty){position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#174f42;color:white;border-radius:16px;padding:13px 20px;text-align:center;z-index:10;width:max-content;max-width:92vw;pointer-events:none;box-shadow:0 4px 16px #143c2830}
+#earned{position:fixed;top:calc(18px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:10;width:max-content;max-width:min(92vw,420px);pointer-events:none}
+.praise{display:flex;align-items:center;gap:13px;padding:14px 18px;border-radius:20px;background:var(--ink);color:var(--page);box-shadow:0 8px 28px #13281f33}
+.praise strong{display:block;font-size:18px;margin-bottom:3px}
+.praise span{font-size:14px;line-height:1.4}
+.spark{position:relative;flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#ffdc85;color:#77420b;font:28px/1 Arial}
+.spark i{position:absolute;width:5px;height:9px;border-radius:3px;opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ .praise{animation:cheer 2.2s both}
+ .spark{animation:popStar .58s ease-out both}
+ .spark i{animation:confetti .82s .19s ease-out both}
+}
+@keyframes cheer{
+ 0%{opacity:0;transform:translateY(-20px) scale(.88)}
+ 12%{opacity:1;transform:translateY(3px) scale(1.03)}
+ 20%,86%{opacity:1;transform:none}
+ 100%{opacity:0;transform:translateY(-12px)}
+}
+@keyframes popStar{0%{transform:scale(.2) rotate(-65deg)}65%{transform:scale(1.22) rotate(12deg)}100%{transform:none}}
+@keyframes confetti{
+ 0%{opacity:0;transform:rotate(var(--angle)) translateY(-14px)}
+ 22%{opacity:1}
+ 100%{opacity:0;transform:rotate(var(--angle)) translateY(-51px) rotate(160deg)}
+}
 @media(max-width:870px){#badges,#advice{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){
 #ideas{padding:14px}
@@ -535,7 +557,7 @@ function render(){
   if(next<0||next>goal)return
   if(next)h.checks[k]=next;else delete h.checks[k]
   save()
-  announce(before,delta<0)
+  announce(before,delta<0,next===goal,goal>1)
   const cell=table.rows[index+1].cells[i+1]
   cell.querySelector(next===goal&&goal>1?'.minusOne':'.box').focus({preventScroll:true})
  }
