@@ -62,7 +62,40 @@ footer{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 <div class="grid"><article><div class="line"><h2>Мои привычки</h2><div class="tools"><button class="plain" id="now">Сегодня</button><button class="arrow" id="prev" aria-label="Предыдущая неделя">‹</button><b id="week"></b><button class="arrow" id="next" aria-label="Следующая неделя">›</button></div></div><div class="scroll"><table id="tracker"></table></div><small>Нажмите на название, чтобы изменить привычку.</small></article>
 <article><h2>Мой прогресс</h2><div class="stats" id="rings"></div><p class="hint" id="tip"></p></article></div>
 <article style="padding-bottom:51px"><div class="line"><h2>Прогресс по месяцам</h2><div class="tools"><button class="arrow" id="back" aria-label="Предыдущий год">‹</button><b id="yearText"></b><button class="arrow" id="forward" aria-label="Следующий год">›</button></div></div><small>Доля выполненных привычек за прошедшие дни, включая сегодня</small><div class="chart" id="chart"></div></article>
+<article style="margin-top:20px" id="privacy">
+<div class="line" style="flex-wrap:wrap"><h2>Защита данных</h2><button id="protect" class="primary">Включить шифрование</button></div>
+<p id="state" role="status" style="margin:12px 0">Данные хранятся только в этом браузере без шифрования.</p>
+<div id="secureTools" hidden>
+<div style="display:flex;gap:9px;flex-wrap:wrap"><button id="backup">↓ Резервная копия</button><button id="connect">Подключить Google Диск</button><button id="disconnect" hidden>Отключить</button></div>
+<p id="cloud" role="status"></p>
+<details><summary>Как настроить Google Диск</summary>
+<p>Один раз на компьютере войдите в Google Cloud под своим аккаунтом. На телефоне используйте тот же аккаунт, ID и ключ.</p>
+<ol>
+<li>Создайте проект Ritm в <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer">Google Cloud</a>. Выберите его и включите <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener noreferrer">Google Drive API</a>.</li>
+<li>В <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">Google Auth Platform</a> нажмите Get started. Название — Ritm, почта — ваша. Выберите External. В Audience → Test users добавьте свой адрес. В Data Access выберите только drive.appdata.</li>
+<li>В <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener noreferrer">Clients</a> выберите Create client → Web application. В Authorized JavaScript origins укажите <b>https://devertido.github.io</b> без пути. Нажмите Create.</li>
+<li>Вставьте ниже Client ID. Секрет клиента не нужен. Нажмите «Подключить Google Диск» и подтвердите доступ в Google.</li>
+</ol>
+<label>Публичный Client ID<input id="client" autocomplete="off" placeholder="…apps.googleusercontent.com"></label>
+<p>Подключайте один и тот же Диск. Изменения объединяются отдельно по дням. Для одной отметки действует последнее изменение по часам устройства. При повторном входе снова нажмите «Подключить».</p>
+</details>
+</div>
+<button id="restore">Восстановить из файла</button><input hidden type="file" id="source" accept=".json">
+</article>
 <footer id="status">Данные сохраняются в этом браузере на устройстве</footer></main>
+<dialog id="vault"><form id="unlock">
+<h2 id="vaultTitle">Защитить привычки</h2><p id="notice"></p>
+<div id="setup"><button type="button" id="generate">Создать ключ на этом устройстве</button>
+<output id="secret" style="display:block;overflow-wrap:anywhere;font:16px monospace;user-select:all;margin:12px 0"></output>
+<p>Сохраните ключ отдельно, например в менеджере паролей. Без него восстановление невозможно. На другом устройстве введите тот же ключ.</p>
+<label id="emptyOption"><input id="emptyStart" type="checkbox" style="width:auto"> Начать с пустого списка для загрузки с Диска</label></div>
+<label>Ключ восстановления<input id="pass" type="password" autocomplete="off" required placeholder="Вставьте сохранённый ключ"></label>
+<p id="problem" role="alert"></p><div class="line"><button type="button" id="cancelKey">Отмена</button><button class="primary" id="accept">Открыть</button></div>
+</form></dialog>
+<style>
+#privacy details,#restore,#vault p,#cloud{margin-top:14px}summary{cursor:pointer;font-weight:600}#privacy li{margin:10px 0;overflow-wrap:anywhere}#privacy a{color:#196d59}#problem{color:#ad361e}#vault p{margin-bottom:14px}#privacy button{min-height:44px}#vault{max-height:90dvh}
+body.locked main> :not(#privacy,footer),body.locked header #add{display:none}
+</style>
 <dialog id="modal"><form id="form"><div class="line"><h2 id="titleText"></h2><button type="button" class="plain" id="closeBtn" aria-label="Закрыть">✕</button></div><input required maxlength="55" id="habit" placeholder="Название привычки" aria-label="Название привычки"><div id="icons"></div><div class="line"><button type="button" class="plain" style="color:#b34843" id="removeBtn">Удалить</button><button class="primary">Сохранить</button></div></form></dialog>
 <script>
 const $=id=>document.getElementById(id), key='ritm-v1'
@@ -78,8 +111,7 @@ picker.setAttribute('aria-label','День для отметок')
 $('tracker').parentElement.before(picker)
 let list=['Пить воду','Читать 20 минут','Медитация','Прогулка','Сон до 23:00'].map((name,i)=>({name,i,start:iso(today),checks:{}}))
 function warn(){$('status').textContent='Не удалось открыть хранилище браузера. Изменения могут потеряться.'}
-try{list=JSON.parse(localStorage.getItem(key))??list}catch{warn()}
-function save(){try{localStorage.setItem(key,JSON.stringify(list))}catch{warn()}render()}
+const defaults=structuredClone(list)
 function score(a,b){
  let yes=0,total=0
  for(let d=a;d<=b&&d<=today;d=day(d,1)){
@@ -162,5 +194,8 @@ $('add').onclick=()=>edit(null)
 $('prev').onclick=()=>{offset--;render()};$('next').onclick=()=>{offset++;render()};$('now').onclick=()=>{offset=0;selectedDay=null;render()}
 $('back').onclick=()=>{year--;render()};$('forward').onclick=()=>{year++;render()}
 setInterval(()=>{const d=day(new Date());if(+d!==+today){if(year===today.getFullYear())year=d.getFullYear();today=d;render()}},30000)
-save()
+</script>
+<script src="./vault.js"></script>
+<script>
+boot()
 </script></html>

@@ -1,0 +1,280 @@
+'use strict'
+const boxKey='ritm-encrypted-v1', clientKey='ritm-google-id'
+const encoder=new TextEncoder(), decoder=new TextDecoder()
+let vaultKey, stored, plain, records={}, pending=Promise.resolve(), importing, busy=false
+let token='', expires=0, timer, revision=0, syncing=false
+const uid=()=>crypto.randomUUID()
+let lastChange=0
+const stamp=()=>{
+ lastChange=Math.max(Date.now(),lastChange+1)
+ return lastChange+'-'+uid()
+}
+const bytes64=b=>{let s='';for(const n of new Uint8Array(b))s+=String.fromCharCode(n);return btoa(s)}
+const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+async function readKey(input){
+ const raw=un64(input.trim())
+ if(raw.length!==32)throw Error()
+ return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])
+}
+async function seal(k,data){
+ const iv=crypto.getRandomValues(new Uint8Array(12))
+ const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,encoder.encode(JSON.stringify(data)))
+ return JSON.stringify({ritm:1,iv:bytes64(iv),data:bytes64(encrypted)})
+}
+async function openData(k,text){
+ const obj=JSON.parse(text)
+ if(obj.ritm!==1)throw Error()
+ const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(obj.iv)},k,un64(obj.data))
+ const result=JSON.parse(decoder.decode(raw))
+ if(!result||typeof result!=='object'||Array.isArray(result))throw Error()
+ for(const [id,r] of Object.entries(result)){
+  if(!/^(base[0-4]|[a-f0-9-]{36})$/.test(id)||typeof r.name!=='string'||!symbols[r.i]||!Number.isInteger(r.i)||!validDate(r.start)||typeof r.at!=='string'||!r.days)throw Error()
+  for(const [d,v] of Object.entries(r.days))if(!validDate(d)||typeof v.at!=='string'||typeof v.done!=='boolean')throw Error()
+ }
+ return result
+}
+const validDate=d=>/^\d{4}-\d\d-\d\d$/.test(d)
+function initial(items){
+ const data={}
+ items.forEach((h,i)=>{
+  const n=defaults.findIndex(x=>x.name===h.name&&x.i===h.i)
+  const id=n>=0&&!data['base'+n]?'base'+n:uid()
+  data[id]={name:h.name,i:h.i,start:h.start,at:'0',pos:i,days:Object.fromEntries(Object.keys(h.checks).map(d=>[d,{done:true,at:'0'}]))}
+ })
+ return data
+}
+function merge(a,b){
+ const out=structuredClone(a)
+ for(const [id,r] of Object.entries(b)){
+  const old=out[id]
+  if(!old){out[id]=structuredClone(r);continue}
+  const days={...old.days}
+  for(const [d,v] of Object.entries(r.days))if(!days[d]||days[d].at<v.at)days[d]=v
+  out[id]={...(old.at>=r.at?old:r),start:old.start<r.start?old.start:r.start,days}
+ }
+ return out
+}
+function display(){
+ list=Object.entries(records).filter(([,r])=>!r.deleted).sort((a,b)=>a[1].pos-b[1].pos||a[0].localeCompare(b[0])).map(([id,r])=>({
+ id,name:r.name,i:r.i,start:r.start,checks:Object.fromEntries(Object.entries(r.days).filter(([,v])=>v.done).map(([d])=>[d,true]))
+ }))
+ render()
+}
+function capture(){
+ const at=stamp()
+ for(const h of list){
+  h.id??=uid()
+  const r=records[h.id]??={start:h.start,days:{},pos:Date.now()}
+  if(h.name!==r.name||h.i!==r.i)Object.assign(r,{name:h.name,i:h.i,at})
+  for(const d of new Set([...Object.keys(h.checks),...Object.keys(r.days)])){
+   const done=!!h.checks[d]
+   if(done!==!!r.days[d]?.done)r.days[d]={done,at}
+  }
+ }
+ for(const [id,r] of Object.entries(records))if(!r.deleted&&!list.some(h=>h.id===id))Object.assign(r,{deleted:true,at})
+}
+function state(msg){$('state').textContent=msg}
+function cloud(msg){$('cloud').textContent=msg}
+function commit(text){
+ if(localStorage.getItem(boxKey)!==stored||localStorage.getItem(key)!==plain)throw Error('another tab')
+ localStorage.setItem(boxKey,text)
+ stored=text
+ localStorage.removeItem(key)
+ plain=null
+}
+function save(){
+ render()
+ if(!vaultKey){
+  try{
+   if(localStorage.getItem(boxKey)||plain!==localStorage.getItem(key))return location.reload()
+   localStorage.setItem(key,JSON.stringify(list));plain=JSON.stringify(list)
+  }catch{warn()}
+  return
+ }
+ capture();revision++
+ const data=structuredClone(records),k=vaultKey
+ state('Сохраняю…')
+ pending=pending.then(async()=>{
+  commit(await seal(k,data))
+  state('Зашифровано на устройстве • AES-256-GCM')
+  if(token){clearTimeout(timer);timer=setTimeout(sync,1500)}
+ }).catch(()=>state('Не удалось сохранить. Сделайте резервную копию перед перезагрузкой.'))
+}
+function boot(){
+ try{
+  stored=localStorage.getItem(boxKey);plain=localStorage.getItem(key)
+  $('client').value=localStorage.getItem(clientKey)||''
+  if(stored){
+   document.body.classList.add('locked')
+   $('protect').textContent='Разблокировать'
+   state('Данные зашифрованы. Введите ключ, чтобы открыть привычки.')
+   $('status').textContent='Ключ хранится в памяти только до блокировки или перезагрузки.'
+  }else{if(plain)list=JSON.parse(plain);render()}
+ }catch{warn();document.body.classList.add('locked');$('protect').disabled=true}
+}
+function ask(file=null){
+ importing=file
+ $('emptyOption').hidden=!!plain
+ $('emptyStart').checked=!plain
+ $('setup').hidden=!!stored||!!file
+ $('vaultTitle').textContent=file?'Восстановление':stored?'Разблокировка':'Шифрование'
+ $('notice').textContent=file?'Копия будет проверена до замены данных.':stored?'Введите сохранённый ключ.':'Создайте ключ один раз. Если он уже есть, вставьте его ниже. После перезагрузки ключ потребуется снова.'
+ $('accept').textContent=stored||file?'Открыть':'Зашифровать'
+ $('problem').textContent=''
+ $('vault').showModal()
+}
+$('generate').onclick=()=>{$('emptyStart').checked=false;$('secret').textContent=bytes64(crypto.getRandomValues(new Uint8Array(32)));$('pass').value=''}
+$('vault').onclose=()=>{$('secret').textContent='';$('pass').value='';importing=null}
+$('cancelKey').onclick=()=>$('vault').close()
+$('protect').onclick=async()=>{
+ if(!vaultKey)return ask()
+ await pending
+ if(stored&&JSON.stringify(await openData(vaultKey,stored))===JSON.stringify(records))location.reload()
+ else state('Не удалось сохранить изменения. Сделайте резервную копию.')
+}
+$('restore').onclick=()=>$('source').click()
+$('source').onchange=()=>{const f=$('source').files[0];if(f)ask(f);$('source').value=''}
+$('unlock').onsubmit=async e=>{
+ e.preventDefault()
+ if(busy)return
+ busy=true
+ $('accept').disabled=true
+ try{
+  await pending
+  const input=$('pass').value.trim()
+  if($('secret').textContent&&input!==$('secret').textContent)throw Error()
+  const k=await readKey(input)
+  let data=stored?await openData(k,stored):initial(plain?list:[])
+  if(importing){
+   const copy=await openData(k,await importing.text())
+   if(!confirm('Заменить местные привычки копией? После синхронизации изменения попадут на другие устройства.'))return
+   const at=stamp()
+   for(const [id,r] of Object.entries(data)){
+    if(!copy[id])copy[id]={...r,deleted:true}
+    for(const d of Object.keys(r.days))copy[id].days[d]??={done:false,at}
+   }
+   for(const r of Object.values(copy)){r.at=at;for(const v of Object.values(r.days))v.at=at}
+   data=copy
+  }else if(!stored&&!plain&&!$('emptyStart').checked)data=initial(list)
+  const text=await seal(k,data)
+  await openData(k,text)
+  commit(text)
+  records=data;vaultKey=k;revision++
+  $('vault').close()
+  document.body.classList.remove('locked')
+  $('protect').textContent='Заблокировать'
+  $('secureTools').hidden=false
+  $('status').textContent='После перезагрузки понадобится ключ. Храните его отдельно от копий.'
+  state('Зашифровано на устройстве • AES-256-GCM')
+  display()
+  if(token)disconnect()
+ }catch{$('problem').textContent='Проверьте ключ, файл и доступность хранилища. Используйте тот же ключ на всех устройствах.'}
+ finally{busy=false;$('accept').disabled=false}
+}
+$('backup').onclick=async()=>{
+ const name='Ritm-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'
+ try{
+  const data=structuredClone(records)
+  const handle=window.showSaveFilePicker?await showSaveFilePicker({suggestedName:name,id:'ritm-backup'}):null
+  const text=await seal(vaultKey,data)
+  await openData(vaultKey,text)
+  if(handle){
+   const writer=await handle.createWritable()
+   await writer.write(text);await writer.close()
+   await openData(vaultKey,await (await handle.getFile()).text())
+   state('Копия сохранена и проверена • '+name)
+  }else{
+   const a=document.createElement('a')
+   a.download=name;a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.click()
+   setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+   state('Загрузка запрошена. Проверьте файл '+name)
+  }
+ }catch(e){if(e.name!=='AbortError')state('Ошибка резервной копии. Проверьте папку и свободное место.')}
+}
+const scope='https://www.googleapis.com/auth/drive.appdata'
+function disconnect(){
+ token='';expires=0;clearTimeout(timer)
+ $('disconnect').hidden=true;$('connect').textContent='Подключить Google Диск'
+ cloud('Синхронизация остановлена. Данные на Диске сохранены.')
+}
+$('disconnect').onclick=disconnect
+$('connect').onclick=async()=>{
+ if(token&&Date.now()<expires)return sync()
+ const client_id=$('client').value.trim()
+ if(!/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(client_id)){
+  $('client').closest('details').open=true
+  cloud('Введите Client ID по инструкции ниже.');$('client').focus();return
+ }
+ if(location.origin!=='https://devertido.github.io')return cloud('Откройте https://devertido.github.io/MyGameSite/ для подключения Google.')
+ localStorage.setItem(clientKey,client_id)
+ if(!window.google?.accounts?.oauth2){
+  const s=document.createElement('script')
+  s.src='https://accounts.google.com/gsi/client'
+  s.onload=()=>cloud('Google готов. Ещё раз нажмите «Подключить Google Диск» для входа.')
+  s.onerror=()=>cloud('Не удалось загрузить Google. Проверьте подключение.')
+  cloud('Загрузка Google…');document.head.append(s);return
+ }
+ const fail=()=>cloud('Вход не завершён. Проверьте Client ID и разрешение всплывающих окон.')
+ google.accounts.oauth2.initTokenClient({client_id,scope,include_granted_scopes:false,error_callback:fail,callback:r=>{
+  if(!r.access_token||!r.scope?.split(' ').includes(scope))return fail()
+  token=r.access_token;expires=Date.now()+(Number(r.expires_in)-60)*1000
+  $('disconnect').hidden=false;$('connect').textContent='Синхронизировать'
+  sync()
+ }}).requestAccessToken({prompt:'select_account'})
+}
+async function sync(){
+ if(!token||syncing||busy||$('modal').open||$('vault').open)return
+ if(Date.now()>=expires){disconnect();cloud('Сеанс завершён. Подключите Google Диск повторно.');return}
+ syncing=true
+ const session=token
+ cloud('Синхронизация…')
+ const api=async(path,options={})=>{
+  if(session!==token)throw Error()
+  const res=await fetch('https://www.googleapis.com/'+path,{...options,headers:{...options.headers,Authorization:'Bearer '+session},signal:AbortSignal.timeout(30000)})
+  if(res.status===401)disconnect()
+  if(!res.ok||session!==token)throw Error()
+  return res.text()
+ }
+ try{
+  const device=localStorage.getItem('ritm-device')||uid()
+  localStorage.setItem('ritm-device',device)
+  const name='ritm-v1-'+device+'.json'
+  const files=[]
+  let page=''
+  do{
+   const params=new URLSearchParams({spaces:'appDataFolder',q:"trashed = false and name contains 'ritm-v1-'",fields:'nextPageToken,files(id,name)',pageSize:100})
+   if(page)params.set('pageToken',page)
+   const batch=JSON.parse(await api('drive/v3/files?'+params))
+   files.push(...batch.files);page=batch.nextPageToken
+  }while(page)
+  let remote={},mine
+  for(const file of files){
+   const data=await openData(vaultKey,await api('drive/v3/files/'+encodeURIComponent(file.id)+'?alt=media'))
+   remote=merge(remote,data)
+   if(file.name===name)mine=file
+  }
+  await pending
+  if($('modal').open||$('vault').open||busy||session!==token)throw Error()
+  const rev=revision
+  const merged=merge(records,remote)
+  const text=await seal(vaultKey,merged)
+  if(rev!==revision||session!==token||$('modal').open||$('vault').open||busy)throw Error()
+  commit(text);records=merged;display()
+  if(JSON.stringify(merged)!==JSON.stringify(remote)||!files.length){
+   if(mine)await api('upload/drive/v3/files/'+encodeURIComponent(mine.id)+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:text})
+   else{
+    const boundary='ritm'+uid()
+    const part='--'+boundary+'\r\nContent-Type: application/json\r\n\r\n'
+    const body=part+JSON.stringify({name,parents:['appDataFolder']})+'\r\n'+part+text+'\r\n--'+boundary+'--\r\n'
+    await api('upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body})
+   }
+  }
+  cloud(rev===revision?'Синхронизировано • '+new Date().toLocaleTimeString():'Ожидается отправка изменений')
+ }catch{
+  if(session===token)cloud('Синхронизация не подтверждена. Проверьте связь, аккаунт и совпадение ключей. Повторите попытку.')
+ }finally{syncing=false}
+}
+setInterval(()=>{if(!document.hidden)sync()},60000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+window.addEventListener('online',sync)
+window.addEventListener('storage',e=>{if(e.key===boxKey||e.key===key)location.reload()})
