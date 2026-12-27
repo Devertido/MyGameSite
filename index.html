@@ -80,6 +80,10 @@ header{position:relative;padding-top:12px}
 <div class="hint"><b>Индекс массы тела</b><output id="bmi" aria-live="polite"></output><small>ИМТ = вес (кг) / рост² (м²)</small></div>
 <p id="accountInfo" role="status"></p>
 <div class="line"><button type="button" id="clearProfile" class="plain">Очистить</button><button class="primary">Сохранить</button></div>
+<section id="statPanel"><div class="line"><h3>Характеристики D&D</h3><small id="statWeek"></small></div>
+<div id="abilities"></div>
+<details><summary>Как получать +1 каждую неделю</summary><p>Старт — 10, максимум — 20. За 70% плана группы с понедельника по воскресенье вы получаете +1 в следующий понедельник. Каждый повтор считается отдельно. У новых привычек план начинается в день добавления.</p>
+<p>Модификатор растёт на 1 за каждые 2 очка. Бонус на карточке показывает результат прошлой недели. Изменение группы действует с начала текущей недели. Очки считаются по истории активных привычек, поэтому исправление отметок и удаление привычек меняют результат.</p></details></section>
 </form>
 <section id="diary" hidden>
 <h2>Дневник веса</h2><p>Последний замер обновляет вес в профиле. На каждую дату сохраняется один замер.</p>
@@ -264,7 +268,7 @@ header{position:relative;padding-top:12px}
 <g fill="#245e51"><path id="pine" d="M482 44l-14 40h6l-14 29h9l-15 30h56l-15-30h9l-14-29h6z"/><use href="#pine" transform="translate(173 43) scale(.71)"/><use href="#pine" transform="translate(148 58) scale(.6)"/><use href="#pine" transform="translate(326 66) scale(.43)"/></g></svg>
 <div class="copy"><div class="tag" id="dateText"></div><h1 id="headline"></h1><p id="quote"></p></div></section>
 <div id="earned" role="status"></div>
-<div class="grid"><article><div class="line"><h2>Мои привычки</h2><div class="tools"><button class="plain" id="now">Сегодня</button><button class="arrow" id="prev" aria-label="Предыдущая неделя">‹</button><b id="week"></b><button class="arrow" id="next" aria-label="Следующая неделя">›</button></div></div><div class="scroll"><table id="tracker"></table></div><small>Нажмите на название или карандаш для редактирования. Счётчик добавляет одно выполнение, «−» отменяет его.</small></article>
+<div class="grid"><article><div class="line"><h2>Мои привычки</h2><div class="tools"><button class="plain" id="now">Сегодня</button><button class="arrow" id="prev" aria-label="Предыдущая неделя">‹</button><b id="week"></b><button class="arrow" id="next" aria-label="Следующая неделя">›</button></div></div><div id="groupFilters" aria-label="Группы привычек" role="group"></div><div class="scroll"><table id="tracker"></table></div><small>Нажмите на название или карандаш для редактирования. Счётчик добавляет одно выполнение, «−» отменяет его.</small></article>
 <article><h2>Мой прогресс</h2><div class="stats" id="rings"></div><p class="hint" id="tip"></p></article></div>
 <article style="padding-bottom:51px"><div class="line"><h2>Прогресс по месяцам</h2><div class="tools"><button class="arrow" id="back" aria-label="Предыдущий год">‹</button><b id="yearText"></b><button class="arrow" id="forward" aria-label="Следующий год">›</button></div></div><small>Доля выполненных повторов за прошедшие дни, включая сегодня</small><div class="chart" id="chart"></div></article>
 </section>
@@ -366,7 +370,7 @@ body.locked #profileBtn{display:none}
 body.locked main> :not(#lockedPanel),body.locked header #add{display:none}
 </style>
 <dialog id="modal"><form id="form"><div class="line"><h2 id="titleText"></h2><button type="button" class="plain" id="closeBtn" aria-label="Закрыть">✕</button></div><input required maxlength="55" id="habit" placeholder="Название привычки" aria-label="Название привычки"><div class="targetLine"><label for="targetCount">Раз в день</label><div><button type="button" id="less" aria-label="Уменьшить цель">−</button><input type="number" inputmode="numeric" id="targetCount" min="1" max="99" step="1" required value="1"><button type="button" id="more" aria-label="Увеличить цель">+</button></div></div>
-<p id="goalHint">Новая цель действует с сегодняшнего дня.</p><label for="iconGroup">Значок <span id="selectedIcon"></span></label><select id="iconGroup"></select><div id="icons"></div><div class="line"><button type="button" class="plain" style="color:#b34843" id="removeBtn">Удалить</button><button class="primary">Сохранить</button></div></form></dialog>
+<label for="ability">Характеристика D&D</label><select id="ability"><option value="">Авто</option></select><p id="goalHint">Новая цель действует с сегодняшнего дня.</p><label for="iconGroup">Значок <span id="selectedIcon"></span></label><select id="iconGroup"></select><div id="icons"></div><div class="line"><button type="button" class="plain" style="color:#b34843" id="removeBtn">Удалить</button><button class="primary">Сохранить</button></div></form></dialog>
 <style>
 :root,[data-palette=mint]{--page:#f5f7f4;--ink:#203c35;--panel:white;--accent:#196d59;--fill:#25856b;--chart:#52aa90;--soft:#e5f4ed;--edge:#dce7e2;--muted:#526b63}
 [data-palette=sea]{--page:#edf5fa;--ink:#173752;--accent:#176494;--fill:#1b74a9;--chart:#499ecd;--soft:#deeffb;--edge:#cbdfea;--muted:#486781}
@@ -478,7 +482,17 @@ body:not(.locked) #lockedPanel{display:none}
 #privacy summary{color:var(--accent);padding:8px 0}
 #cabinetNav button{padding-inline:8px}
 @media(max-width:500px){
- #cabinetNav{display:grid;grid-template-columns:1fr 1fr}
+ #groupFilters{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
+#groupFilters button{font-size:13px;min-height:36px;padding:6px 9px;border-radius:18px}
+#groupFilters button[aria-pressed=true]{background:var(--fill);color:white}
+#statPanel{margin-top:18px;border-top:1px solid var(--edge);grid-column:1/-1}
+#abilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:12px}
+.statCard{display:grid;align-content:start;gap:6px;padding:12px;border-radius:16px;background:var(--soft);overflow-wrap:anywhere;font-size:14px}
+.statCard strong{font-size:24px}.statCard span,.statCard .gain{font-size:12px}.gain{display:inline-block}
+.statCard progress{width:100%;height:10px;accent-color:var(--fill)}
+#ability{width:100%;min-height:44px}
+@media(max-width:380px){#abilities{grid-template-columns:1fr}}
+#cabinetNav{display:grid;grid-template-columns:1fr 1fr}
  .setting{padding:12px}
  .setting button,.backupActions button{width:100%;min-height:44px}
 }
@@ -547,6 +561,7 @@ function score(a,b){
  return {yes,total,p:total?Math.round(100*yes/total):0}
 }
 function render(){
+ renderAbilities()
  renderJourney()
  renderExtras()
  const monday=day(today,-((today.getDay()+6)%7)),start=day(monday,offset*7)
@@ -575,6 +590,7 @@ function render(){
  if(j){th.innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][j-1]+'<strong>'+d.getDate()+'</strong>';if(+d===+today)th.className='today'}else th.textContent=d
  tr.append(th)})
  list.forEach((h,index)=>{
+ if(abilityFilter!==-1&&trackerAbility(h)!==abilityFilter)return
  const row=table.insertRow(),btn=document.createElement('button')
  btn.className='name';btn.innerHTML='<span class="icon" style="background:'+['#e2f3ff','#fff0de','#e3f5e5','#ffebe5','#efebff'][h.i%5]+'">'+symbols[h.i]+'</span>'
  btn.append(h.name);btn.title='Изменить привычку «'+h.name+'»';btn.setAttribute('aria-label',btn.title)
@@ -624,10 +640,11 @@ $('more').onclick=()=>$('targetCount').stepUp()
 function edit(i){
  editing=i;icon=list[i]?.i??0
  $('targetCount').value=list[i]?goalFor(list[i],iso(today)):1
- $('goalHint').textContent=i==null?'От 1 до 99 выполнений за день.':'Новая цель действует с сегодняшнего дня. Прошлые дни не изменятся.'
+ $('goalHint').textContent=i==null?'От 1 до 99 выполнений за день.':'Новая цель действует с сегодняшнего дня, смена характеристики — с понедельника текущей недели.'
  $('titleText').textContent=i==null?'Новая привычка':'Изменить привычку'
  $('habit').value=list[i]?.name??'';$('removeBtn').hidden=i==null
  $('iconGroup').value=iconGroups.findIndex(([,items])=>items.includes(symbols[icon]))
+ $('ability').value=list[i]?abilityAt(list[i],iso(today)):'';suggestLabel()
  $('selectedIcon').textContent=symbols[icon]
  showIcons()
  $('modal').showModal()
@@ -635,12 +652,16 @@ function edit(i){
 $('form').onsubmit=e=>{
  e.preventDefault();const name=$('habit').value.trim();if(!name)return $('habit').focus()
  const target=$('targetCount').valueAsNumber,date=iso(today)
+ const group=$('ability').value===''?suggestAbility(name):Number($('ability').value)
  if(editing==null){
+  abilityFilter=-1
   if(!$('ideas').hidden)$('mainNav').firstElementChild.click()
-  list.push({name,i:icon,start:date,checks:{},goals:{[date]:target}})
+  list.push({groups:{[date]:group},name,i:icon,start:date,checks:{},goals:{[date]:target}})
   offset=0;selectedDay=null
  }else{
   const h=list[editing]
+  assignAbility(h,group)
+  if(abilityFilter!==-1)abilityFilter=group
   Object.assign(h,{name,i:icon})
   if(goalFor(h,date)!==target)h.goals={...h.goals,[date]:target}
  }
@@ -687,6 +708,7 @@ setInterval(()=>{const d=day(new Date());if(+d!==+today){if(year===today.getFull
 [data-palette=ocean]{--page:#0c182c;--panel:#162742;--ink:#f3f3ff;--fill:#6456ad;--accent:#8bf6de;--chart:#978aff;--edge:#404a79;--soft:#273954;--muted:#c5c9eb}
 [data-palette=jade]{--page:#e1f2ea;--panel:#fafbf4;--ink:#143b34;--fill:#126958;--accent:#105d50;--chart:#bb953b;--edge:#b9d5c5;--soft:#ccebdd;--muted:#476861}
 </style>
+<script src="./abilities.js"></script>
 <script src="./vault.js"></script>
 <script src="./journey.js"></script>
 <script src="./extras.js"></script>

@@ -105,6 +105,7 @@ async function openData(k,text){
    continue
   }
   if(!/^(base[0-4]|[a-f0-9-]{36})$/.test(id)||typeof r.name!=='string'||!symbols[r.i]||!Number.isInteger(r.i)||!validDate(r.start)||typeof r.at!=='string'||!r.days)throw Error()
+  for(const [d,g] of Object.entries(r.groups??{}))if(!validDate(d)||!Number.isInteger(g)||!abilities[g])throw Error()
   for(const [d,n] of Object.entries(r.goals??{}))if(!validDate(d)||!Number.isInteger(n)||n<1||n>99)throw Error()
   for(const [d,v] of Object.entries(r.days)){
    if(!validDate(d)||typeof v.at!=='string'||typeof v.done!=='boolean')throw Error()
@@ -119,7 +120,7 @@ function initial(items){
  items.forEach((h,i)=>{
   const n=defaults.findIndex(x=>x.name===h.name&&x.i===h.i)
   const id=n>=0&&!data['base'+n]?'base'+n:uid()
-  data[id]={name:h.name,i:h.i,start:h.start,goals:h.goals??{},at:'0',pos:i,days:Object.fromEntries(Object.entries(h.checks).map(([d,n])=>[d,{done:!!n,count:Number(n),at:'0'}]))}
+  data[id]={groups:h.groups,name:h.name,i:h.i,start:h.start,goals:h.goals??{},at:'0',pos:i,days:Object.fromEntries(Object.entries(h.checks).map(([d,n])=>[d,{done:!!n,count:Number(n),at:'0'}]))}
  })
  return data
 }
@@ -142,7 +143,7 @@ function merge(a,b){
 }
 function display(){
  list=Object.entries(records).filter(([id,r])=>id!=='profile'&&!r.deleted).sort((a,b)=>a[1].pos-b[1].pos||a[0].localeCompare(b[0])).map(([id,r])=>({
- id,name:r.name,i:r.i,start:r.start,goals:r.goals??{},checks:Object.fromEntries(Object.entries(r.days).filter(([,v])=>v.done).map(([d,v])=>[d,v.count??1]))
+ id,groups:r.groups,name:r.name,i:r.i,start:r.start,goals:r.goals??{},checks:Object.fromEntries(Object.entries(r.days).filter(([,v])=>v.done).map(([d,v])=>[d,v.count??1]))
  }))
  render()
 }
@@ -151,7 +152,7 @@ function capture(){
  for(const h of list){
   h.id??=uid()
   const r=records[h.id]??={start:h.start,days:{},pos:Date.now()}
-  if(h.name!==r.name||h.i!==r.i||JSON.stringify(h.goals??{})!==JSON.stringify(r.goals??{}))Object.assign(r,{name:h.name,i:h.i,goals:h.goals,at})
+  if(JSON.stringify(h.groups)!==JSON.stringify(r.groups)||h.name!==r.name||h.i!==r.i||JSON.stringify(h.goals??{})!==JSON.stringify(r.goals??{}))Object.assign(r,{groups:h.groups,name:h.name,i:h.i,goals:h.goals,at})
   for(const d of new Set([...Object.keys(h.checks),...Object.keys(r.days)])){
    const count=Number(h.checks[d]||0),old=r.days[d]
    if(count!==(old?.count??Number(!!old?.done)))r.days[d]={done:count>0,count,at}

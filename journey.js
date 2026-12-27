@@ -276,7 +276,7 @@ function renderAdvice(){
    btn.textContent='＋ Добавить привычку'
    btn.onclick=()=>{
     edit()
-    $('habit').value=name
+    $('habit').value=name;suggestLabel()
     if(index===16)$('targetCount').value=2
     $('icons').children[index].click()
    }
