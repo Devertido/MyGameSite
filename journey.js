@@ -316,3 +316,68 @@ function renderAdvice(){
  }
  if(!area.children.length)area.textContent='Для этого фильтра нет совпадений. Попробуйте другую группу или вкладку «Все».'
 }
+
+// Local artwork shared by the picker and the full-page background.
+function wallpaperImage(sky,horizon,art){
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" preserveAspectRatio="none"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="'+sky+'"/><stop offset="1" stop-color="'+horizon+'"/></linearGradient></defs><path fill="url(#sky)" d="M0 0H800V450H0Z"/>'+art+'</svg>'
+ return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")'
+}
+const wallChoices=[
+ ['plain','Как в теме',''],
+ ['forest','Хвойный лес',wallpaperImage('#a2d8ce','#fff4c9',`
+ <circle cx="635" cy="150" r="60" fill="#fff5d0"/>
+ <path fill="#8bbcb1" d="M0 220L155 106 287 244 431 160 547 248 746 123 800 162V450H0Z"/>
+ <path fill="#4e9186" d="M0 174Q400 464 800 214V450H0Z"/>
+ <path fill="#22615c" d="M0 319Q180 248 435 373Q652 287 800 303V450H0Z"/>
+ ${Array.from({length:29},(_,i)=>{
+ const x=i*29,h=70+(i*73)%127,y=390+34*Math.sin(i)
+ return '<path fill="#134743" d="M'+x+' '+(y-h)+'l-20 '+h*.58+'h9l-21 '+h*.42+'h64l-21 -'+h*.42+'h9Z"/>'
+ }).join('')}<path fill="#134743" d="M0 348Q410 356 800 340V450H0Z"/>`)],
+ ['dunes','Барханы',wallpaperImage('#eda18c','#ffeec4',`
+ <circle cx="139" cy="177" r="77" fill="#ffedb0"/>
+ <path fill="#f6c077" d="M0 242Q141 171 412 278T800 216V450H0Z"/>
+ <path fill="#db8257" d="M0 312Q420 342 635 194Q745 130 800 149V450H0Z"/>
+ <path fill="#f5ad62" d="M800 149Q608 238 529 450H800Z"/>
+ <path fill="#aa514b" d="M0 279Q337 292 513 450H0Z"/>
+ <path fill="#783d49" d="M800 304Q621 296 254 450H800Z"/>`)],
+ ['cosmos','Звёздная ночь',wallpaperImage('#101638','#805aab',`
+ ${Array.from({length:135},(_,i)=>'<circle fill="#fff" cx="'+(i*137%800)+'" cy="'+(i*i*7+i*13)%421+'" r="'+(i%5*.43+.6)+'"/>').join('')}
+ <g transform="translate(658 174) rotate(-22)"><circle r="72" fill="#c6baff"/><ellipse rx="128" ry="19" fill="none" stroke="#f1c8ed" stroke-width="9"/><path d="M-72 0a72 72 0 0 1 144 0" fill="#c6baff"/></g>
+ <path fill="#393264" d="M0 267L117 187 282 337 443 291 578 372 800 269V450H0Z"/>
+ <path fill="#141d41" d="M0 303L181 370 235 347 459 421 800 317V450H0Z"/>`)],
+ ['surf','Морская волна',wallpaperImage('#78c8e1','#fff4d5',`
+ <circle cx="190" cy="166" r="56" fill="#fff1bb"/>
+ ${['#6ec4ce','#b5efed','#379ab9','#22779c','#185271'].map((color,i)=>'<path fill="'+color+'" d="M0 '+(213+i*43)+'q100 '+(i%2?95:-93)+' 200 0t200 0t200 0t200 0V450H0Z"/>').join('')}`)],
+ ['petals','Сакура',wallpaperImage('#e4d6f6','#ffe5de',`
+ <path fill="none" stroke="#674160" stroke-width="12" d="M-10 387Q47 209 325 131M110 224Q168 128 155 49M813 224Q651 251 547 396"/>
+ ${Array.from({length:28},(_,i)=>{
+ const x=i<18?30+(i*73)%278:554+(i*93)%258,y=(i<18?266-x*.55:350-(x-554)*.48)+i*43%126-63
+ return '<g transform="translate('+x+' '+y+') scale('+(0.45+(i%6)*.2)+')">'+[0,72,144,216,288].map(a=>'<ellipse cy="-16" rx="13" ry="18" transform="rotate('+a+')" fill="'+(i%2?'#fffbf6':'#f7acca')+'"/>').join('')+'<circle r="6" fill="#c44b78"/></g>'
+ }).join('')}`)]
+]
+function setWallpaper(id){
+ const [key,,image]=wallChoices.find(w=>w[0]===id)||wallChoices[0]
+ const root=document.documentElement
+ if(image){
+  root.style.setProperty('--wall-image',image)
+  root.dataset.wall=key
+ }else{
+  root.style.removeProperty('--wall-image')
+  delete root.dataset.wall
+ }
+ for(const b of $('wallpapers').children)b.setAttribute('aria-pressed',b.dataset.wall===key)
+}
+for(const [id,label,image] of wallChoices){
+ const b=document.createElement('button')
+ b.type='button'
+ b.dataset.wall=id
+ b.innerHTML='<span></span><b></b>'
+ b.lastChild.textContent=label
+ b.firstChild.style.backgroundImage=image
+ b.onclick=()=>{
+  setWallpaper(id)
+  try{localStorage.setItem('ritm-wall',id)}catch{warn()}
+ }
+ $('wallpapers').append(b)
+}
+try{setWallpaper(localStorage.getItem('ritm-wall'))}catch{setWallpaper('plain')}

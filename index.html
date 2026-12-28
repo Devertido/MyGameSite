@@ -129,9 +129,12 @@ header{position:relative;padding-top:12px}
 
 </section>
 <section id="appearance" hidden>
-<h2>Оформление</h2>
+<h2>Цветовая тема</h2>
 <p>Выберите тему для этого устройства. Пейзажи открываются за достижения.</p>
 <div id="palettes"></div>
+<h2 id="wallTitle">Фон страницы</h2>
+<p>Нажмите на миниатюру, чтобы сменить фон на этом устройстве. Цвета интерфейса и пейзаж цитаты сохранятся.</p>
+<div id="wallpapers" role="group" aria-labelledby="wallTitle"></div>
 </section>
 <section id="privacy" hidden>
 <div class="setting">
@@ -411,6 +414,18 @@ body{background:var(--page);color:var(--ink)}
 #account>.line{position:sticky;top:0;background:var(--panel);padding:12px 0;z-index:1}
 #badges,#palettes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #palettes button{display:flex;align-items:center;gap:10px;background:var(--page);color:var(--ink);min-height:62px;border:2px solid var(--edge);font-weight:600}
+#wallTitle{margin:22px 0 6px}
+#wallpapers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px;padding-bottom:12px}
+#wallpapers button{padding:4px;border:2px solid var(--edge);background:var(--panel);color:var(--ink);font-weight:600;text-align:left;font-size:14px}
+#wallpapers button[aria-pressed=true]{border-color:var(--accent)}
+#wallpapers b{display:block;padding:8px 5px}
+#wallpapers [aria-pressed=true] b:after{content:"✓";float:right;color:var(--accent)}
+#wallpapers span{display:block;aspect-ratio:1.85;border-radius:9px;background:var(--page) center/100% 100% no-repeat}
+@media(max-width:480px){#wallpapers{grid-template-columns:repeat(2,minmax(0,1fr))}#wallpapers button{font-size:12px}}
+:root[data-wall] body{isolation:isolate}
+:root[data-wall] body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(var(--page),transparent 38%),var(--wall-image) center/100% 100% no-repeat;opacity:.82}
+:root[data-wall] #syncStatus{background:var(--page);padding:4px 7px;border-radius:9px}
+@media(max-width:680px){:root[data-wall] body:before{background-size:100% 100%,auto 100%;background-position:center,14% center}}
 #palettes button:before{content:"";width:24px;height:24px;flex:none;border-radius:50%;background:linear-gradient(135deg,var(--accent) 50%,var(--chart) 50%)}
 #palettes [aria-pressed=true]{border-color:var(--accent)}
 #palettes [aria-pressed=true]:after{content:"✓";margin-left:auto}
