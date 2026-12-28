@@ -135,6 +135,15 @@ header{position:relative;padding-top:12px}
 <h2 id="wallTitle">Фон страницы</h2>
 <p>Нажмите на миниатюру, чтобы сменить фон на этом устройстве. Цвета интерфейса и пейзаж цитаты сохранятся.</p>
 <div id="wallpapers" role="group" aria-labelledby="wallTitle"></div>
+<div id="glassControls">
+<div class="line"><h3>Прозрачность</h3><button type="button" id="resetGlass" class="plain">Сбросить</button></div>
+<div id="glassPreview" aria-hidden="true"><b>Пример карточки</b></div>
+<label for="cardFade">Карточки <output id="cardFadeValue" for="cardFade"></output></label>
+<input type="range" id="cardFade" min="0" max="50" value="0">
+<label for="wallFade">Фоновое изображение <output id="wallFadeValue" for="wallFade"></output></label>
+<input type="range" id="wallFade" min="0" max="100" value="18">
+<small id="wallHint">Для настройки изображения выберите фон выше.</small>
+</div>
 </section>
 <section id="privacy" hidden>
 <div class="setting">
@@ -414,6 +423,14 @@ body{background:var(--page);color:var(--ink)}
 #account>.line{position:sticky;top:0;background:var(--panel);padding:12px 0;z-index:1}
 #badges,#palettes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #palettes button{display:flex;align-items:center;gap:10px;background:var(--page);color:var(--ink);min-height:62px;border:2px solid var(--edge);font-weight:600}
+#glassControls{border-top:1px solid var(--edge);padding-bottom:12px}
+#glassControls label{display:flex;justify-content:space-between;gap:5px;margin:12px 0 0;font-size:14px}
+#glassControls output{font-weight:700;color:var(--accent)}
+#glassControls input[type=range]{display:block;width:100%;height:44px;margin:0;padding:0;accent-color:var(--fill);background:transparent;border:0}
+#glassPreview{position:relative;isolation:isolate;background:var(--page);padding:22px 12%;border-radius:16px;overflow:hidden}
+#glassPreview:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--wall-image,none) center/100% 100%;opacity:var(--wall-alpha,.82)}
+#glassPreview b{display:block;text-align:center;padding:20px 4px;border:1px solid var(--edge);border-radius:12px;background:var(--panel)}
+#home article,#home #characterBar,main #ideas,#glassPreview b{background-color:color-mix(in srgb,var(--panel) var(--card-opacity,100%),transparent)}
 #wallTitle{margin:22px 0 6px}
 #wallpapers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px;padding-bottom:12px}
 #wallpapers button{padding:4px;border:2px solid var(--edge);background:var(--panel);color:var(--ink);font-weight:600;text-align:left;font-size:14px}
@@ -423,7 +440,7 @@ body{background:var(--page);color:var(--ink)}
 #wallpapers span{display:block;aspect-ratio:1.85;border-radius:9px;background:var(--page) center/100% 100% no-repeat}
 @media(max-width:480px){#wallpapers{grid-template-columns:repeat(2,minmax(0,1fr))}#wallpapers button{font-size:12px}}
 :root[data-wall] body{isolation:isolate}
-:root[data-wall] body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(var(--page),transparent 38%),var(--wall-image) center/100% 100% no-repeat;opacity:.82}
+:root[data-wall] body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(var(--page),transparent 38%),var(--wall-image) center/100% 100% no-repeat;opacity:var(--wall-alpha,.82)}
 :root[data-wall] #syncStatus{background:var(--page);padding:4px 7px;border-radius:9px}
 @media(max-width:680px){:root[data-wall] body:before{background-size:100% 100%,auto 100%;background-position:center,14% center}}
 #palettes button:before{content:"";width:24px;height:24px;flex:none;border-radius:50%;background:linear-gradient(135deg,var(--accent) 50%,var(--chart) 50%)}

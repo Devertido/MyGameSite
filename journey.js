@@ -365,6 +365,8 @@ function setWallpaper(id){
   root.style.removeProperty('--wall-image')
   delete root.dataset.wall
  }
+ $('wallFade').disabled=!image
+ $('wallHint').hidden=!!image
  for(const b of $('wallpapers').children)b.setAttribute('aria-pressed',b.dataset.wall===key)
 }
 for(const [id,label,image] of wallChoices){
@@ -381,3 +383,29 @@ for(const [id,label,image] of wallChoices){
  $('wallpapers').append(b)
 }
 try{setWallpaper(localStorage.getItem('ritm-wall'))}catch{setWallpaper('plain')}
+
+function applyTransparency(save=false){
+ const root=document.documentElement.style
+ for(const id of ['cardFade','wallFade']){
+  const slider=$(id)
+  $(id+'Value').textContent=slider.value+'%'
+  slider.setAttribute('aria-valuetext',slider.value+'%')
+  if(save)try{localStorage.setItem('ritm-'+id,slider.value)}catch{warn()}
+ }
+ root.setProperty('--card-opacity',(100-$('cardFade').valueAsNumber)+'%')
+ root.setProperty('--wall-alpha',String((100-$('wallFade').valueAsNumber)/100))
+}
+for(const id of ['cardFade','wallFade']){
+ const slider=$(id)
+ try{
+  const value=localStorage.getItem('ritm-'+id)
+  if(value!==null&&/^\d+$/.test(value))slider.value=value
+ }catch{}
+ slider.oninput=()=>applyTransparency()
+ slider.onchange=()=>applyTransparency(true)
+}
+$('resetGlass').onclick=()=>{
+ for(const id of ['cardFade','wallFade'])$(id).value=$(id).defaultValue
+ applyTransparency(true)
+}
+applyTransparency()
