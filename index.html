@@ -529,6 +529,18 @@ body:not(.locked) #lockedPanel{display:none}
  #tracker .statTag{font-size:10px;width:29px}
 }
 @media(max-width:390px){#tracker .name:after{display:none}}
+[data-stat="0"]{--tone:#ae3238;--tint:#ffe4e4;--dot:#e65a5d}
+[data-stat="1"]{--tone:#116744;--tint:#d9f6e4;--dot:#29ad70}
+[data-stat="2"]{--tone:#2059ae;--tint:#e0edff;--dot:#508df3}
+[data-stat="3"]{--tone:#7041ac;--tint:#efe5ff;--dot:#a078e8}
+[data-stat="4"]{--tone:#a3266c;--tint:#ffe1f1;--dot:#e655a0}
+[data-stat="5"]{--tone:#914900;--tint:#ffedcc;--dot:#e49824}
+#tracker .statTag[data-stat],#groupFilters button[data-stat]{background:var(--tint);color:var(--tone);border-color:transparent}
+#groupFilters button[data-stat][aria-pressed=true]{background:var(--tone);color:white}
+.statCard[data-stat],.weekTarget[data-stat]{border-inline-start:4px solid var(--dot)}
+.weekTarget[data-stat] i span{background:var(--dot)}
+.statCard[data-stat] progress{accent-color:var(--dot)}
+#statRadar circle[data-stat]{fill:var(--dot)}
 #groupFilters{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
 #groupFilters button{font-size:13px;min-height:36px;padding:6px 9px;border-radius:18px}
 #groupFilters button[aria-pressed=true]{background:var(--fill);color:white}
@@ -636,12 +648,13 @@ function render(){
  const th=document.createElement('th')
  if(j){th.innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][j-1]+'<strong>'+d.getDate()+'</strong>';if(+d===+today)th.className='today'}else th.textContent=d
  tr.append(th)})
- list.forEach((h,index)=>{
- if(abilityFilter!==-1&&trackerAbility(h)!==abilityFilter)return
+ const rows=list.map((h,index)=>({h,index,stat:trackerAbility(h)}))
+ rows.sort((a,b)=>a.stat-b.stat).forEach(({h,index,stat})=>{
+ if(abilityFilter!==-1&&stat!==abilityFilter)return
  const row=table.insertRow(),btn=document.createElement('button')
  btn.className='name';btn.innerHTML='<span class="icon" style="background:'+['#e2f3ff','#fff0de','#e3f5e5','#ffebe5','#efebff'][h.i%5]+'">'+symbols[h.i]+'</span>'
- const stat=trackerAbility(h),tag=document.createElement('span')
- tag.className='statTag'
+ const tag=document.createElement('span')
+ tag.className='statTag';tag.dataset.stat=stat
  tag.textContent=abilityLabels[stat]
  tag.title=abilities[stat][0]
  btn.prepend(tag)

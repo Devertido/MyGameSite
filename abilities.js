@@ -62,7 +62,7 @@ function renderAbilities(){
  drawRadar(stats)
  $('abilities').replaceChildren(...stats.map((r,i)=>{
   const [name,icon,hint]=abilities[i],card=document.createElement('div')
-  card.className='statCard'
+  card.className='statCard';card.dataset.stat=i
   const modifier=Math.floor((r.value-10)/2)
   card.innerHTML='<b>'+icon+' '+name+'</b><div><strong>'+r.value+'</strong> <small>мод. +'+modifier+'</small>'+(r.gain?' <b class="gain">+1 за неделю</b>':'')+'</div><progress max="'+(r.total||1)+'" value="'+r.yes+'" aria-label="'+name+'"></progress><small>'+(r.total?r.yes+' из '+r.total+' · '+(r.value===20?'Максимум':r.won?'Цель достигнута':'До +1 ещё '+(Math.ceil(r.total*7/10)-r.yes)):'Нет привычек')+'</small><span></span>'
   card.lastChild.textContent=r.names.join(' · ')||hint
@@ -73,6 +73,7 @@ function renderAbilities(){
  if(!counts[abilityFilter])abilityFilter=-1
  $('groupFilters').replaceChildren(...[-1,...counts.keys()].filter(i=>i===-1||counts[i]).map(i=>{
   const btn=document.createElement('button')
+  if(i>=0)btn.dataset.stat=i
   btn.textContent=i===-1?'Все · '+list.length:abilities[i][1]+' '+abilities[i][0]+' · '+counts[i]
   btn.setAttribute('aria-pressed',i===abilityFilter)
   btn.onclick=()=>{abilityFilter=i;render()}
@@ -97,7 +98,7 @@ function drawRadar(stats){
  const shape='<polygon points="'+polygon(stats.map(r=>r.value))+'" fill="var(--accent)" fill-opacity=".21" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>'
  const labels=stats.map((r,i)=>{
   const [x,y]=point(i,r.value*5),[tx,ty]=point(i,132)
-  return '<circle cx="'+x+'" cy="'+y+'" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/><text x="'+tx+'" y="'+(ty+5)+'">'+abilityLabels[i]+' '+r.value+'</text>'
+  return '<circle data-stat="'+i+'" cx="'+x+'" cy="'+y+'" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/><text x="'+tx+'" y="'+(ty+5)+'">'+abilityLabels[i]+' '+r.value+'</text>'
  }).join('')
  svg.innerHTML=grid+axes+shape+labels
  svg.setAttribute('aria-label',stats.map((r,i)=>abilities[i][0]+' '+r.value+' из 20').join(', '))
@@ -106,6 +107,7 @@ function drawRadar(stats){
   const row=document.createElement('div')
   const goal=Math.ceil(r.total*7/10),left=Math.max(0,goal-r.yes)
   const status=r.value===20?'Максимум':!goal?'Нет привычек':!left?'✓ Условие +1 выполнено':'Ещё '+left+' до +1'
+  row.dataset.stat=i
   row.className='weekTarget'+(r.won?' ready':'')
   row.innerHTML='<b>'+abilities[i][0]+'<span>'+r.value+'</span></b><i aria-hidden="true"><span style="width:'+(goal?Math.min(100,100*r.yes/goal):0)+'%"></span></i><small>'+(goal&&left&&r.value<20?r.yes+' из '+goal+' · ':'')+status+'</small>'
   return row
