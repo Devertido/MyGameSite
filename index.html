@@ -684,7 +684,7 @@ function render(){
  if(j){th.innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][j-1]+'<strong>'+d.getDate()+'</strong>';if(+d===+today)th.className='today'}else th.textContent=d
  tr.append(th)})
  const rows=list.map((h,index)=>({h,index,stat:trackerAbility(h)}))
- rows.sort((a,b)=>a.stat-b.stat).forEach(({h,index,stat})=>{
+ rows.sort((a,b)=>trackerOrder.indexOf(a.stat)-trackerOrder.indexOf(b.stat)).forEach(({h,index,stat})=>{
  if(abilityFilter!==-1&&stat!==abilityFilter)return
  const row=table.insertRow(),btn=document.createElement('button')
  btn.className='name';btn.innerHTML='<span class="icon" style="background:'+['#e2f3ff','#fff0de','#e3f5e5','#ffebe5','#efebff'][h.i%5]+'">'+symbols[h.i]+'</span>'

@@ -50,6 +50,8 @@ function abilityScores(){
  }
  return current.map((r,i)=>({...r,value:values[i]}))
 }
+// Порядок отображения независим от сохранённых идентификаторов характеристик.
+const trackerOrder=[0,1,5,3,2,4]
 let abilityFilter=-1
 function trackerAbility(h){
  const end=iso(day(mondayOf(today),offset*7+6))
@@ -71,7 +73,7 @@ function renderAbilities(){
  const counts=abilities.map(()=>0)
  for(const h of list)counts[trackerAbility(h)]++
  if(!counts[abilityFilter])abilityFilter=-1
- $('groupFilters').replaceChildren(...[-1,...counts.keys()].filter(i=>i===-1||counts[i]).map(i=>{
+ $('groupFilters').replaceChildren(...[-1,...trackerOrder].filter(i=>i===-1||counts[i]).map(i=>{
   const btn=document.createElement('button')
   if(i>=0)btn.dataset.stat=i
   btn.textContent=i===-1?'Все · '+list.length:abilities[i][1]+' '+abilities[i][0]+' · '+counts[i]
