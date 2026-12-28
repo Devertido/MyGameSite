@@ -289,7 +289,7 @@ header{position:relative;padding-top:12px}
 <h2>Рекомендации</h2>
 <p>Сначала показаны советы, подходящие по названию к вашим привычкам. Подбор выполняется на устройстве.</p>
 <div id="ideaTabs" class="tabs"><button aria-pressed="true" id="allIdeas">Все</button><button aria-pressed="false" id="myIdeas">Мои привычки</button></div>
-<div id="advice"></div>
+<div id="ideaGroups" role="group" aria-label="Характеристика"></div><div id="advice"></div>
 </article>
 <article id="lockedPanel">
 <h2>Ритм заблокирован</h2>
@@ -541,7 +541,10 @@ body:not(.locked) #lockedPanel{display:none}
 .weekTarget[data-stat] i span{background:var(--dot)}
 .statCard[data-stat] progress{accent-color:var(--dot)}
 #statRadar circle[data-stat]{fill:var(--dot)}
-#groupFilters{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
+#ideaGroups button,.idea small[data-stat]{padding:6px 10px;font-size:14px;border-radius:15px;align-self:flex-start;justify-self:start}
+#ideaGroups button[data-stat],.idea small[data-stat]{background:var(--tint);color:var(--tone);border-color:transparent}
+#ideaGroups button[aria-pressed=true]{background:var(--tone,var(--fill));color:white}
+#ideaGroups,#groupFilters{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
 #groupFilters button{font-size:13px;min-height:36px;padding:6px 9px;border-radius:18px}
 #groupFilters button[aria-pressed=true]{background:var(--fill);color:white}
 #statPanel{margin-top:18px;border-top:1px solid var(--edge);grid-column:1/-1}
