@@ -14,6 +14,10 @@ test('all starter combinations are legal and distinct',()=>{
   assert.equal([...h.base].sort((a,b)=>a-b).join(','),'8,10,12,13,14,15')
  }
  const scores=[12,11,20,15,14,18].map(value=>({value}))
+ for(const race of R.races.keys())for(const job of R.classes.keys()){
+  const saved={...R.preset(job,race),base:Array(6).fill(3)}
+  assert.equal(R.sheet(saved,scores).values.join(','),'12,11,18,20,15,14')
+ }
  const human=R.preset()
  const result=R.sheet(human,scores)
  assert.equal(result.values.join(','),'12,11,18,20,15,14')
@@ -22,8 +26,8 @@ test('all starter combinations are legal and distinct',()=>{
  assert.equal(result.hp,14)
  scores[0].value=13
  assert.equal(R.sheet(human,scores).speed,30)
- assert.equal(R.sheet(R.preset(0,2)).hp,14)
- assert.equal(R.sheet(R.preset(1,1)).speed,35)
+ assert.equal(R.sheet(R.preset(0,2),scores).hp,15)
+ assert.equal(R.sheet(R.preset(1,1),scores).speed,35)
 })
 test('all walkable hexes reachable and columns blocked',()=>{
  assert.equal(F.tiles.size,271)

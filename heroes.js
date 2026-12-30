@@ -3,10 +3,10 @@ const Realm=(()=>{
  // Sheet order is STR, DEX, CON, INT, WIS, CHA. IDs in the habit tracker differ.
  const stats=['Сила','Ловкость','Телосложение','Интеллект','Мудрость','Харизма']
  const races=[
-  {name:'Человек',id:'human',cost:0,plus:[0,0,0,0,0,0],info:'Общий язык и ещё один язык на выбор.'},
-  {name:'Лесной эльф',id:'wood-elf',cost:30,plus:[0,2,0,0,1,0],info:'Тёмное зрение, Внимательность, транс, наследие фей, маскировка в природе, эльфийское оружие.'},
-  {name:'Холмовой дварф',id:'hill-dwarf',cost:40,plus:[0,0,2,0,1,0],info:'Тёмное зрение, стойкость к яду, знание камня, кузнечные инструменты, дварфийское оружие. +1 ОЗ за уровень.'},
-  {name:'Полуорк',id:'half-orc',cost:50,plus:[2,0,1,0,0,0],info:'Тёмное зрение, Запугивание, непреклонная стойкость и свирепые атаки.'}
+  {name:'Человек',id:'human',cost:0,info:'Общий язык и ещё один язык на выбор.'},
+  {name:'Лесной эльф',id:'wood-elf',cost:30,info:'Тёмное зрение, Внимательность, транс, наследие фей, маскировка в природе, эльфийское оружие.'},
+  {name:'Холмовой дварф',id:'hill-dwarf',cost:40,info:'Тёмное зрение, стойкость к яду, знание камня, кузнечные инструменты, дварфийское оружие. +1 ОЗ за уровень.'},
+  {name:'Полуорк',id:'half-orc',cost:50,info:'Тёмное зрение, Запугивание, непреклонная стойкость и свирепые атаки.'}
  ]
  const classes=[
   {name:'Воин',hp:10,standard:[15,13,14,8,12,10],saves:[0,2],skills:[0,1,2,4,6,7,9,10],features:'Второе дыхание. Боевой стиль — оборона (+1 КД в доспехах).',gear:'Кольчуга, щит, длинный меч, два ручных топора, набор путешественника.'},
@@ -27,8 +27,8 @@ const Realm=(()=>{
  const mod=n=>Math.floor((n-10)/2)
  const signed=n=>n<0?String(n):'+'+n
  function sheet(h,scores){
-  // Human scores already include all weekly gains. Keep old base arrays for save compatibility.
-  const values=h.race===0?[0,1,5,2,3,4].map(i=>scores[i].value):h.base.map((v,i)=>v+races[h.race].plus[i])
+  // All races share tracker scores in D&D order. Keep old base arrays for save compatibility.
+  const values=[0,1,5,2,3,4].map(i=>scores[i].value)
   const mods=values.map(mod)
   const hp=classes[h.job].hp+mods[2]+Number(h.race===2)
   const ac=[19,11+mods[1],10+mods[1],18][h.job]
@@ -68,5 +68,5 @@ const Realm=(()=>{
  function roll(){
   return Array.from({length:6},()=>Array.from({length:4},()=>Math.floor(Math.random()*6)+1).sort((a,b)=>b-a))
  }
- return {stats,races,classes,skills,skillStats,backgrounds,alignments,languages,mod,signed,sheet,fixed,skillCount,options,tongues,extraLanguages,valid,preset,fill,roll}
+ return {stats,races,classes,skills,skillStats,backgrounds,alignments,languages,mod,signed,sheet,fixed,skillCount,options,tongues,extraLanguages,valid,preset,fill}
 })()
