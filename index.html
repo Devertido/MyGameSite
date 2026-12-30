@@ -284,7 +284,7 @@ header{position:relative;padding-top:12px}
 <div id="characterBar">
 <button type="button" id="heroStats" title="Открыть достижения"><span id="heroFace"></span><span><b id="heroRank"></b><small id="heroLevel"></small></span></button>
 <div id="heroXP"><div><b id="heroTotal"></b><small id="heroNext"></small></div><progress id="heroMeter" aria-label="Опыт текущего уровня"></progress></div>
-<button type="button" id="heroShop" title="Открыть магазин"><span aria-hidden="true">🪙</span><span><small>Монеты</small><b id="heroGold"></b></span></button>
+<button type="button" id="heroShop" title="Открыть магазин"><span aria-hidden="true"><svg width="26" height="26" viewBox="0 0 26 26" fill="none"><circle cx="13" cy="13" r="12" fill="#f3b533" stroke="#b97b1a"/><circle cx="13" cy="13" r="9" stroke="#fff0ad" stroke-width="2"/><path d="M13 6L18 13 13 20 8 13Z" fill="#fff5c6"/><path d="M13 6L18 13 13 20Z" fill="#c5841d"/></svg></span><span><small>Монеты</small><b id="heroGold"></b></span></button>
 </div>
 <div class="grid"><article><div class="line"><h2>Мои привычки</h2><div class="tools"><button class="plain" id="now">Сегодня</button><button class="arrow" id="prev" aria-label="Предыдущая неделя">‹</button><b id="week"></b><button class="arrow" id="next" aria-label="Следующая неделя">›</button></div></div><div id="groupFilters" aria-label="Группы привычек" role="group"></div><div class="scroll"><table id="tracker"></table></div><small>Нажмите на название или карандаш для редактирования. Счётчик добавляет одно выполнение, «−» отменяет его.</small></article>
 <article><h2>Мой прогресс</h2><div class="stats" id="rings"></div><p class="hint" id="tip"></p></article></div>
@@ -658,8 +658,7 @@ body:not(.locked) #lockedPanel{display:none}
 #privacy ol{padding-left:20px}
 #privacy summary{color:var(--accent);padding:8px 0}
 #cabinetNav button{padding-inline:8px}
-@media(max-width:500px){
- .name .statTag{flex:none;font-size:11px;letter-spacing:.03em;color:var(--accent);background:var(--soft);border-radius:6px;padding:5px 0;text-align:center;width:34px}
+.name .statTag{flex:none;font-size:11px;letter-spacing:.03em;color:var(--accent);background:var(--soft);border-radius:6px;padding:5px 0;text-align:center;width:34px}
 #tracker .name{gap:7px}
 #radarPanel{margin-bottom:20px}
 #radarPanel .line{flex-wrap:wrap;gap:6px}
@@ -718,6 +717,7 @@ body:not(.locked) #lockedPanel{display:none}
 .statCard progress{width:100%;height:10px;accent-color:var(--fill)}
 #ability{width:100%;min-height:44px}
 @media(max-width:380px){#abilities{grid-template-columns:1fr}}
+@media(max-width:500px){
 #cabinetNav{display:grid;grid-template-columns:1fr 1fr}
  .setting{padding:12px}
  .setting button,.backupActions button{width:100%;min-height:44px}
@@ -860,7 +860,7 @@ function render(){
  b.title+=checked?' · Цель выполнена':' · Добавить выполнение'
  controls.append(b,subtract);td.append(controls)})
  })
- $('rings').innerHTML=[current,score(monday,today)].map(({yes,total,p},i)=>`<div><div class="ring" style="background:conic-gradient(${i?'#eea965':'var(--fill)'} ${p}%,var(--edge) 0)"><b>${p}%</b></div><b>${i?'Эта неделя':'Сегодня'}</b><small>${yes} из ${total}</small></div>`).join('')
+ $('rings').innerHTML=[current,score(monday,today)].map(({yes,total,p},i)=>`<div><div class="ring" style="background:conic-gradient(${i?'var(--week,#eea965)':'var(--daily,var(--fill))'} ${p}%,var(--edge) 0)"><b>${p}%</b></div><b>${i?'Эта неделя':'Сегодня'}</b><small>${yes} из ${total}</small></div>`).join('')
  $('tip').textContent=!list.length?'Добавьте первую привычку, чтобы начать.':left?'Сегодня осталось выполнить '+left+' из '+current.total+'. Отмечайте сделанное в таблице.':'Отличная работа! Сегодня вы выполнили весь план.'
  $('yearText').textContent=year;$('forward').disabled=year>=today.getFullYear()
  $('chart').innerHTML=[0,50,100].map(v=>`<span class="axis" style="bottom:${v}%">${v}%</span>`).join('')+
@@ -944,6 +944,8 @@ setInterval(()=>{const d=day(new Date());if(+d!==+today){if(year===today.getFull
 </style>
 <script src="./abilities.js"></script>
 <script src="./vault.js"></script>
+<link rel="stylesheet" href="./themes.css">
+<script src="./theme-art.js"></script>
 <script src="./journey.js"></script>
 <script src="./extras.js"></script>
 <script src="./dungeon.js"></script>

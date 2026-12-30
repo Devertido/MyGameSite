@@ -60,10 +60,11 @@ function updateQuote(){
  document.querySelectorAll('.daily span').forEach(s=>s.textContent=line)
 }
 updateQuote()
-const palettes={mint:'Стандартная',war:'Warcraft',space:'Mass Effect',kung:'Кунг-фу',yoga:'Йога',sea:'Море',berry:'Сирень',sand:'Терракота',night:'Ночь'}
+const palettes={mint:'Стандартная',alpine:'Лавандовые Альпы',mono:'Монохром',astral:'Астрал',war:'Warcraft',space:'Mass Effect',kung:'Кунг-фу',yoga:'Йога',sea:'Море',berry:'Сирень',sand:'Терракота',night:'Ночь'}
 const landscapeArt=document.querySelector('.hero svg')
 const originalArt=landscapeArt.innerHTML
 const art={
+ ...themeScenes,
  war:'<circle cx="381" cy="71" r="62" fill="#eac381"/><path fill="#8e7564" d="M30 170 201 81 245 110 333 43 415 131 512 52 550 83V170"/><path fill="#504044" d="M200 170 313 118H362V75H357L377 38 396 75H391V95H410V53H405L427 9 449 53H444V95H461V72H456L475 35 495 72H489V128L550 100V170"/><path fill="#efbd68" d="M423 62h7v20h-7zM373 83h6v15h-6zM473 81h6v15h-6zM427 10V0l30 5z"/><path fill="#302934" d="M110 170Q243 120 400 141T550 118V170"/>',
  space:'<defs><linearGradient id="orb" x2=".8" y2="1"><stop stop-color="#b7f4ff"/><stop offset=".5" stop-color="#3984c5"/><stop offset="1" stop-color="#152044"/></linearGradient></defs><circle cx="380" cy="75" r="68" fill="url(#orb)"/><ellipse cx="380" cy="75" rx="135" ry="17" fill="none" stroke="#9defff" stroke-width="4" transform="rotate(-19 380 75)"/><path d="M128 170Q350 130 550 105V170" fill="#102741"/><path d="M436 89l70-31-24 29 16 10z" fill="#fbfcff"/><path stroke="#66dfff" stroke-width="3" d="M496 81l54-8M501 88l42 1"/><g fill="white"><circle cx="283" cy="19" r="2"/><circle cx="207" cy="99" r="2"/><circle cx="484" cy="18" r="2"/><circle cx="533" cy="41" r="3"/></g>',
  kung:'<circle cx="345" cy="78" r="58" fill="#da6041"/><path fill="#958876" d="M0 170 248 90 312 129 442 56 550 97V170"/><path fill="#403e37" d="M131 170Q300 107 550 137V170M429 140V92h48v48zM453 9Q441 40 404 44Q453 56 502 44Q466 39 453 9M453 42Q428 76 389 75Q451 91 517 75Q473 72 453 42M453 70Q422 102 376 101Q453 122 530 101Q484 103 453 70"/><path stroke="#403e37" stroke-width="9" d="M441 45v54m24 0V45"/>',
@@ -71,6 +72,7 @@ const art={
 }
 function applyPalette(id){
  document.documentElement.dataset.palette=id
+ landscapeArt.setAttribute('preserveAspectRatio',id==='alpine'?'none':themeScenes[id]?'xMidYMid meet':'xMaxYMax meet')
  landscapeArt.innerHTML=art[id]||originalArt
  for(const b of $('palettes').children)b.setAttribute('aria-pressed',b.dataset.palette===id)
 }
