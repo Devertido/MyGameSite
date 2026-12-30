@@ -257,6 +257,7 @@ header{position:relative;padding-top:12px}
 <div id="menuBar">
 <nav class="tabs" id="mainNav" aria-label="Разделы">
 <button aria-controls="home" aria-pressed="true">Главная</button>
+<button aria-controls="crypt" aria-pressed="false">Приключения</button>
 <button aria-controls="ideas" aria-pressed="false">Рекомендации</button>
 </nav>
 <div id="syncBar">
@@ -297,6 +298,137 @@ header{position:relative;padding-top:12px}
 </div></article>
 <article style="padding-bottom:51px"><div class="line"><h2>Прогресс по месяцам</h2><div class="tools"><button class="arrow" id="back" aria-label="Предыдущий год">‹</button><b id="yearText"></b><button class="arrow" id="forward" aria-label="Следующий год">›</button></div></div><small>Доля выполненных повторов за прошедшие дни, включая сегодня</small><div class="chart" id="chart"></div></article>
 </section>
+<section id="crypt" hidden aria-label="Приключения">
+ <div class="crTop"><div><small id="crChapter">ПРИКЛЮЧЕНИЯ</small><h2>Склеп угасших огней</h2></div>
+ <div class="crTools"><button id="crRules" aria-label="Правила игры">Правила</button><button id="crNew">Новый поход</button></div></div>
+ <div class="crGrid">
+  <div class="crField">
+   <div class="crHud"><b id="crWho"></b><span id="crArmor"></span><span id="crSteps"></span></div>
+   <div class="crLife"><i id="crLifeBar"></i><strong id="crHP"></strong></div>
+   <canvas id="crMap" width="352" height="288" tabindex="0" aria-label="Подземелье. Нажмите на доступную клетку или врага. Клавиши движения — стрелки."></canvas>
+   <div id="crHint" role="status"></div>
+  </div>
+  <div class="crPane">
+   <div id="crSetup">
+    <small>СОЗДАНИЕ ГЕРОЯ</small>
+    <h3>Выберите расу</h3><div class="crPairs" id="crRaces"></div>
+    <p id="crRaceInfo"></p>
+    <h3>Выберите класс</h3><div class="crPairs" id="crJobs"></div>
+    <p id="crJobInfo"></p>
+    <button class="crGold" id="crEnter">Войти в подземелье →</button>
+   </div>
+   <div id="crBattle" hidden>
+    <div class="crRow"><small id="crTurn"></small><span id="crPopulation"></span></div>
+    <div class="crRow crTarget"><button id="crPrev" aria-label="Предыдущий противник">‹</button>
+    <div><b id="crName"></b><div id="crEnemyInfo"></div></div>
+    <button id="crNext" aria-label="Следующий противник">›</button></div>
+    <div class="crPairs" id="crActions">
+     <button class="crGold" id="crAttack"></button>
+     <button id="crSkill"></button>
+     <button id="crBlock">Защита +5</button>
+     <button id="crDrink"></button>
+    </div>
+    <p id="crSkillInfo"></p>
+    <details open id="crHistory"><summary>Журнал боя</summary><ol id="crLog"></ol></details>
+   </div>
+   <div id="crResult" hidden>
+    <small id="crOutcome"></small><h3 id="crFinish"></h3>
+    <p id="crRecap"></p><div id="crLoot"></div>
+    <button id="crRetry" class="crGold">Повторить поход</button>
+    <button id="crTrain">К привычкам</button>
+   </div>
+  </div>
+ </div>
+ <div id="crSave" role="status"></div>
+ <div id="crTraining"><div><b id="crProgress"></b><div id="crGoal"></div></div><button id="crPractice"></button></div><details id="crSheet"><summary id="crSummary"></summary>
+ <div id="crScores"></div><p id="crDetail"></p>
+ <p>Уровень и характеристики обновляются из «Ритма». За каждые два очка выше 10 модификатор растёт на 1. Бонусы предметов действуют до конца похода. Победы в игре не меняют привычки.</p></details>
+ <p class="crFoot">Поход и рекорд сохраняются в этом браузере, отдельно от синхронизации привычек.</p>
+</section>
+<dialog id="crGuide" aria-labelledby="crGuideTitle">
+ <form method="dialog" class="line"><h2 id="crGuideTitle">Как играть</h2><button aria-label="Закрыть правила">✕</button></form>
+ <h3>Ход героя</h3>
+ <p>Нажмите на клетку с точкой, чтобы пройти до трёх клеток за ход. Эльф проходит четыре. Можно двигаться по диагонали. На компьютере работают стрелки и WASD.</p>
+ <p>Точки отмечают доступные клетки. Коснитесь врага для атаки. Герой сам подойдёт на дистанцию удара. Если шагов не хватит, нажмите «Защита» или атакуйте ближнего врага. Стрелки рядом с именем меняют цель без атаки. Колонны перекрывают выстрелы.</p>
+ <p>Удар, умение или защита передают ход врагам. Зелье лечит на 1к6 + 8 с бонусом Мудрости и не тратит ход. Умение восстанавливается за два следующих хода.</p>
+ <h3>Броски и защита</h3>
+ <p>Бой использует упрощённые правила в духе D&amp;D. Бросок к20 с бонусом атаки должен достичь класса доспеха (КД). На единице — промах, на 20 — попадание с двумя кубиками урона. При преимуществе берётся лучший из двух бросков.</p>
+ <p>Защита даёт +5 к КД на один ход. Враг либо движется, либо бьёт. Лучник стреляет на четыре клетки. Каждый пятый зал охраняет Страж. На каждом третьем ходу он бьёт по красным клеткам. Уйдите из зоны удара или используйте защиту, чтобы полностью остановить этот удар.</p>
+ <h3>Связь с привычками</h3>
+ <p>Первые два зала содержат одного и двух врагов. Дальше число растёт с глубиной и на уровнях 6 и 12, до семи противников. Уровень повышает здоровье, точность и урон ступенями. Подробности есть на листе героя под картой.</p>
+ <p>Между залами выберите награду. После поражения можно начать заново бесплатно. Новый поход сбрасывает только текущий забег.</p>
+ <form method="dialog"><button class="primary">Понятно</button></form>
+</dialog>
+<style>
+#crypt [hidden],#crypt[hidden]{display:none!important}
+#crypt{--gold:#ffda91;--fog:#bbc2d6;--steel:#383e55;color:#f7f3e8;background:linear-gradient(125deg,#1e2936,#151927 55%,#272239);border-radius:22px;padding:22px;box-shadow:0 12px 34px #11152926;margin-bottom:20px;font-size:15px}
+#crypt h2,#crypt h3{font-family:Georgia,serif;color:#fff6d9;margin:5px 0 12px;line-height:1.14}
+#crypt h2{font-size:clamp(22px,3vw,32px);margin-bottom:0}
+#crypt h3{font-size:21px;margin-top:15px}
+#crypt small{color:var(--gold);font-size:11px;font-weight:700;letter-spacing:1.45px}
+#crypt button{color:#f8f4ec;background:#30364a;border:1px solid #525974;border-radius:10px;min-height:44px;line-height:1.22;font-weight:600;font-size:14px;padding:8px;touch-action:manipulation}
+#crypt button:hover:not(:disabled){border-color:var(--gold)}
+#crypt button:disabled{opacity:.52}
+#crypt button[aria-pressed=true]{border-color:#80efc7;background:#194545;color:#b9ffe8;box-shadow:inset 0 0 0 1px #80efc7}
+#crypt .crGold{background:linear-gradient(#ffe1a2,#eaba65);color:#392712;border-color:#ffe7b1}
+#crypt button:focus-visible,#crMap:focus-visible{outline:3px solid #a4ffe7;outline-offset:2px}
+.crTop,.crRow,.crTools,.crHud{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.crTop{margin-bottom:18px;flex-wrap:wrap}
+.crGrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(310px,1fr);gap:18px;align-items:start}
+.crPane,.crField{border:1px solid var(--steel);border-radius:16px;min-width:0;background:#121624;overflow:hidden}
+.crPane{padding:18px}
+.crHud{padding:12px 14px;font-size:14px;color:var(--fog)}
+.crHud b{color:#a2f6d6;margin-right:auto}
+.crLife{position:relative;background:#462c40;margin:0 13px 11px;height:20px;border-radius:6px;overflow:hidden;text-align:center}
+.crLife i{display:block;height:100%;background:linear-gradient(90deg,#247464,#36966f);transition:width .2s}
+.crLife strong{position:absolute;inset:0;color:white;line-height:20px;font-size:13px;text-shadow:0 1px 3px #101424}
+#crMap{width:100%;height:auto;display:block;image-rendering:pixelated;touch-action:manipulation;cursor:crosshair}
+#crHint{font-size:14px;padding:12px 14px;min-height:44px;color:#ffe4b2;line-height:1.4}
+.crPairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#crypt p{margin:8px 0 13px}
+#crTraining{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:16px 2px 0}
+#crProgress{color:#a2ebce;font-size:14px}
+#crGoal{color:var(--fog);font-size:14px;margin-top:6px}
+#crypt #crPractice{color:#a2ebce;background:#194044;border-color:#33716c}
+#crypt p,#crEnemyInfo,#crPopulation{font-size:14px;color:var(--fog);line-height:1.46}
+#crEnter,#crRetry,#crTrain{width:100%;margin:6px 0}
+.crTarget{margin:14px 0;text-align:center}
+#crypt .crTarget button{font-size:22px;width:44px}
+#crypt #crSkill{background:#423564;color:#ecdbff;border-color:#8a71bb}
+#crLoot{display:grid;gap:8px;margin-bottom:12px}
+#crypt #crLoot button{text-align:left;padding:12px}
+#crLoot span,#crJobs span{display:block;font-weight:400;font-size:12px;margin-top:4px;opacity:.88}
+#crLog{padding:0;list-style:none;font-size:13px;color:var(--fog);margin:8px 0 0;max-height:164px;overflow:auto}
+#crLog li{border-top:1px solid #363952;padding:6px 0}
+#crLog li:first-child{color:#fff0cf}
+#crLog li.crYourRoll{color:#a4f2d4}
+#crLog li.crEnemyRoll{color:#ffc2a5}
+#crypt summary{color:#d7deef;font-size:14px;cursor:pointer;padding:8px 0}
+#crSheet{margin-top:14px;padding:6px 12px;border-radius:12px;background:#10152394}
+#crScores{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#crScores span{font-weight:700;background:var(--tint);color:var(--tone);text-align:center;padding:9px 0;border-radius:8px;font-size:13px}
+#crHint.crDanger{background:#532537;color:#ffe2c0;font-weight:600}
+#crSave{color:#ffce92}
+#crypt .crFoot{margin:12px 0 0;font-size:12px}
+#crGuide{width:min(560px,94vw);max-height:86dvh;overflow:auto}
+@media(max-width:940px){#mainNav button{padding:7px 8px}#menuBar{flex-wrap:wrap}.crGrid{grid-template-columns:1fr}.crField{width:100%;max-width:610px;justify-self:center}}
+@media(max-width:620px){
+ #menuBar #mainNav button{padding:6px 2px;font-size:clamp(11px,3.15vw,14px);flex:1 1 auto;min-width:0}
+ #crypt{padding:10px;border-radius:15px}.crGrid{gap:8px}.crTop{margin:4px 2px 10px}
+ #crypt h2{font-size:20px}
+ #crypt:has(#crSetup[hidden]) h2{display:none}
+ #crypt .crTools{gap:4px}
+ #crypt .crTools button{font-size:12px}
+ #crypt #crChapter{letter-spacing:.6px}#crypt small{font-size:10px}
+ .crPane{padding:11px}.crHud{font-size:12px;padding:8px;gap:5px}
+ #crHint{font-size:13px;padding:7px 10px;min-height:32px}
+ .crLife{margin:0 8px 7px;height:17px}.crLife strong{font-size:11px;line-height:17px}
+ #crScores{grid-template-columns:repeat(3,1fr)}
+ .crTarget{margin:5px 0 9px}.crPairs{gap:6px}
+ #crypt button{font-size:13px;padding:6px}
+ #crEnemyInfo{font-size:12px}
+}
+</style>
 <article id="ideas" hidden>
 <h2>Рекомендации</h2>
 <p>Сначала показаны советы, подходящие по названию к вашим привычкам. Подбор выполняется на устройстве.</p>
@@ -658,6 +790,7 @@ function render(){
  renderAbilities()
  renderJourney()
  renderExtras()
+ adventure.refresh()
  const monday=day(today,-((today.getDay()+6)%7)),start=day(monday,offset*7)
  const days=Array.from({length:7},(_,i)=>day(start,i)),short=d=>fmt(d,{day:'numeric',month:'short'}).replace('.','')
  $('week').textContent=short(start)+' – '+short(days[6])
@@ -756,7 +889,7 @@ $('form').onsubmit=e=>{
  const group=$('ability').value===''?suggestAbility(name):Number($('ability').value)
  if(editing==null){
   abilityFilter=-1
-  if(!$('ideas').hidden)$('mainNav').firstElementChild.click()
+  if($('home').hidden)$('mainNav').firstElementChild.click()
   list.push({groups:{[date]:group},name,i:icon,start:date,checks:{},goals:{[date]:target}})
   offset=0;selectedDay=null
  }else{
@@ -813,6 +946,9 @@ setInterval(()=>{const d=day(new Date());if(+d!==+today){if(year===today.getFull
 <script src="./vault.js"></script>
 <script src="./journey.js"></script>
 <script src="./extras.js"></script>
+<script src="./dungeon.js"></script>
+<script src="./crypt-art.js"></script>
+<script src="./adventure.js"></script>
 <script>
 $('googleSteps').append($('privacy').querySelector('ol').cloneNode(true))
 $('add').setAttribute('aria-label','Добавить привычку')
