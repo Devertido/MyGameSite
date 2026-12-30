@@ -3,7 +3,7 @@ const Realm=(()=>{
  // Sheet order is STR, DEX, CON, INT, WIS, CHA. IDs in the habit tracker differ.
  const stats=['Сила','Ловкость','Телосложение','Интеллект','Мудрость','Харизма']
  const races=[
-  {name:'Человек',id:'human',cost:0,plus:[1,1,1,1,1,1],info:'Общий язык и ещё один язык на выбор.'},
+  {name:'Человек',id:'human',cost:0,plus:[0,0,0,0,0,0],info:'Общий язык и ещё один язык на выбор.'},
   {name:'Лесной эльф',id:'wood-elf',cost:30,plus:[0,2,0,0,1,0],info:'Тёмное зрение, Внимательность, транс, наследие фей, маскировка в природе, эльфийское оружие.'},
   {name:'Холмовой дварф',id:'hill-dwarf',cost:40,plus:[0,0,2,0,1,0],info:'Тёмное зрение, стойкость к яду, знание камня, кузнечные инструменты, дварфийское оружие. +1 ОЗ за уровень.'},
   {name:'Полуорк',id:'half-orc',cost:50,plus:[2,0,1,0,0,0],info:'Тёмное зрение, Запугивание, непреклонная стойкость и свирепые атаки.'}
@@ -26,8 +26,10 @@ const Realm=(()=>{
  const languages=['Эльфийский','Дварфский','Орочий','Гномий','Гоблинский','Полуросликов','Великаний','Драконий']
  const mod=n=>Math.floor((n-10)/2)
  const signed=n=>n<0?String(n):'+'+n
- function sheet(h){
-  const values=h.base.map((v,i)=>v+races[h.race].plus[i]),mods=values.map(mod)
+ function sheet(h,scores){
+  // Human scores already include all weekly gains. Keep old base arrays for save compatibility.
+  const values=h.race===0?[0,1,5,2,3,4].map(i=>scores[i].value):h.base.map((v,i)=>v+races[h.race].plus[i])
+  const mods=values.map(mod)
   const hp=classes[h.job].hp+mods[2]+Number(h.race===2)
   const ac=[19,11+mods[1],10+mods[1],18][h.job]
   const speed=[30,35,25,30][h.race]-((h.job===0||h.job===3)&&values[0]<13&&h.race!==2?10:0)

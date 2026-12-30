@@ -7,7 +7,7 @@ const adventure=(()=>{
   $('crCount').textContent='◆ '+n+' / 3'
   $('crHint').textContent=message
  })
- let draft,active,rolls
+ let draft,active,rolls,scores
  function el(parent,tag,text='',cls=''){
   const node=document.createElement(tag)
   node.className=cls;node.textContent=text;parent.append(node)
@@ -38,11 +38,11 @@ const adventure=(()=>{
   if(missing>0)el(p,'p','Не хватает '+missing+' ◉')
  }
  function summary(h){
-  const s=R.sheet(h)
+  const s=R.sheet(h,scores)
   return 'Ур. 1 · '+s.hp+' ОЗ · КД '+s.ac+' · '+s.speed+' футов'
  }
  function describe(p,h){
-  const {mods}=R.sheet(h),job=R.classes[h.job]
+  const {mods}=R.sheet(h,scores),job=R.classes[h.job]
   el(p,'h3',summary(h))
   el(p,'p',R.races[h.race].info)
   el(p,'p',job.features)
@@ -59,17 +59,19 @@ const adventure=(()=>{
   el(p,'p','Языки — '+['Общий',...[...R.tongues(h),...h.lang].map(i=>R.languages[i])].join(', '))
  }
  function sheet(h){
+  scores=abilityScores()
   const p=$('crInfo');p.replaceChildren()
   el(p,'h2',h.name)
   el(p,'p',[R.races[h.race].name,R.classes[h.job].name,R.alignments[h.alignment]].join(' · '))
-  const {values,mods}=R.sheet(h)
+  const {values,mods}=R.sheet(h,scores)
+  if(h.race===0)el(p,'p','Характеристики из «Ритма» · обновляются по итогам недели.')
   const grid=el(p,'div','','crStats')
   R.stats.forEach((n,i)=>el(grid,'div',n+' '+values[i]+' ('+R.signed(mods[i])+')'))
   h.traits?.forEach((v,i)=>{if(v.trim())el(p,'p',traits[i]+' — '+v)})
   describe(p,h);$('crSheet').showModal();$('crSheet').scrollTop=0
  }
  function reset(){
-  field.close();active=null;draft=null;rolls=null
+  field.close();scores=null;active=null;draft=null;rolls=null
   $('crSheet').close();$('crInfo').replaceChildren();page.replaceChildren()
   $('crDetails').textContent=status.textContent=''
   $('crWorld').hidden=true;scroll.hidden=false;scroll.scrollTop=0
@@ -84,7 +86,7 @@ const adventure=(()=>{
   page.replaceChildren()
   const top=row(page)
   el(top,'h2','Мои герои')
-  button(top,'＋ Создать героя',()=>{reset();draft=R.preset();editor()},true)
+  button(top,'＋ Создать героя',()=>{reset();scores=abilityScores();draft=R.preset();editor()},true)
   el(page,'p','Храм кристаллов · 271 клетка. Соберите три кристалла и доберитесь до золотых врат. Перетаскивайте карту пальцем или мышью.')
   const grid=el(page,'div','','crGrid')
   function card(id,h,legacy=false){
@@ -135,18 +137,24 @@ const adventure=(()=>{
   choice('bg','Предыстория',R.backgrounds.map(b=>b[0]))
   choice('alignment','Мировоззрение',R.alignments)
   if(!unlocked(race))offer(row(p),race)
-  const stats=panel(page),{values,mods}=R.sheet(h)
+  const stats=panel(page),{values,mods}=R.sheet(h,scores)
   el(stats,'h3','Характеристики')
-  const actions=row(stats)
-  button(actions,'Стандартный набор',()=>{rolls=null;h.base=[...R.classes[h.job].standard];editor()},!rolls)
-  button(actions,'Бросить 4к6',()=>{rolls=R.roll();h.base=rolls.map(([a,b,c])=>a+b+c);editor()},!!rolls)
-  if(rolls)el(stats,'p','Меньшая кость отброшена. '+rolls.map(([a,b,c,d])=>a+'+'+b+'+'+c+' ('+d+')').join(' · '))
-  el(stats,'p','Выберите число, чтобы поменять два значения местами. Под ним — итог с бонусом расы и модификатор.')
-  const cells=el(stats,'div','','crStats')
-  R.stats.forEach((n,i)=>{
-   const s=select(cells,n,h.base,i,j=>{[h.base[i],h.base[j]]=[h.base[j],h.base[i]];editor()})
-   el(s.parentNode,'b','+'+race.plus[i]+' → '+values[i]+' ('+R.signed(mods[i])+')')
-  })
+  if(h.race===0){
+   el(stats,'p','Значения из «Ритма». Выполняйте привычки, чтобы повысить характеристики по итогам недели.')
+   const cells=el(stats,'div','','crStats')
+   R.stats.forEach((n,i)=>el(el(cells,'label',n),'div',values[i]+' ('+R.signed(mods[i])+')'))
+  }else{
+   const actions=row(stats)
+   button(actions,'Стандартный набор',()=>{rolls=null;h.base=[...R.classes[h.job].standard];editor()},!rolls)
+   button(actions,'Бросить 4к6',()=>{rolls=R.roll();h.base=rolls.map(([a,b,c])=>a+b+c);editor()},!!rolls)
+   if(rolls)el(stats,'p','Меньшая кость отброшена. '+rolls.map(([a,b,c,d])=>a+'+'+b+'+'+c+' ('+d+')').join(' · '))
+   el(stats,'p','Выберите число, чтобы поменять два значения местами. Под ним — итог с бонусом расы и модификатор.')
+   const cells=el(stats,'div','','crStats')
+   R.stats.forEach((n,i)=>{
+    const s=select(cells,n,h.base,i,j=>{[h.base[i],h.base[j]]=[h.base[j],h.base[i]];editor()})
+    el(s.parentNode,'b','+'+race.plus[i]+' → '+values[i]+' ('+R.signed(mods[i])+')')
+   })
+  }
   const training=panel(page)
   el(training,'h3','Владения')
   el(training,'p','От расы и предыстории — '+R.fixed(h).map(i=>R.skills[i]).join(', '))
@@ -189,6 +197,7 @@ const adventure=(()=>{
  }
  function refresh(){
   if(!visible())return
+  scores=abilityScores()
   $('crCoins').textContent=season().balance+' ◉'
   if(active&&!unlocked(R.races[active.race]))reset()
   if(!active&&!draft)roster()

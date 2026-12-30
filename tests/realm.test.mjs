@@ -13,7 +13,15 @@ test('all starter combinations are legal and distinct',()=>{
   assert.equal(new Set([...h.picks,...R.fixed(h)]).size,h.picks.length+R.fixed(h).length)
   assert.equal([...h.base].sort((a,b)=>a-b).join(','),'8,10,12,13,14,15')
  }
- assert.equal(R.sheet(R.preset()).ac,19)
+ const scores=[12,11,20,15,14,18].map(value=>({value}))
+ const human=R.preset()
+ const result=R.sheet(human,scores)
+ assert.equal(result.values.join(','),'12,11,18,20,15,14')
+ assert.equal(result.ac,19)
+ assert.equal(result.speed,20)
+ assert.equal(result.hp,14)
+ scores[0].value=13
+ assert.equal(R.sheet(human,scores).speed,30)
  assert.equal(R.sheet(R.preset(0,2)).hp,14)
  assert.equal(R.sheet(R.preset(1,1)).speed,35)
 })
