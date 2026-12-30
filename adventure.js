@@ -167,7 +167,7 @@ const adventure=(()=>{
  function enter(){
   setup=false;log=['Вы вошли в зал. Первый ход за вами. '+(run.room%5?'Следующий Страж — в зале '+(run.room+5-run.room%5)+'.':'Каждый третий ход Страж бьёт по площади.')]
   rollSheet();persist();render()
-  $('crypt').scrollIntoView({block:'start'})
+  $('crypt').scrollTop=0
  }
  function createButtons(id,items,choose){
   items.forEach(([label],i)=>{
@@ -226,7 +226,44 @@ const adventure=(()=>{
   const d=dirs[e.code]
   if(d){e.preventDefault();act('walk',{x:run.x+d[0],y:run.y+d[1]})}
  })
- $('mainNav').addEventListener('click',refresh)
+ const root=document.documentElement
+ let ownsFullscreen=false
+ function exitScreen(){
+  if(!ownsFullscreen)return
+  ownsFullscreen=false
+  if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{})
+ }
+ function home(){
+  $('mainNav').firstElementChild.click()
+  $('mainNav').firstElementChild.focus({preventScroll:true})
+ }
+ $('crHome').onclick=home
+ $('mainNav').addEventListener('click',event=>{
+  if($('crypt').hidden){exitScreen();return}
+  $('crypt').scrollTop=0
+  refresh()
+  $('crHome').focus({preventScroll:true})
+  // Installed web apps already occupy the screen. Keep the CSS layout if the browser declines.
+  if(event.isTrusted&&document.fullscreenEnabled&&!document.fullscreenElement&&!matchMedia('(display-mode: standalone)').matches){
+   ownsFullscreen=true
+   root.requestFullscreen().then(()=>{
+    if(!visible()||!ownsFullscreen){
+     ownsFullscreen=true
+     exitScreen()
+    }
+   }).catch(()=>{ownsFullscreen=false})
+  }
+ })
+ document.addEventListener('fullscreenchange',()=>{
+  if(ownsFullscreen&&!document.fullscreenElement){
+   ownsFullscreen=false
+   if(visible())home()
+  }
+ })
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&visible()&&!document.querySelector('dialog[open]'))home()
+ })
+
  document.addEventListener('visibilitychange',refresh)
- return {refresh}
+ return {refresh,exitScreen}
 })()

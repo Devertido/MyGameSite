@@ -672,6 +672,7 @@ function autoLock(idle=false){
  clearTimeout(lockTimer)
  clearTimeout(timer)
  lockEpoch++;revision++
+ adventure.exitScreen()
  vaultKey=null
  if(token)queued=true
  records={};list=[];importing=null;profileDirty=false
