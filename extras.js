@@ -37,9 +37,11 @@ async function updateExtras(changes,message,health=false){
    profile[f]={value,at}
   }
   if(health)profile.weight={value:weights(profile).at(-1)?.[1]??null,at}
+  const savingKey=vaultKey,next={...records,profile}
   await pending
-  if(vaultKey){commit(await seal(vaultKey,{...records,profile}));revision++}
+  if(savingKey){commit(await seal(savingKey,next));revision++}
   else writePlain(profile)
+  if(savingKey&&!vaultKey)return true
   records.profile=profile
   if(health)refreshProfile()
   scheduleSync()

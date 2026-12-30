@@ -3,7 +3,7 @@ const boxKey='ritm-encrypted-v1', clientKey='ritm-google-id'
 const encoder=new TextEncoder(), decoder=new TextDecoder()
 let vaultKey, stored, plain, records={}, pending=Promise.resolve(), importing, busy=false
 let token='', expires=0, timer, revision=0, syncing=false
-let queued=false,expiryTimer
+let queued=false,expiryTimer,lockEpoch=0
 const uid=()=>crypto.randomUUID()
 let lastChange=0
 const fields=['weight','height','age']
@@ -60,12 +60,13 @@ $('accountForm').onsubmit=async e=>{
  button.disabled=true
  busy=true
  try{
+  const savingKey=vaultKey,next={...records,profile}
   await pending
-  if(vaultKey){
-   const next={...records,profile}
-   commit(await seal(vaultKey,next))
+  if(savingKey){
+   commit(await seal(savingKey,next))
    revision++
   }else writePlain(profile)
+  if(savingKey&&!vaultKey)return
   records.profile=profile
   $('account').close()
   scheduleSync()
@@ -419,6 +420,7 @@ $('bioOpen').onclick=async()=>{
  busy=true
  $('bioOpen').disabled=true
  try{
+  await pending
   const entry=JSON.parse(localStorage.getItem(bioStore))
   const k=await unwrapBio(await deviceKey(entry),entry)
   const data=await openData(k,stored)
@@ -505,9 +507,12 @@ $('unlock').onsubmit=async e=>{
  finally{busy=false;$('accept').disabled=false}
 }
 function showUnlocked(k,data){
+  const resumeDrive=token&&!vaultKey&&!importing
   $('localWelcome').hidden=true
   records=data;vaultKey=k;revision++
+  if(document.hidden){autoLock();return}
   document.body.classList.remove('locked')
+  armIdleLock()
   $('protect').textContent='Заблокировать'
   $('secureTools').hidden=false
   $('syncHint').hidden=true
@@ -521,20 +526,21 @@ function showUnlocked(k,data){
   bioStatus()
   state('Зашифровано на устройстве • AES-256-GCM')
   display()
+  if(resumeDrive){queued=true;setTimeout(resumeSync,0);return}
   if(token)disconnect()
   cloud($('client').value?'Подключите Google Диск':'Только на устройстве')
 }
 $('backup').onclick=async()=>{
  const name='Ritm-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'
  try{
-  const data=structuredClone(records)
+  const data=structuredClone(records),backupKey=vaultKey
   const handle=window.showSaveFilePicker?await showSaveFilePicker({suggestedName:name,id:'ritm-backup'}):null
-  const text=await seal(vaultKey,data)
-  await openData(vaultKey,text)
+  const text=await seal(backupKey,data)
+  await openData(backupKey,text)
   if(handle){
    const writer=await handle.createWritable()
    await writer.write(text);await writer.close()
-   await openData(vaultKey,await (await handle.getFile()).text())
+   await openData(backupKey,await (await handle.getFile()).text())
    state('Копия сохранена и проверена • '+name)
   }else{
    const a=document.createElement('a')
@@ -578,10 +584,10 @@ $('connect').onclick=async()=>{
  }}).requestAccessToken({prompt:'select_account'})
 }
 function editingData(){
- return busy||$('modal').open||$('vault').open||($('account').open&&($('privacy').hidden||profileDirty))
+ return !vaultKey||busy||$('modal').open||$('vault').open||($('account').open&&($('privacy').hidden||profileDirty))
 }
 async function sync(){
- if(!token||syncing)return
+ if(!vaultKey||!token||syncing||checkIdleLock())return
  if(editingData()){
   queued=true
   if($('account').open&&profileDirty)cloud('Сохраните изменения профиля или закройте кабинет без сохранения и повторите синхронизацию.')
@@ -591,13 +597,13 @@ async function sync(){
  clearTimeout(timer)
  queued=false
  syncing=true
- const session=token
+ const session=token,epoch=lockEpoch
  cloud('Синхронизация…')
  const api=async(path,options={})=>{
-  if(session!==token)throw Error()
+  if(epoch!==lockEpoch||session!==token)throw Error()
   const res=await fetch('https://www.googleapis.com/'+path,{...options,headers:{...options.headers,Authorization:'Bearer '+session},signal:AbortSignal.timeout(30000)})
   if(res.status===401){disconnect();cloud('Войдите в Google снова')}
-  if(!res.ok||session!==token)throw Error()
+  if(!res.ok||epoch!==lockEpoch||session!==token)throw Error()
   return res.text()
  }
  try{
@@ -619,11 +625,11 @@ async function sync(){
    if(file.name===name)mine=file
   }
   await pending
-  if(editingData()||session!==token)throw Error()
+  if(epoch!==lockEpoch||editingData()||session!==token)throw Error()
   const rev=revision
   const merged=merge(records,remote)
   const text=await seal(vaultKey,merged)
-  if(rev!==revision||session!==token||editingData())throw Error()
+  if(epoch!==lockEpoch||rev!==revision||session!==token||editingData())throw Error()
   commit(text);records=merged;display()
   if($('account').open)refreshProfile()
   if(JSON.stringify(merged)!==JSON.stringify(remote)||!files.length){
@@ -641,7 +647,7 @@ async function sync(){
    cloud('Синхронизировано • '+new Date().toLocaleTimeString())
   }else scheduleSync()
  }catch{
-  if(session===token){
+  if(epoch===lockEpoch&&session===token){
    if(editingData())queued=true
    cloud('Синхронизация не подтверждена. Проверьте связь, аккаунт и совпадение ключей. Повторите попытку.',queued?'Ожидается отправка':'Не синхронизировано')
   }
@@ -652,6 +658,69 @@ async function sync(){
  }
 }
 setInterval(()=>{if(!document.hidden)sync()},60000)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+// Visibility handling and the idle deadline are kept together below.
 window.addEventListener('online',sync)
 window.addEventListener('storage',e=>{if(e.key===boxKey||e.key===key)location.reload()})
+
+// Automatic lock applies only to an encrypted vault. Keep the Drive session in
+// memory, but pause all Drive reads/writes until a successful unlock.
+const idleLimit=5*60*1000
+let lockTimer,lastInput=0,lastTick=0
+function autoLock(idle=false){
+ if(!vaultKey)return
+ document.body.classList.add('locked')
+ clearTimeout(lockTimer)
+ clearTimeout(timer)
+ lockEpoch++;revision++
+ vaultKey=null
+ if(token)queued=true
+ records={};list=[];importing=null;profileDirty=false
+ for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()
+ for(const id of ['accountForm','passwordForm','bioForm','unlock','form','weigh'])$(id).reset()
+ for(const id of ['pass','weightText','habit','kg','verifyRecovery','newPassword','repeatPassword','bioRecovery'])$(id).value=''
+ for(const id of ['secret','bmi','earned'])$(id).textContent=''
+ dropDraft()
+ bioStatus()
+ $('lockMessage').textContent=idle?'Прошло 5 минут бездействия. Разблокируйте «Ритм».':'Приложение скрывалось. Разблокируйте «Ритм».'
+ // Discard rendered data and handlers which captured the old habits.
+ render()
+}
+function checkIdleLock(){
+ if(!vaultKey)return false
+ const elapsed=Math.max(Date.now()-lastInput,performance.now()-lastTick)
+ if(document.hidden||elapsed>=idleLimit){
+  autoLock(elapsed>=idleLimit)
+  return true
+ }
+ return false
+}
+function armIdleLock(){
+ clearTimeout(lockTimer)
+ lastInput=Date.now()
+ lastTick=performance.now()
+ function expire(){
+  if(!vaultKey||checkIdleLock())return
+  const elapsed=Math.max(Date.now()-lastInput,performance.now()-lastTick)
+  lockTimer=setTimeout(expire,Math.max(1,idleLimit-elapsed))
+ }
+ lockTimer=setTimeout(expire,idleLimit)
+}
+function userActivity(event){
+ if(!vaultKey||!event.isTrusted)return
+ if(checkIdleLock()){
+  event.stopImmediatePropagation()
+  if(event.cancelable)event.preventDefault()
+  return
+ }
+ armIdleLock()
+}
+for(const type of ['pointerdown','pointermove','keydown','wheel','touchstart','touchmove','input','click']){
+ window.addEventListener(type,userActivity,{capture:true,passive:false})
+}
+window.addEventListener('pagehide',()=>autoLock())
+window.addEventListener('pageshow',checkIdleLock)
+window.addEventListener('focus',checkIdleLock)
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)autoLock()
+ else if(!checkIdleLock())sync()
+})
