@@ -1,234 +1,214 @@
 'use strict'
 const adventure=(()=>{
- const key='ritm-crypt-1',map=$('crMap'),paint=cryptPainter(map)
- const reduced=matchMedia('(prefers-reduced-motion: reduce)')
- const names=['Костяной зал','Лестница теней','Затонувшие своды','Забытый храм','Зал Стража']
- let training
- let replay,run,record=0,setup=true,hero,scores=[],target,moves=[],log=[],timer,animation=[],started=0,lastPaint=0
+ const traits=['Черта характера','Вторая черта','Идеал','Привязанность','Слабость']
+ const R=Realm,page=$('crPage'),scroll=$('crScroll'),status=$('crStatus')
  const visible=()=>!$('crypt').hidden&&!document.body.classList.contains('locked')&&!document.hidden
- const issue=()=>{$('crSave').textContent='Браузер не сохранил поход. Можно продолжать до закрытия страницы.'}
- try{
-  const raw=localStorage.getItem(key)
-  run=Crypt.read(raw)
-  if(raw&&!run)issue()
-  const high=Number(localStorage.getItem(key+'-best'))
-  if(Number.isSafeInteger(high)&&high>0)record=high
- }catch{issue()}
- function persist(){
+ const field=HexField.view($('crMap'),(n,message)=>{
+  $('crCount').textContent='◆ '+n+' / 3'
+  $('crHint').textContent=message
+ })
+ let draft,active,rolls
+ function el(parent,tag,text='',cls=''){
+  const node=document.createElement(tag)
+  node.className=cls;node.textContent=text;parent.append(node)
+  return node
+ }
+ const panel=p=>el(p,'div','','crPanel'),row=p=>el(p,'div','','crRow')
+ function button(p,title,action,gold=false){
+  const b=el(p,'button',title,gold?'crGold':'')
+  b.type='button';b.onclick=action;return b
+ }
+ function select(p,title,items,val,change){
+  const s=el(el(p,'label',title),'select')
+  items.forEach((name,i)=>{if(name!=null)s.add(new Option(name,i))})
+  s.value=val;s.onchange=()=>change(+s.value)
+  return s
+ }
+ function portrait(p,h){
+  const a=el(p,'canvas');a.width=a.height=36;drawPawn(a,h)
+ }
+ const unlocked=r=>!r.cost||ownItem(r.id)
+ function offer(p,r){
+  const missing=r.cost-season().balance
+  if(unlocked(r)){el(p,'strong',r.cost?'Открыто':'Бесплатно');return}
+  button(p,'Открыть за '+r.cost+' ◉',async()=>{
+   if(unlocked(r)||season().balance<r.cost||!confirm('Открыть расу «'+r.name+'» для всех героев за '+r.cost+' монет «Ритма»?'))return
+   if(await updateExtras({['item:'+r.id]:true},status)&&visible())refresh()
+  }).disabled=missing>0
+  if(missing>0)el(p,'p','Не хватает '+missing+' ◉')
+ }
+ function summary(h){
+  const s=R.sheet(h)
+  return 'Ур. 1 · '+s.hp+' ОЗ · КД '+s.ac+' · '+s.speed+' футов'
+ }
+ function describe(p,h){
+  const {mods}=R.sheet(h),job=R.classes[h.job]
+  el(p,'h3',summary(h))
+  el(p,'p',R.races[h.race].info)
+  el(p,'p',job.features)
+  el(p,'p',job.gear)
+  if(h.job>=2){
+   const mage=h.job===2,amount=Math.max(1,1+mods[mage?3:4])
+   const spells=mage?['Щит','Волшебная стрела','Сон','Обнаружение магии','Доспехи мага','Падение пёрышком']:['Лечащее слово','Указующий перст','Щит веры','Приказ','Убежище','Обнаружение магии']
+   el(p,'p',mage?'Заговоры — Огненный снаряд, Свет, Волшебная рука. Книга — '+spells.join(', '):'Заговоры — Указание, Свет, Священное пламя.')
+   el(p,'p','Подготовлено — '+spells.slice(0,amount).join(', '))
+  }
+  el(p,'p',R.backgrounds[h.bg][0]+' · '+R.backgrounds[h.bg][2])
+  el(p,'p','Мастерство +2 · Спасброски — '+job.saves.map(i=>R.stats[i]+' '+R.signed(mods[i]+2)).join(', '))
+  el(p,'p','Навыки — '+[...R.fixed(h),...h.picks].map(i=>R.skills[i]+' '+R.signed(mods[R.skillStats[i]]+2)).join(', '))
+  el(p,'p','Языки — '+['Общий',...[...R.tongues(h),...h.lang].map(i=>R.languages[i])].join(', '))
+ }
+ function sheet(h){
+  const p=$('crInfo');p.replaceChildren()
+  el(p,'h2',h.name)
+  el(p,'p',[R.races[h.race].name,R.classes[h.job].name,R.alignments[h.alignment]].join(' · '))
+  const {values,mods}=R.sheet(h)
+  const grid=el(p,'div','','crStats')
+  R.stats.forEach((n,i)=>el(grid,'div',n+' '+values[i]+' ('+R.signed(mods[i])+')'))
+  h.traits?.forEach((v,i)=>{if(v.trim())el(p,'p',traits[i]+' — '+v)})
+  describe(p,h);$('crSheet').showModal();$('crSheet').scrollTop=0
+ }
+ function reset(){
+  field.close();active=null;draft=null;rolls=null
+  $('crSheet').close();$('crInfo').replaceChildren();page.replaceChildren()
+  $('crDetails').textContent=status.textContent=''
+  $('crWorld').hidden=true;scroll.hidden=false;scroll.scrollTop=0
+ }
+ function enter(id,h){
+  if(!visible()||!unlocked(R.races[h.race]))return
+  reset();active=h;scroll.hidden=true;$('crWorld').hidden=false
+  $('crDetails').textContent=h.name+' · '+R.classes[h.job].name+' · Ур. 1 ›'
+  field.open(id,h)
+ }
+ function roster(){
+  page.replaceChildren()
+  const top=row(page)
+  el(top,'h2','Мои герои')
+  button(top,'＋ Создать героя',()=>{reset();draft=R.preset();editor()},true)
+  el(page,'p','Храм кристаллов · 271 клетка. Соберите три кристалла и доберитесь до золотых врат. Перетаскивайте карту пальцем или мышью.')
+  const grid=el(page,'div','','crGrid')
+  function card(id,h,legacy=false){
+   const p=panel(grid),r=R.races[h.race],head=row(p)
+   portrait(head,h);el(head,'h3',h.name)
+   el(p,'p',r.name+' · '+R.classes[h.job].name)
+   el(p,'p',summary(h))
+   if(legacy)el(p,'p','Раса и класс из прежнего похода. Новый лист первого уровня.')
+   const actions=row(p)
+   button(actions,'Лист',()=>sheet(h))
+   if(unlocked(r))button(actions,'Войти в храм',()=>enter(id,h),true)
+   else offer(actions,r)
+  }
+  for(const [id,v] of Object.entries(records.profile||{}))if(id.startsWith('hero:')&&R.valid(v.value))card(id,v.value)
   try{
-   localStorage.setItem(key,JSON.stringify(run))
-   localStorage.setItem(key+'-best',String(record))
-  }catch{issue()}
- }
- function setText(id,text){$(id).textContent=text}
- function rollSheet(){
-  training=abilityScores()
-  scores=training.map(a=>a.value)
-  hero=Crypt.sheet(run,journey.level,scores)
- }
- function makeHero(race,job){
-  setup=true;target=null;log=[];animation=[]
-  run=Crypt.start(race,job,journey.level,scores)
-  rollSheet()
-  render()
- }
- function hint(msg){setText('crHint',msg)}
- function render(msg){
-  const {room,phase,job,race}=run
-  $('crHint').classList.remove('crDanger')
-  const battle=phase==='fight'&&!setup,won=phase==='won'
-  const alive=Crypt.living(run),hp=Math.max(0,hero.max-run.hurt)
-  if(!alive.includes(target))target=alive.sort((a,b)=>Crypt.dist(a,run)-Crypt.dist(b,run))[0]
-  moves=battle?Crypt.paths(run,run,hero.steps-run.used).slice(1):[]
-  $('crSetup').hidden=!setup;$('crNew').hidden=setup
-  $('crBattle').hidden=!battle;$('crResult').hidden=setup||battle
-  setText('crChapter',setup?'ПРИКЛЮЧЕНИЯ  /  РЕКОРД '+record:'ЗАЛ '+room+'  /  '+names[(room-1)%5].toUpperCase())
-  setText('crWho',hero.job[0]+' • Ур. '+hero.level)
-  setText('crArmor','КД '+hero.armor)
-  setText('crSteps','Шаги '+(hero.steps-run.used)+'/'+hero.steps)
-  setText('crHP',hp+' / '+hero.max+' ОЗ')
-  $('crLifeBar').style.width=100*hp/hero.max+'%'
-  const damage='1к'+hero.die+(hero.power?Crypt.signed(hero.power):'')
-  const attack='К20'+Crypt.signed(hero.hit)+' · Урон '+damage+' · Дальность '+hero.range
-  setText('crProgress',journey.xp+' XP · ещё '+(xpPerLevel-journey.xp%xpPerLevel)+' XP до уровня '+(hero.level+1)+' · Рекорд '+record)
-  const main=hero.job[1],stat=training[main],label=abilities[main][0]
-  const goal=stat.value===20?'Достигнут максимум.':!stat.total?'Добавьте привычку этой группы.':stat.won?'Недельная цель достигнута. +1 в понедельник.':'До +1 в понедельник осталось выполнить '+(Math.ceil(stat.total*7/10)-stat.yes)+' повт.'
-  setText('crGoal',label+' '+stat.value+' • '+goal)
-  setText('crPractice',stat.total?'Мои привычки · '+abilityLabels[main]:'Подобрать привычку · '+abilityLabels[main])
-  setText('crSummary',Crypt.races[race][0]+' • '+hero.job[0]+' • Лист героя')
-  setText('crDetail',attack+'. Главная характеристика — '+abilities[hero.job[1]][0].toLowerCase()+'. Ловкость влияет на защиту, Телосложение — на здоровье, Мудрость — на лечение, Харизма — на отдых. Рун клинка — '+run.blade+', сердец гор — '+run.heart+'.')
-  $('crScores').replaceChildren(...trackerOrder.map(i=>{
-   const node=document.createElement('span')
-   node.dataset.stat=i;node.textContent=abilityLabels[i]+' '+scores[i];node.title=abilities[i][0]
-   return node
-  }))
-  if(setup){
-   for(const [id,num] of [['crJobs',job],['crRaces',race]])Array.from($(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',i===num))
-   setText('crRaceInfo',Crypt.races[race][1])
-   setText('crJobInfo',hero.job[6]+'. '+hero.job[7])
-   hint(attack+'. Уровень и характеристики взяты из ваших привычек.')
-  }else if(battle){
-   setText('crTurn','ВАШ ХОД • '+run.turn)
-   setText('crPopulation','Врагов '+alive.length+' / '+run.foes.length)
-   const [name,,ac]=Crypt.kinds[target.type]
-   setText('crName',name+' • '+target.hp+'/'+target.max+' ОЗ')
-   setText('crEnemyInfo','КД '+ac+' · До цели '+Crypt.dist(run,target)+' кл.')
-   $('crPrev').disabled=$('crNext').disabled=alive.length<2
-   const distance=Crypt.approach(run,run,target,hero.range)?.length??Infinity
-   const ready=distance<=hero.steps-run.used
-   const stranded=!ready&&(run.used===hero.steps||!Number.isFinite(distance))
-   $('crAttack').disabled=stranded
-   $('crBlock').classList.toggle('crGold',stranded)
-   $('crAttack').classList.toggle('crGold',!stranded)
-   setText('crAttack',ready?(distance?'Шаг + удар':'Атака '+damage):'Сблизиться')
-   setText('crBlock',stranded?'Завершить +5 КД':'Защита +5')
-   setText('crDrink','Зелье × '+run.potions)
-   $('crDrink').disabled=!run.hurt||!run.potions
-   setText('crSkill',hero.job[6]+(run.cool?' · '+run.cool:''))
-   $('crSkill').disabled=!!run.cool||!ready
-   setText('crSkillInfo',hero.job[7]+(run.cool?' Осталось ходов до готовности — '+run.cool+'.':''))
-   const tip=stranded?'Цель недоступна. Смените цель или завершите ход с защитой.':ready&&distance?'Нажмите на врага или умение — герой сам подойдёт и атакует.':!ready?'Сблизьтесь с врагом или дождитесь его под защитой.':'Цель в зоне атаки. Нажмите на врага или выберите действие.'
-   const danger=Crypt.danger(run)
-   const inZone=danger&&Crypt.canHit(run,danger,run,2)
-   $('crHint').classList.toggle('crDanger',!!inZone)
-   hint(inZone?'Страж бьёт по красным клеткам! Выйдите из зоны или выберите защиту.':danger?'Страж готовит удар. Вы в безопасности, пока остаётесь вне красной зоны.':msg||tip)
-   $('crHistory').hidden=!log.length
-   $('crLog').replaceChildren(...log.map(t=>{
-    const li=document.createElement('li')
-    if(t.startsWith('Вы →'))li.className='crYourRoll'
-    else if(t.includes('атакует'))li.className='crEnemyRoll'
-    li.textContent=t
-    return li
-   }))
-   $('crLog').scrollTop=0
-  }else{
-   hint(won?'Ворота открыты. Выберите награду для перехода.':'Герой пал. Ваши отметки и опыт сохранены.')
-   setText('crOutcome',won?'ЗАЛ ЗАЧИЩЕН':'ПОХОД ЗАВЕРШЁН')
-   setText('crFinish',won?'Награда за победу':'Пройдено залов — '+(room-1))
-   setText('crRecap','Побеждено врагов — '+run.kills+'. Рекорд — '+record+' залов. '+(won?'При переходе вы восстановите до '+hero.rest+' ОЗ.':log[0]||'Попробуйте другой класс или повысьте уровень за выполнение привычек.'))
-   $('crLoot').hidden=!won;$('crRetry').hidden=won
-   setText('crTrain',won?'К привычкам • поход сохранён':'Прокачать героя привычками')
-  }
-  if(!animation.length)paint(run,hero,moves,setup?null:target,0,null)
- }
- function tick(time){
-  if(!visible()){timer=0;return}
-  const e=animation[0]
-  if(e){
-   if(!started)started=time
-   const t=Math.min(1,(time-started)/(e.path?100*(e.path.length-1):320))
-   const unit=e.actor===-1?replay:replay.foes[e.actor]
-   paint(replay,hero,[],replay.foes[run.foes.indexOf(target)],time,{...e,unit,t})
-   if(t===1){
-    if(e.path)Object.assign(unit,e.path.at(-1))
-    if(e.victim===-1)replay.hurt+=e.loss
-    else if(e.loss)replay.foes[e.victim].hp-=e.loss
-    if(e.heal)replay.hurt-=e.heal
-    animation.shift();started=0
-    if(!animation.length){replay=null;render()}
+   const old=JSON.parse(localStorage.getItem('ritm-crypt-1'))
+   if(old&&[old.job,old.race].every(n=>Number.isInteger(n)&&n>=0&&n<4)){
+    card('legacy',{...R.preset(old.job,old.race),name:'Герой склепа'},true)
    }
-  }else if(time-lastPaint>140&&!reduced.matches){
-   paint(run,hero,moves,setup?null:target,time,null);lastPaint=time
+  }catch{}
+  if(!grid.children.length)el(panel(grid),'p','Начните с создания героя. Человек доступен сразу.')
+  el(page,'h2','Расы · Ритм ур. '+(journey?.level||1))
+  el(page,'p','Монеты за привычки открывают расу один раз для всех ваших героев.')
+  for(const r of R.races){
+   const p=panel(page),head=row(p);el(head,'h3',r.name);offer(head,r);el(p,'p',r.info)
   }
-  timer=animation.length||!reduced.matches?requestAnimationFrame(tick):0
+ }
+ function editor(){
+  const h=draft,pos=scroll.scrollTop
+  page.replaceChildren()
+  const top=row(page);portrait(top,h);el(top,'h2','Новый герой')
+  el(page,'p','D&D 5e · 2014 · Уровень 1. Стартовое снаряжение и умения подобраны по классу.')
+  const p=panel(page),name=el(el(p,'label','Имя героя'),'input')
+  name.maxLength=32;name.value=h.name;name.placeholder='Введите имя';name.id='crName'
+  name.oninput=()=>{h.name=name.value}
+  const grid=el(p,'div','','crGrid')
+  function choice(key,title,items){
+   select(grid,title,items,h[key],i=>{
+    h[key]=i
+    if(key==='job'&&!rolls)h.base=[...R.classes[i].standard]
+    if(key!=='alignment')R.fill(h)
+    editor()
+   })
+  }
+  choice('race','Раса',R.races.map(r=>r.name+(unlocked(r)?'':' · '+r.cost+' ◉')))
+  const race=R.races[h.race]
+  choice('job','Класс',R.classes.map(c=>c.name))
+  choice('bg','Предыстория',R.backgrounds.map(b=>b[0]))
+  choice('alignment','Мировоззрение',R.alignments)
+  if(!unlocked(race))offer(row(p),race)
+  const stats=panel(page),{values,mods}=R.sheet(h)
+  el(stats,'h3','Характеристики')
+  const actions=row(stats)
+  button(actions,'Стандартный набор',()=>{rolls=null;h.base=[...R.classes[h.job].standard];editor()},!rolls)
+  button(actions,'Бросить 4к6',()=>{rolls=R.roll();h.base=rolls.map(([a,b,c])=>a+b+c);editor()},!!rolls)
+  if(rolls)el(stats,'p','Меньшая кость отброшена. '+rolls.map(([a,b,c,d])=>a+'+'+b+'+'+c+' ('+d+')').join(' · '))
+  el(stats,'p','Выберите число, чтобы поменять два значения местами. Под ним — итог с бонусом расы и модификатор.')
+  const cells=el(stats,'div','','crStats')
+  R.stats.forEach((n,i)=>{
+   const s=select(cells,n,h.base,i,j=>{[h.base[i],h.base[j]]=[h.base[j],h.base[i]];editor()})
+   el(s.parentNode,'b','+'+race.plus[i]+' → '+values[i]+' ('+R.signed(mods[i])+')')
+  })
+  const training=panel(page)
+  el(training,'h3','Владения')
+  el(training,'p','От расы и предыстории — '+R.fixed(h).map(i=>R.skills[i]).join(', '))
+  const picks=el(training,'div','','crGrid')
+  function pick(arr,title,items,available){
+   arr.forEach((n,i)=>{
+    const swap=j=>{
+     const next=[...arr],k=arr.indexOf(j)
+     if(k!==-1)next[k]=n
+     next[i]=j
+     return next
+    }
+    select(picks,title+' '+(i+1),items.map((label,j)=>available(j,swap(j))?label:null),n,j=>{
+     arr.splice(0,arr.length,...swap(j));editor()
+    })
+   })
+  }
+  pick(h.picks,'Навык',R.skills,(j,next)=>R.options(h).includes(j)&&R.valid({...h,name:'A',picks:next}))
+  pick(h.lang,'Язык',R.languages,j=>!R.tongues(h).includes(j))
+  const story=el(panel(page),'details')
+  el(story,'summary','Характер и цели')
+  h.traits??=traits.map(()=>'')
+  traits.forEach((label,i)=>{
+   const input=el(el(story,'label',label),'input')
+   input.maxLength=120;input.value=h.traits[i];input.oninput=()=>{h.traits[i]=input.value}
+  })
+  describe(panel(page),h)
+  const footer=row(page)
+  button(footer,'Создать и войти',async()=>{
+   if(!h.name.trim()){name.focus();name.reportValidity();return}
+   const id='hero:'+uid(),hero=structuredClone({...h,name:h.name.trim()})
+   if(!unlocked(race)||!R.valid(hero))return
+   if(await updateExtras({[id]:hero},status)&&draft===h){
+    refresh();enter(id,hero)
+   }
+  },true).disabled=!unlocked(race)
+  name.required=true;name.pattern='.*\\S.*'
+  button(footer,'Отмена',()=>{reset();refresh()})
+  scroll.scrollTop=pos
  }
  function refresh(){
   if(!visible())return
-  if(!run){scores=abilityScores().map(a=>a.value);makeHero(0,0)}
-  else{
-   rollSheet()
-   if(run.phase==='fight'&&run.hurt>=hero.max)run.hurt=hero.max-1
-   render()
-  }
-  if(!timer)timer=requestAnimationFrame(tick)
+  $('crCoins').textContent=season().balance+' ◉'
+  if(active&&!unlocked(R.races[active.race]))reset()
+  if(!active&&!draft)roster()
+  else if(draft)editor()
  }
- function act(mode,p){
-  if(!visible()||setup||run.phase!=='fight'||animation.length)return
-  replay=structuredClone(run)
-  const result=Crypt.action(run,hero,mode,p)
-  if(result.error){hint(result.error);return}
-  if(run.phase==='won')record=Math.max(record,run.room)
-  persist()
-  log=[...result.log.reverse(),...log].slice(0,30)
-  animation=reduced.matches?[]:result.events
-  started=0
-  if(!animation.length)render()
-  else{
-   setText('crTurn','ХОД '+replay.turn)
-   hint('Ход разыгрывается…')
-   if(!timer)timer=requestAnimationFrame(tick)
-  }
- }
- function cycle(n){
-  if(animation.length)return
-  const enemies=Crypt.living(run)
-  target=enemies[(enemies.indexOf(target)+n+enemies.length)%enemies.length];render()
- }
- function enter(){
-  setup=false;log=['Вы вошли в зал. Первый ход за вами. '+(run.room%5?'Следующий Страж — в зале '+(run.room+5-run.room%5)+'.':'Каждый третий ход Страж бьёт по площади.')]
-  rollSheet();persist();render()
-  $('crypt').scrollTop=0
- }
- function createButtons(id,items,choose){
-  items.forEach(([label],i)=>{
-   const b=document.createElement('button')
-   b.textContent=label
-   if(id!=='crRaces'){
-    const detail=document.createElement('span')
-    detail.textContent=id==='crJobs'?abilityLabels[items[i][1]]+' · '+(items[i][5]===1?'вблизи':'до '+items[i][5]+' кл.'):items[i][1]
-    b.append(detail)
-   }
-   b.onclick=()=>choose(i)
-   $(id).append(b)
-  })
- }
- setup=!run
- createButtons('crRaces',Crypt.races,i=>makeHero(i,run.job))
- createButtons('crJobs',Crypt.jobs,i=>makeHero(run.race,i))
- createButtons('crLoot',Crypt.relics,i=>{Crypt.advance(run,hero,i);target=null;enter()})
- $('crEnter').onclick=enter
- $('crNew').onclick=()=>{
-  if(animation.length||run.phase!=='lost'&&!confirm('Завершить текущий поход и выбрать нового героя? Рекорд и привычки сохранятся.'))return
-  try{localStorage.removeItem(key)}catch{issue()}
-  makeHero(run.race,run.job)
- }
- $('crRetry').onclick=()=>{makeHero(run.race,run.job);enter()}
- $('crPractice').onclick=()=>{
-  const id=hero.job[1]
-  if(training[id].total){
-   $('mainNav').firstElementChild.click()
-   $('now').click()
-   $('groupFilters').querySelector('[data-stat="'+id+'"]').click()
-   $('groupFilters').scrollIntoView({block:'start'})
-  }else{
-   ideaGroup=id;onlyMine=false;renderAdvice()
-   $('mainNav').querySelector('[aria-controls=ideas]').click()
-  }
- }
- $('crTrain').onclick=()=>$('mainNav').firstElementChild.click()
- $('crRules').onclick=()=>{$('crGuide').showModal();$('crGuide').scrollTop=0}
- $('crPrev').onclick=()=>cycle(-1)
- $('crNext').onclick=()=>cycle(1)
- $('crAttack').onclick=()=>act('hit',target)
- $('crSkill').onclick=()=>act('special',target)
- $('crBlock').onclick=()=>act('guard')
- $('crDrink').onclick=()=>act('potion')
- map.onclick=e=>{
-  if(setup){$('crEnter').focus();return}
-  const r=map.getBoundingClientRect(),p={x:Math.floor((e.clientX-r.left)*11/r.width),y:Math.floor((e.clientY-r.top)*9/r.height)}
-  const f=Crypt.living(run).find(u=>Crypt.at(u,p))
-  if(f){if(!animation.length)target=f;act('hit',f)}
-  else act('walk',p)
- }
+ $('crHeroes').onclick=()=>{reset();refresh()}
+ $('crDetails').onclick=()=>sheet(active)
+ $('crMinus').onclick=()=>field.scale(-.25)
+ $('crPlus').onclick=()=>field.scale(.25)
+ $('crAll').onclick=()=>field.scale(0)
+ $('crFocus').onclick=()=>field.center()
  document.addEventListener('keydown',e=>{
-  if(!visible()||setup||run.phase!=='fight'||document.querySelector('dialog[open]')||e.altKey||e.ctrlKey||e.metaKey||e.repeat)return
-  const dirs={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],KeyA:[-1,0],KeyD:[1,0],KeyW:[0,-1],KeyS:[0,1]}
-  const d=dirs[e.code]
-  if(d){e.preventDefault();act('walk',{x:run.x+d[0],y:run.y+d[1]})}
+  if(!active||!visible()||$('crSheet').open||e.ctrlKey||e.altKey||e.metaKey)return
+  const i=['KeyD','KeyE','KeyW','KeyA','KeyZ','KeyX'].indexOf(e.code)
+  if(i>=0)field.move(i)
  })
  const root=document.documentElement
  let ownsFullscreen=false
  function exitScreen(){
+  reset()
   if(!ownsFullscreen)return
   ownsFullscreen=false
   if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{})

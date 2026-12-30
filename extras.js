@@ -4,6 +4,7 @@ const goods=[
  ['fox','avatar','Лис','🦊',10],['panda','avatar','Панда','🐼',30],['owl','avatar','Сова','🦉',60],['dragon','avatar','Дракон','🐲',150],
  ['stars','frame','Искры','✨',15],['crown','frame','Корона','👑',50],['lotus','frame','Лотос','🪷',80]
 ]
+for(const r of Realm.races.slice(1))goods.push([r.id,'race',r.name,'',r.cost])
 const groups={theme:'Темы',avatar:'Аватары',frame:'Украшения'}
 let lastRewardTotal=0
 const valueOfField=f=>records.profile?.[f]?.value
@@ -12,6 +13,7 @@ function validMeasurementDate(d){
  return validDate(d)&&iso(new Date(d+'T12:00:00'))===d
 }
 function validProfileEntry(f,v){
+ if(/^hero:[a-f0-9-]{36}$/.test(f))return v===null||Realm.valid(v)
  if(fields.includes(f))return validMetric(f,v)
  if(f.startsWith('kg:'))return validMeasurementDate(f.slice(3))&&validMetric('weight',v)
  if(f.startsWith('item:'))return goods.some(([id])=>f==='item:'+id)&&(v===true||v===null)
