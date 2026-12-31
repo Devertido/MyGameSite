@@ -90,8 +90,73 @@ const HexField=(()=>{
    width:Math.max(...all.map(t=>Math.abs(t.x)))+1.5,height:Math.max(...all.map(t=>Math.abs(t.y)))+2}
  }
  const maps=[scene('Храм кристаллов',tiles,0),scene('Янтарные своды',dungeon(false),1),scene('Ледяные катакомбы',dungeon(true),2),scene('Двор замка',Yard.board(),3)]
+ const runIndex=4,runName='Блуждающие залы'
+ // The seed is the save file for the layout. Use only this PRNG for generation.
+ function generate(runSeed){
+  let state=runSeed
+  function roll(limit){
+   state=(state+0x6d2b79f5)>>>0
+   let n=Math.imul(state^(state>>>15),state|1)
+   n^=n+Math.imul(n^(n>>>7),n|61)
+   return Math.floor(((n^(n>>>14))>>>0)*limit/4294967296)
+  }
+  const board=new Map(),centers=[],frontier=[],rooms=9+roll(6),stride=12
+  function put(q,r,wall=false){
+   const id=key(q,r)
+   if(!board.has(id))board.set(id,{q,r,id,x:root3*(q+r/2),y:1.5*r,wall,relic:-1,seed:(q+80)*967+(r+80)*313})
+   return board.get(id)
+  }
+  function connect(a,b){
+   const dq=(b.q-a.q)/stride,dr=(b.r-a.r)/stride
+   for(let i=1;i<stride;i++)put(a.q+i*dq,a.r+i*dr)
+  }
+  // Attach every room to an existing room before adding optional shortcuts.
+  function chamber(q,r,parent){
+   const center=put(q,r),radius=parent?3+roll(3):4
+   centers.push(center)
+   const axis=roll(3)
+   for(let a=-radius;a<=radius;a++)for(let b=-radius;b<=radius;b++){
+    const d=Math.max(Math.abs(a),Math.abs(b),Math.abs(a+b))
+    if(d>radius||d===radius&&Math.abs([a,b,a+b][axis])===radius)continue
+    put(q+a,r+b)
+   }
+   if(parent)connect(parent,center)
+   for(const [a,b] of dirs){
+    const x=q+a*stride,y=r+b*stride,other=board.get(key(x,y))
+    if(other){
+     if(other!==parent&&roll(4)===0)connect(other,center)
+    }else if(Math.max(Math.abs(x),Math.abs(y),Math.abs(x+y))<=stride*2){
+     frontier.push([x,y,center])
+    }
+   }
+   const [a,b]=dirs[roll(3)]
+   for(const sign of [-1,1])put(q+sign*a*(radius-1),r+sign*b*(radius-1)).torch=true
+  }
+  chamber(0,0)
+  while(centers.length<rooms){
+   const [q,r,parent]=frontier.splice(roll(frontier.length),1)[0]
+   if(!board.has(key(q,r)))chamber(q,r,parent)
+  }
+  for(const tile of [...board.values()])for(const [a,b] of dirs)put(tile.q+a,tile.r+b,true)
+  const area=scene(runName,board,runIndex)
+  const homes=centers.map(({q,r})=>{
+   const i=roll(6),[a,b]=dirs[i],[x,y]=dirs[(i+1)%6]
+   return [q+a+x,r+b+y,roll(6)]
+  })
+  const candidates=centers.slice(1)
+  let exit,far=0
+  for(const center of candidates){
+   const steps=route(area.start,center).length
+   if(steps>far){exit=center;far=steps}
+  }
+  exit.gate=true
+  candidates.splice(candidates.indexOf(exit),1)
+  for(let i=0;i<3;i++)candidates.splice(roll(candidates.length),1)[0].relic=i
+  return {...area,rooms,runSeed,exit,homes}
+ }
  // Home cells are stable across devices. The castle yard is reserved for practice.
  function homes(area){
+  if(area.tint===runIndex)return area.homes
   if(area.tint===3)return []
   if(area.tint===0)return [[2,-1,3],[-5,1,0],[4,1,1],[0,-6,2],[1,5,4],[-3,6,3]]
   const rows=area.tint===1?1:2
@@ -108,7 +173,9 @@ const HexField=(()=>{
   for(const [q,r,type] of homes(area)){
    // Reserved UUIDv8 namespace. A normal sparring win uses a random UUIDv4.
    const suffix=[area.tint,q+100,r+100].map(v=>String(v).padStart(4,'0')).join('')
-   const winId='7269746d-6d61-8000-a000-'+suffix
+   const winId=area.tint===runIndex
+    ?'7269746d-6d61-8001-a000-'+area.runSeed.toString(16).padStart(8,'0')+[q+100,r+100].map(v=>v.toString(16).padStart(2,'0')).join('')
+    :'7269746d-6d61-8000-a000-'+suffix
    if(won(winId))continue
    const home=area.board.get(key(q,r))
    // A saved game from before encounters can already be standing on this hex.
@@ -149,8 +216,17 @@ const HexField=(()=>{
   return []
  }
  const mapKey=(id,index)=>'ritm-map-'+id+(index?':'+index:'')
+ const readMap=(id,index)=>{
+  try{
+   const saved=JSON.parse(localStorage.getItem(mapKey(id,index)))
+   if(Array.isArray(saved))return saved
+  }catch{}
+  return []
+ }
+ const validSeed=n=>Number.isInteger(n)&&n>=0&&n<=0xffffffff
+ const savedSeed=id=>readMap(id,runIndex)[3]
  function forget(id){
-  for(const index of maps.keys())localStorage.removeItem(mapKey(id,index))
+  for(const index of [...maps.keys(),runIndex])localStorage.removeItem(mapKey(id,index))
   localStorage.removeItem('ritm-scene-'+id)
  }
  function view(canvas,info,won=()=>false){
@@ -189,7 +265,12 @@ const HexField=(()=>{
    for(const t of vision)explored.add(t)
   }
   function saveMap(){
-   localStorage.setItem(store,JSON.stringify([place.id,seen,[...explored].map(t=>t.id)]))
+   const data=[place.id,seen,[...explored].map(t=>t.id)]
+   if(area.exit){
+    if(savedSeed(player)!==area.runSeed)throw Error('Поход уже завершён или заменён')
+    data.push(area.runSeed)
+   }
+   localStorage.setItem(store,JSON.stringify(data))
   }
   function persist(){
    try{
@@ -198,7 +279,7 @@ const HexField=(()=>{
    }catch{note('Не удалось сохранить карту.')}
   }
   let duel,sheet,returnTo,selected,paired=false
-  let roster=new Map()
+  let roster=new Map(),exitPrompt=false
   const sprites=new Map()
   function sprite(type){
    if(!sprites.has(type)){
@@ -260,8 +341,7 @@ const HexField=(()=>{
      else startFight(duel.enemyType,duel.paired)
     }else{
      const id=duel.encounter.winId,retry=action==='retry'&&duel.result==='Поражение'
-     const index=maps.indexOf(area)
-     loadMap(index)
+     loadMap(area.tint)
      if(retry)engage([...roster.values()].find(e=>e.winId===id))
     }
     return
@@ -275,21 +355,56 @@ const HexField=(()=>{
    focus=true
    cancel()
   }
+  function newDungeon(){
+   if(!hero||duel)return
+   let seed=crypto.getRandomValues(new Uint32Array(1))[0]
+   if(seed===savedSeed(player))seed=(seed+1)>>>0
+   // Replace a run atomically. A storage error must not discard the previous map.
+   try{
+    localStorage.setItem(mapKey(player,runIndex),JSON.stringify(['0,0',0,[],seed]))
+   }catch{return note('Не удалось сохранить новое подземелье. Проверьте свободное место.')}
+   loadMap(runIndex)
+  }
+  const crystalCount=()=>seen.toString(2).split('1').length-1
+  function finishRun(){
+   const n=crystalCount()
+   try{
+    if(savedSeed(player)===area.runSeed)localStorage.removeItem(store)
+   }catch{return note('Не удалось завершить поход. Попробуйте ещё раз.')}
+   loadMap(3)
+   note('Вы вернулись во двор замка. Поход завершён · кристаллы '+n+' из 3.')
+  }
+  function guide(){
+   if(!hero||duel||!area.exit||path.length)return
+   selected=null;target=null;hover=null;focus=true;zoom=1
+   exitPrompt=place===area.exit
+   const way=route(place,area.exit,null,roster)
+   preview=[]
+   for(const step of way){
+    if(!explored.has(step)||preview.length===6)break
+    preview.push(step)
+   }
+   note(exitPrompt?'':preview.length?'До выхода '+way.length*5+' фт · подсвечен ближайший участок пути.':'Путь перекрыт. Осмотритесь вокруг.')
+   draw(performance.now())
+  }
   function loadMap(index){
+   const [loc,n,known,seed]=readMap(player,index)
+   if(index===runIndex&&!validSeed(seed))return loadMap(3)
    selected=duel=null
    cancelAnimationFrame(frame);fingers.clear();drag=null
    target=null;preview=[]
-   area=maps[index];place=area.start;seen=0;zoom=1;focus=true;path=[];hover=null
+   area=index===runIndex?generate(seed):maps[index]
+   place=area.start;seen=0;zoom=1;focus=true;path=[];hover=null
    store=mapKey(player,index)
    explored=new Set()
    try{
-    const [loc,n,known]=JSON.parse(localStorage.getItem(store)||'[]')
     const old=area.board.get(loc)
     if(old&&!old.wall)place=old
     if(Number.isInteger(n)&&n>=0&&n<=7)seen=n
     if(Array.isArray(known))for(const id of known)if(area.board.has(id))explored.add(area.board.get(id))
     localStorage.setItem('ritm-scene-'+player,String(index))
    }catch{}
+   exitPrompt=place===area.exit
    roster=spawn(area,place,won)
    reveal();resize();persist()
   }
@@ -330,6 +445,23 @@ const HexField=(()=>{
    poly([left,mid,bottom],lit?'#0db1aa':'#8463eb')
    poly([mid,right,bottom],lit?'#117c94':'#5639b3')
   }
+  function stairs(){
+   glow(0,-.28,2.25,'#ffb339bb')
+   // Stone arch, sunlight and widening steps, all in local hex coordinates.
+   for(const [r,fill] of [[.68,'#201d27'],[.61,'#e6af5a'],[.5,'#714432'],[.44,'#fff4b8']]){
+    c.beginPath()
+    c.arc(0,-.16,r,Math.PI,2*Math.PI)
+    c.lineTo(r,.42);c.lineTo(-r,.42);c.closePath()
+    c.fillStyle=fill;c.fill()
+   }
+   for(let j=0;j<4;j++){
+    const w=.3+j*.117,y=.02+j*.16
+    c.fillStyle='#52372b';c.fillRect(-w,y,w*2,.18)
+    c.fillStyle=j===0?'#fffdf0':'#ffdc8c';c.fillRect(-w,y,w*2,.084)
+   }
+   poly([[-.13,-.88],[.13,-.88],[.08,-.61],[-.08,-.61]],'#fff4b5')
+   poly([[-.24,-.25],[0,-.51],[.24,-.25],[.09,-.25],[.09,-.07],[-.09,-.07],[-.09,-.25]],'#8c5029')
+  }
   function draw(time=0){
    if(!hero||!w||!h)return
    size=Math.max(fit(),baseSize()*zoom)
@@ -343,6 +475,15 @@ const HexField=(()=>{
     if(aim&&zoom===1){
      cx=(position.x+aim.x)/2;cy=(position.y+aim.y)/2
      size=Math.min(duel?Math.max(size,Math.min(w,h)/9):size,(w-20)/(Math.abs(position.x-aim.x)+2),(h-44)/(Math.abs(position.y-aim.y)+2.5))
+    }else if(area.exit&&!duel&&zoom===1&&(preview.length||path.length)){
+     // Keep the whole suggested leg in view, even around a corner on a phone.
+     let left=cx,right=cx,top=cy,bottom=cy
+     for(const tile of preview.length?preview:path){
+      left=Math.min(left,tile.x);right=Math.max(right,tile.x)
+      top=Math.min(top,tile.y);bottom=Math.max(bottom,tile.y)
+     }
+     cx=(left+right)/2;cy=(top+bottom)/2
+     size=Math.min(size,w/(right-left+2.6),h/(bottom-top+3.8))
     }else if(narrowYard()&&zoom===1)cx-=clamp(cx-root3/2,root3/2)
    }
    if(!zoom){cx=0;cy=0}
@@ -367,7 +508,7 @@ const HexField=(()=>{
     }
    }else{
    const visible=[],mapMode=size<10
-   const cold=area.tint===2
+   const cold=area.tint===2,moss=!!area.exit
    for(const tile of explored){
     const [x,y]=screen(tile)
     if(x< -2*size||x>w+size*2||y< -size*2||y>h+size*2)continue
@@ -375,7 +516,7 @@ const HexField=(()=>{
     const warm=live?tile.light:0
     const near=live&&d===1&&!tile.wall
     const light=live?Math.max(.06,.75-d*.14,warm*.35):0
-    const base=cold?[19,47,68]:area.tint?[40,34,42]:[29,37,62]
+    const base=moss?[18,54,56]:cold?[19,47,68]:area.tint?[40,34,42]:[29,37,62]
     const v=tile.seed%9+light*42
     const color=live?'rgb('+(base[0]+v+warm*30)+','+(base[1]+v+warm*9)+','+(base[2]+v-warm*5)+')':'#242d40'
     if(mapMode){
@@ -410,13 +551,21 @@ const HexField=(()=>{
     if(!live)c.globalAlpha=.62
     if(tile.wall&&area.tint){
      hex(0,.08,1,'#070d19')
-     hex(0,-.08,.97,cold?'#29405a':'#352938')
-     hex(0,-.27,.96,live?(cold?'#547893':'#77605a'):'#354053',warm?'#f6ba71':'#8497ad',.037)
-     hex(0,-.27,.78,cold?'#324e67':'#48383c','#16192999',.04)
+     hex(0,-.08,.97,moss?'#193131':cold?'#29405a':'#352938')
+     hex(0,-.27,.96,live?(moss?'#69978b':cold?'#547893':'#77605a'):'#354053',warm?'#f6ba71':'#8497ad',.037)
+     hex(0,-.27,.78,moss?'#304f50':cold?'#324e67':'#48383c','#16192999',.04)
      c.fillStyle='#0b122455'
      c.fillRect(-.65,-.28,1.3,.055)
      c.fillRect(tile.seed%2?.25:-.25,-.85,.05,.57)
      c.fillRect(tile.seed%2?-.25:.25,-.25,.05,.57)
+     if(moss&&live&&tile.seed%3){
+      const x=tile.seed%2?-.37:.37
+      for(let i=0;i<4;i++){
+       const y=(tile.seed+i)%5*.085-.85
+       hex(x-.14+i*.1,y,.145,'#4c7050')
+       hex(x-.14+i*.1,y-.05,.105,i%2?'#93b969':'#668d4d')
+      }
+     }
     }else if(tile.wall){
      hex(0,.1,.84,'#0d1525')
      hex(0,.02,.72,'#464960','#766f82',.03)
@@ -433,6 +582,7 @@ const HexField=(()=>{
      poly([[-.18,0],[-.3,-.38],[-.1,-.77],[0,-.47],[.23,-.97],[.32,-.33],[.13,0]],'#ffa338')
      poly([[-.1,0],[.09,-.53],[.15,0]],'#fff5ad')
     }else if(tile.relic>=0)crystal(0,0,.95,seen&(1<<tile.relic))
+    else if(tile===area.exit)stairs()
     else if(tile.gate){
      const lit=seen===7
      glow(0,0,1.6,lit?'#ffdb6899':'#8665e199')
@@ -444,6 +594,10 @@ const HexField=(()=>{
    }
    for(const tile of preview.length?preview:path){
     const [x,y]=screen(tile)
+    if(tile===area.exit){
+     hex(x,y,size*.98,null,'#ffe794',2)
+     continue
+    }
     hex(x,y,size*.86,'#126e6a99','#b1ffed',1.6)
     hex(x,y,size*(tile===preview.at(-1)?.35:.13),'#fff9c4')
    }
@@ -481,6 +635,11 @@ const HexField=(()=>{
    }
    if(px>=0&&px<=w&&py>=0&&py<h+size)healthBar(px,head,duel?duel.form||duel.hp:heroHP,duel?duel.formMax||duel.max:heroHP,true)
   }
+  function runHint(){
+   if(place===area.exit)return exitPrompt?'Золотая лестница · выход завершит поход.':'Вы у лестницы. Нажмите «К выходу», чтобы вернуться во двор.'
+   if(path.length)return 'В пути…'
+   return 'До золотой лестницы '+route(place,area.exit,null,roster).length*5+' фт · кристаллы по желанию.'
+  }
   function note(message){
    if(duel){
     const jump=duel.turn.teleport
@@ -489,13 +648,14 @@ const HexField=(()=>{
     info(0,area,0,message||(duel.canSee()||duel.result?duel.last:'Враг вне поля зрения. Подойдите ближе.'),action,duel,!!path.length)
     return
    }
-   const n=seen.toString(2).split('1').length-1
-   const hint=area.tint===3?'Выберите клетку или манекен с мишенью.':
-    place.gate&&seen===7?'Врата зажглись. Путь пройден!':seen===7?'Вернитесь к золотым вратам на севере.':visibleFoes().length?'Нажмите на противника в красной рамке или выберите «Враги».':'Найдите три кристалла и северные врата.'
-   info(n,area,explored.size,message||hint,selected?'Вступить в бой':target?(inRange()?(health(target)?'Атаковать':'Восстановить'):'Вне досягаемости'):preview.length?'Идти · '+preview.length*5+' фт':'',null,!!path.length,target?weapon:null)
+   const n=crystalCount()
+   const hint=message||(area.exit?runHint():area.tint===3?'Выберите клетку или манекен с мишенью.':
+    place.gate&&seen===7?'Врата зажглись. Путь пройден!':seen===7?'Вернитесь к золотым вратам на севере.':visibleFoes().length?'Нажмите на противника в красной рамке или выберите «Враги».':'Найдите три кристалла и северные врата.')
+   info(n,area,explored.size,hint,selected?'Вступить в бой':target?(inRange()?(health(target)?'Атаковать':'Восстановить'):'Вне досягаемости'):preview.length?'Идти · '+preview.length*5+' фт':exitPrompt?'Выйти во двор':'',null,!!path.length,target?weapon:null)
   }
   function inRange(){return distance(place,target)*5<=weapon.reach}
   function cancel(message){
+   exitPrompt=false
    selected=null;preview=[];target=null;weapon=null
    note(message);draw(performance.now())
   }
@@ -515,7 +675,7 @@ const HexField=(()=>{
     note('Манекен · '+health(t)+'/'+dummyMax+' ОЗ · КД '+t.ac+' · '+feet+' фт · '+weapon.name+(weapon.disadvantage?' · помеха':'')+(inRange()?' · '+Realm.signed(weapon.bonus)+' к атаке':' · Подойдите на '+weapon.reach+' фт'))
    }else{
     if(t.wall)return cancel('Проход закрыт. Выберите другую клетку.')
-    if(t===place)return cancel()
+    if(t===place)return !duel&&place===area.exit?guide():cancel()
     if(duel?.turn.teleport){
      if(duel.encounter&&!vision.has(t))return cancel('Прыжок возможен только в видимую клетку.')
      preview=[t]
@@ -557,7 +717,9 @@ const HexField=(()=>{
     note(result+' · '+health(target)+'/'+dummyMax+' ОЗ')
     return
    }
+   if(!duel&&exitPrompt&&!preview.length&&place===area.exit)return finishRun()
    if(!preview.length||duel&&preview.length*5>duel.left)return
+   exitPrompt=false
    reaction=''
    path=preview;preview=[];note('В пути…')
    focus=true;hover=null;begin=performance.now()
@@ -582,8 +744,9 @@ const HexField=(()=>{
    }
    place=path.shift()
    stepOnMap()
-   const near=visibleFoes().find(e=>distance(place,e.tile)===1&&distance(previous,e.tile)>1)
-   if(near)path=[]
+   exitPrompt=place===area.exit
+   const near=!exitPrompt&&visibleFoes().find(e=>distance(place,e.tile)===1&&distance(previous,e.tile)>1)
+   if(near||exitPrompt)path=[]
    if(!reduced.matches||!path.length)persist()
    if(near)selectFoe(near)
   }
@@ -650,7 +813,15 @@ const HexField=(()=>{
   canvas.onpointerleave=()=>{hover=null;draw(performance.now())}
   new ResizeObserver(resize).observe(canvas)
   return {
-   confirm,cancel,startFight,play,enemies,award,
+   confirm,cancel,startFight,play,enemies,award,guide,newDungeon,
+   get scene(){return area.tint},
+   savedRun(){
+    const [,,known,seed]=readMap(player,runIndex)
+    if(!validSeed(seed))return null
+    const run=area.runSeed===seed?area:generate(seed)
+    const percent=Array.isArray(known)?Math.min(100,Math.floor(100*known.length/run.board.size)):0
+    return {percent,rooms:run.rooms,foes:spawn(run,run.start,won).size}
+   },
    get paired(){return paired},
    set paired(value){paired=!!value},
    choose(tile){
@@ -666,7 +837,7 @@ const HexField=(()=>{
     let index=3
     try{
      const last=localStorage.getItem('ritm-scene-'+id)
-     if(last!==null&&maps[Number(last)])index=Number(last)
+     if(last!==null&&(maps[Number(last)]||Number(last)===runIndex))index=Number(last)
      else if(localStorage.getItem('ritm-map-'+id))index=0
     }catch{}
     loadMap(index)
@@ -689,5 +860,5 @@ const HexField=(()=>{
    move(i){const [a,b]=dirs[i];go(area.board.get(key(place.q+a,place.r+b)))}
   }
  }
- return {homes,spawn,sees,distance,forget,view,route,tiles,start,maps,sight,clear}
+ return {generate,runIndex,runName,homes,spawn,sees,distance,forget,view,route,tiles,start,maps,sight,clear}
 })()

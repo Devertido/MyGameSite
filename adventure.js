@@ -13,6 +13,8 @@ const adventure=(()=>{
   $('crHint').textContent=fight?.awardText||message
   $('crHint').scrollTop=0
   $('crActions').hidden=!action
+  $('crGuide').hidden=!area.exit||!!fight
+  $('crGuide').disabled=moving
   $('crZoom').hidden=!!action||!!fight
   $('crConfirm').textContent=action||''
   $('crConfirm').disabled=action==='Вне досягаемости'||action==='Не хватает хода'
@@ -691,9 +693,33 @@ const adventure=(()=>{
   if(battle)return fightMenu(true)
   const p=$('crInfo');p.replaceChildren()
   el(p,'h2','Карты')
+  const inRun=field.scene===HexField.runIndex
+  const run=field.savedRun()
+  if(run){
+   const b=button(p,inRun?HexField.runName:'Продолжить поход',()=>{
+    $('crSheet').close()
+    if(!inRun)field.change(HexField.runIndex)
+   },inRun)
+   b.classList.add('crChoice')
+   el(b,'small',(inRun?'Текущий поход':HexField.runName)+' · разведано '+run.percent+'% · врагов осталось '+run.foes+' из '+run.rooms)
+  }
+  const enter=()=>{$('crSheet').close();field.newDungeon()}
+  const fresh=button(p,'Новое подземелье',()=>{
+   if(!run)return enter()
+   p.replaceChildren()
+   el(p,'h2','Заменить подземелье?')
+   el(p,'p','Герой потеряет путь и кристаллы текущего похода. Опыт за победы и остальные карты сохранятся.')
+   button(p,'Оставить текущую карту',()=>$('crMaps').click(),true).classList.add('crChoice')
+   button(p,'Создать другую карту',enter).classList.add('crChoice','crRemove')
+   $('crSheet').scrollTop=0
+  })
+  fresh.classList.add('crChoice','crNewRun')
+  el(fresh,'small','Случайная карта · 9–14 залов')
+  el(fresh,'small','Выход по золотой лестнице')
+  if(run)el(p,'p','Кнопка «К выходу» подскажет путь. Чтобы прервать поход и вернуться позже, выберите другую карту.','crNote36')
   const descriptions=['Древнее святилище','15 залов · каменные галереи','25 залов · ледяные переходы','Тренировка · 5 манекенов']
   HexField.maps.forEach((area,i)=>{
-   const current=$('crScene').textContent.startsWith(area.name+' ·')
+   const current=field.scene===i
    const b=button(p,area.name,()=>{
     $('crSheet').close()
     if(!current)field.change(i)
@@ -715,6 +741,7 @@ const adventure=(()=>{
  $('crPlus').onclick=()=>field.scale(.25)
  $('crAll').onclick=()=>field.scale(0)
  $('crFocus').onclick=()=>field.center()
+ $('crGuide').onclick=()=>field.guide()
  document.addEventListener('keydown',e=>{
   if(!active||!visible()||$('crSheet').open||e.ctrlKey||e.altKey||e.metaKey)return
   const i=['KeyD','KeyE','KeyW','KeyA','KeyZ','KeyX'].indexOf(e.code)

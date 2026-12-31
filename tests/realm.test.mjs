@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 const source=name=>readFileSync(new URL('../'+name+'.js',import.meta.url),'utf8')
-const {Realm:R,HexField:F,Yard:Y,Levels:L}=vm.runInNewContext(source('talents')+'\n'+source('levels')+'\n'+source('yard')+'\n'+source('duel')+'\n'+source('class-combat')+'\n'+source('path-combat')+'\n'+source('heroes')+'\n'+source('hex-field')+'\n;({Realm,HexField,Yard,Levels})')
+const {Realm:R,HexField:F,Yard:Y,Levels:L,Duel}=vm.runInNewContext(source('talents')+'\n'+source('levels')+'\n'+source('yard')+'\n'+source('duel')+'\n'+source('class-combat')+'\n'+source('path-combat')+'\n'+source('heroes')+'\n'+source('hex-field')+'\n;({Realm,HexField,Yard,Levels,Duel})')
 test('all starter combinations are legal and distinct',()=>{
  for(const job of R.classes.keys())for(const race of R.races.keys())for(const bg of R.backgrounds.keys()){
   const h={...R.preset(job,race),bg,name:'Искра'}
@@ -351,4 +351,96 @@ test('a melee enemy goes around another occupied hex and the fight stays in its 
  assert(!blocked.has(d.enemy)&&!d.enemy.wall)
  assert.equal(board.get(d.enemy.id),d.enemy)
  assert.equal(d.pos,origin)
+})
+test('generated halls have a reachable distant stair and three optional crystals, even with all enemies present',()=>{
+ const ids=new Set(),layouts=new Set()
+ const prefix=L.prefix('hero:12345678-1234-1234-1234-123456789012','win')
+ for(let i=0;i<100;i++){
+  const area=F.generate(i===99?0xffffffff:Math.imul(i,0x9e3779b1)>>>0)
+  const cells=[...area.board.values()],foes=F.spawn(area,area.start)
+  assert(area.rooms>=9&&area.rooms<=14)
+  assert.equal(foes.size,area.rooms)
+  assert.equal(cells.filter(t=>t.gate).length,1)
+  assert.equal(cells.find(t=>t.gate),area.exit)
+  assert.deepEqual(cells.filter(t=>t.relic>=0).map(t=>t.relic).sort(),[0,1,2])
+  assert(F.route(area.start,area.exit,null,foes).length>=24)
+  const reachable=new Set([area.start])
+  for(const t of reachable)for(const n of t.edges)if(!n.wall&&!foes.has(n))reachable.add(n)
+  assert.equal(reachable.size,area.count-foes.size)
+  for(const t of cells)if(t.gate||t.relic>=0)assert(reachable.has(t)&&!t.torch)
+  for(const [t,enemy] of foes){
+   assert(t!==area.start&&!t.wall&&!t.torch&&t.relic<0&&!t.gate)
+   assert(L.valid(prefix+enemy.winId,50))
+   assert(!ids.has(enemy.winId))
+   ids.add(enemy.winId)
+  }
+  layouts.add(cells.filter(t=>!t.wall).map(t=>t.id).sort().join(';'))
+ }
+ assert.equal(layouts.size,100)
+})
+test('a saved seed restores the layout, lighting, enemies and victory keys',()=>{
+ const describe=area=>JSON.stringify([
+  [...area.board.values()].map(t=>[t.id,t.wall,t.relic,t.torch,t.gate,t.light]),
+  [...F.spawn(area,area.start).values()].map(e=>[e.tile.id,e.type,e.winId])
+ ])
+ const a=F.generate(173230),b=F.generate(173230)
+ assert.equal(describe(a),describe(b))
+ const win=F.spawn(a,a.start).values().next().value.winId
+ assert.equal(F.spawn(b,b.start,id=>id===win).size,b.rooms-1)
+ assert.equal(F.maps.length,4)
+})
+test('guided movement needs confirmation, restores after a reload and exits only the active hero',()=>{
+ const records=new Map()
+ const localStorage={getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v),removeItem:k=>records.delete(k)}
+ const field=vm.runInNewContext(source('hex-field')+'\n;HexField',{
+  Yard:Y,Realm:R,Duel,localStorage,performance,crypto:{getRandomValues:arr=>arr.fill(0)},
+  matchMedia:()=>({matches:true}),cancelAnimationFrame(){},drawPawn(){},
+  document:{createElement:()=>({})},ResizeObserver:class{observe(){}}
+ })
+ const hero={...R.preset(),method:'standard'},sheet=R.sheet(hero)
+ let action
+ const view=field.view({getContext:()=>({clearRect(){}})},(n,area,size,hint,next)=>{action=next})
+ const open=id=>view.open(id,hero,sheet)
+ open('B')
+ view.newDungeon()
+ const other=records.get('ritm-map-B:4')
+ open('A')
+ view.newDungeon()
+ const first=records.get('ritm-map-A:4')
+ assert.equal(JSON.parse(first)[3],0)
+ view.guide()
+ assert.match(action,/^Идти/)
+ assert.equal(records.get('ritm-map-A:4'),first)
+ view.confirm()
+ const moved=records.get('ritm-map-A:4')
+ assert.notEqual(moved,first)
+ view.close()
+ open('A')
+ assert.equal(view.scene,field.runIndex)
+ assert.equal(records.get('ritm-map-A:4'),moved)
+ view.change(3)
+ assert(view.savedRun())
+ view.change(field.runIndex)
+ assert.equal(records.get('ritm-map-A:4'),moved)
+ for(let i=0;i<80&&action!=='Выйти во двор';i++){
+  if(action==='Вступить в бой')view.cancel()
+  view.guide()
+  assert.match(action,/^Идти/)
+  view.confirm()
+ }
+ assert.equal(action,'Выйти во двор')
+ view.cancel()
+ assert(view.savedRun())
+ view.guide()
+ assert.equal(action,'Выйти во двор')
+ view.confirm()
+ assert.equal(view.scene,3)
+ assert.equal(view.savedRun(),null)
+ assert.equal(records.get('ritm-map-B:4'),other)
+ field.forget('B')
+ assert(!records.has('ritm-map-B:4'))
+ records.set('ritm-scene-A','4')
+ records.set('ritm-map-A:4','["0,0",0,[],-1]')
+ open('A')
+ assert.equal(view.scene,3)
 })

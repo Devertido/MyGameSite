@@ -198,3 +198,24 @@ body dialog[id][open]{
  #crypt #crInfo h2:first-child{font-size:20px}
 }
 #crypt #crSheet{scroll-padding-top:52px}
+/* A lit stair marks both the entrance card and the dungeon guide. */
+#crypt #crInfo button.crNewRun{
+ color:#ffe7ab;border-color:#699f90;padding-right:80px;
+ background:radial-gradient(ellipse at 90% 80%,#24605588,transparent 55%),linear-gradient(120deg,#143a39,#132235);
+ position:relative;overflow:hidden
+}
+#crypt #crInfo .crNewRun small{color:#c5e8df}
+#crypt .crNewRun::after{
+ content:"";position:absolute;right:22px;top:50%;transform:translateY(-50%);width:40px;height:54px;
+ border:3px solid #f6c775;border-radius:22px 22px 2px 2px;box-shadow:0 0 22px #ffcd6055,inset 0 3px 12px #fff2c5;
+ background:linear-gradient(transparent 53%,#172e37 53% 62%,#edc87e 62% 68%,#172e37 68% 79%,#f5d893 79% 85%,#172e37 85%),linear-gradient(#f2b560,#fffae1)
+}
+#crypt #crGuide{color:#ffdf95;border-color:#b48a50;background:#39312a}
+@media(max-width:600px){
+ #crypt #crZoom:has(#crGuide:not([hidden])) :is(#crAll,#crFocus) span{display:none}
+ #crypt #crZoom:has(#crGuide:not([hidden])) :is(#crAll,#crFocus) svg{display:inline-block}
+}
+@media(orientation:landscape) and (max-height:500px) and (max-width:1024px){
+ #crypt #crZoom:has(#crGuide:not([hidden])){gap:3px;padding-inline:5px}
+ #crypt #crZoom:has(#crGuide:not([hidden])) button{min-width:0}
+}
