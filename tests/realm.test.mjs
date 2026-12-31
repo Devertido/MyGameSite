@@ -532,3 +532,59 @@ test('a hero carries the same inventory across maps, independent of other heroes
  assert(!records.has('ritm-pack-A'))
  assert(records.has('ritm-pack-B'))
 })
+test('painted outdoor maps have distinct, reachable spawns and three accessible crystals',()=>{
+ const ids=new Set()
+ for(const area of F.outdoors){
+  const roster=F.spawn(area,area.start)
+  assert.equal(roster.size,6)
+  assert.equal(area.start.wall,false)
+  assert.equal(area.start.daylight,true)
+  const crystals=[]
+  for(const t of area.board.values()){
+   if(t.relic>=0){crystals.push(t.relic);assert(!t.wall&&!roster.has(t))}
+   if(t.wall||t===area.start)continue
+   assert(Math.abs(t.x*36)<768&&t.y*36+496>0&&t.y*36+496<1024)
+   const blocked=new Set(roster.keys())
+   blocked.delete(t)
+   assert.equal(F.route(area.start,t,null,blocked).at(-1),t)
+  }
+  assert.deepEqual(crystals.sort(),[0,1,2])
+  for(const foe of roster.values()){
+   assert(!ids.has(foe.winId))
+   ids.add(foe.winId)
+  }
+ }
+})
+test('walking between banks requires the bridge while water does not block vision',()=>{
+ const bridge=F.outdoors.find(a=>a.art==='bridge')
+ const from=bridge.board.get('-4,-4'),to=bridge.board.get('8,-4')
+ const water=bridge.board.get('2,-4')
+ assert(water.water&&water.wall)
+ assert(F.clear(bridge.board,from,to))
+ assert(!F.route(from,water).length)
+ const path=F.route(from,to)
+ assert(path.some(t=>Math.abs(t.x)<1&&Math.abs(t.r)<=1))
+ assert(!path.some(t=>t.water))
+ const crossing=new Set([...bridge.board.values()].filter(t=>Math.abs(t.r)<=1))
+ assert(!F.route(from,to,null,crossing).length)
+})
+test('outdoor positions and grid preference survive switching maps and opening the game again',()=>{
+ const records=new Map(),field=testField(records)
+ const hero={...R.preset(),method:'standard'}
+ const create=()=>field.view({getContext:()=>({clearRect(){}})},()=>{})
+ const view=create()
+ view.open('A',hero,R.sheet(hero))
+ assert(view.grid)
+ view.change(5);view.grid=false
+ view.move(0);view.confirm()
+ view.change(6)
+ view.close()
+ const resume=create()
+ resume.open('A',hero,R.sheet(hero))
+ assert(!resume.grid)
+ assert.equal(resume.scene,6)
+ resume.change(5)
+ assert.equal(JSON.parse(records.get('ritm-map-A:5'))[0],'1,0')
+ field.forget('A')
+ assert(!records.has('ritm-map-A:5')&&!records.has('ritm-map-A:6'))
+})

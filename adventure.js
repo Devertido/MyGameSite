@@ -9,7 +9,7 @@ const adventure=(()=>{
   $('crPack').disabled=moving||!!fight?.saving
   $('crPack').classList.toggle('lit',field.inventory().lit)
   $('crScene').textContent=fight?'Раунд '+fight.round+' · '+(fight.result||'Ход '+fight.left+'/'+fight.speed+' фт'+(fight.canSee()?' · цель '+fight.feet()+' фт':' · нет обзора')):
-   area.name+(area.tint===3?' · 5 фт за клетку':' · '+Math.floor(100*known/area.board.size)+'%')
+   area.name+(area.tint===3||area.art?' · 5 фт за клетку':' · '+Math.floor(100*known/area.board.size)+'%')
   $('crCount').hidden=area.tint===3||!!fight
   $('crCount').textContent='◆ '+n+' / 3'
   $('crHint').textContent=fight?.awardText||message
@@ -519,7 +519,7 @@ const adventure=(()=>{
   const top=row(page)
   el(top,'h2','Мои герои')
   button(top,'＋ Создать героя',startDraft,true)
-  el(page,'p','Начните с манекенов во дворе или нажмите «⚔ Бой» на любой карте для поединка. Кнопка «Карты» открывает три подземелья. В каждом найдите три кристалла и вернитесь к северным вратам.')
+  el(page,'p','Начните с манекенов во дворе или нажмите «Карты». Исследуйте поляну, перейдите мост или отправляйтесь в подземелье. Одна клетка — 5 футов.')
   const grid=el(page,'div','','crGrid')
   function card(id,h,legacy=false){
    h=current(id,h)
@@ -747,7 +747,12 @@ const adventure=(()=>{
  $('crMaps').onclick=()=>{
   if(battle)return fightMenu(true)
   const p=$('crInfo');p.replaceChildren()
-  el(p,'h2','Карты')
+  const heading=el(p,'div','','crMapHeading')
+  el(heading,'h2','Карты')
+  const toggle=el(heading,'label','Сетка')
+  const grid=el(toggle,'input')
+  grid.id='crGrid';grid.type='checkbox';grid.checked=field.grid
+  grid.onchange=()=>{field.grid=grid.checked}
   const inRun=field.scene===HexField.runIndex
   const run=field.savedRun()
   if(run){
@@ -773,20 +778,26 @@ const adventure=(()=>{
   el(fresh,'small','Выход по золотой лестнице')
   if(run)el(p,'p','Кнопка «К выходу» подскажет путь. Чтобы прервать поход и вернуться позже, выберите другую карту.','crNote36')
   const descriptions=['Древнее святилище','15 залов · каменные галереи','25 залов · ледяные переходы','Тренировка · 5 манекенов']
-  HexField.maps.forEach((area,i)=>{
+  for(const area of [...HexField.outdoors,...HexField.maps]){
+   const i=area.tint
    const current=field.scene===i
-   const b=button(p,area.name,()=>{
+   const b=button(p,'',()=>{
     $('crSheet').close()
     if(!current)field.change(i)
    },current)
-   b.classList.add('crChoice')
+   b.classList.add('crChoice','crPlace')
+   const thumb=el(b,'canvas')
+   thumb.width=thumb.height=144
+   thumb.setAttribute('aria-hidden','true')
+   BattleArt.thumbnail(area,thumb)
+   const label=el(b,'span',area.name)
    const total=HexField.homes(area).length
    const enemies=HexField.spawn(area,area.start,id=>!!valueOfField(Levels.prefix(active.progress.id,'win')+id))
    const count=enemies.size?'Враги · '+enemies.size+' из '+total:'Все враги побеждены'
-   el(b,'small',descriptions[i]+' · '+area.count+' проходимых клеток'+(total?' · '+count:''))
-  })
-  el(p,'p','Выберите клетку и подтвердите путь. На картах подземелий коснитесь противника и нажмите «Вступить в бой». Побеждённые враги исчезают для этого героя. Во дворе нажмите на манекен для атаки. Перетаскивайте карту и меняйте масштаб двумя пальцами или колесом мыши.')
-  el(p,'p','Затемнённые места уже разведаны. Стены закрывают обзор. Факел из рюкзака освещает до 8 клеток. '+(R.vision(active)?'Тёмное зрение действует на '+R.vision(active)+' клеток.':'Вы видите на 5 клеток и дальше в свете факелов.'))
+   el(label,'small',(area.art?area.count+' клеток':descriptions[i])+(total?' · '+count:''))
+  }
+  el(p,'p','Сетка отмечает доступную для движения местность. Выберите клетку и подтвердите путь. Для боя коснитесь противника и нажмите «Вступить в бой». Побеждённые враги исчезают для этого героя. Во дворе нажмите на манекен для атаки. Перетаскивайте карту и меняйте масштаб двумя пальцами или колесом мыши.')
+  el(p,'p','В подземельях затемнённые места уже разведаны. Стены закрывают обзор. Факел из рюкзака освещает до 8 клеток. '+(R.vision(active)?'Тёмное зрение действует на '+R.vision(active)+' клеток.':'Вы видите на 5 клеток и дальше в свете факелов.'))
   el(p,'p','Разведка и положение каждого героя сохраняются на этом устройстве отдельно для каждой карты.')
   $('crSheet').showModal();$('crSheet').scrollTop=0
  }
