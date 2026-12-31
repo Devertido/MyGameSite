@@ -128,8 +128,8 @@ const HexField=(()=>{
   const dummyMax=20,dummyHP=new Map()
   const health=t=>dummyHP.get(t)??dummyMax
   function healthBar(x,y,hp,max,friendly){
-   const full=size>=23||friendly&&size>=16
-   const width=full?Math.min(54,Math.max(38,size*1.46)):Math.max(11,size*1.34)
+   const full=size>=21||friendly&&size>=16
+   const width=full?Math.min(54,Math.max(34,size*1.46)):Math.max(11,size*1.34)
    const height=full?19:6
    x=Math.max(width/2+2,Math.min(w-width/2-2,x))
    const left=Math.round(x-width/2),top=Math.max(2,Math.round(y-height-2))
@@ -174,14 +174,17 @@ const HexField=(()=>{
    reveal();resize();persist()
   }
   const fit=()=>Math.min(w/(2*area.width),h/(2*area.height))
-  const baseSize=()=>Math.max(23,Math.min(w/13,h/13))
+  // Frame the five training posts, including their health bars, on a narrow screen.
+  const narrowYard=()=>area.tint===3&&w<=500&&w<h
+  const baseSize=()=>narrowYard()?Math.max(21,w/16.25):Math.max(26,Math.min(w/13,h/13))
   function resize(){
-   if(!hero||!canvas.clientWidth)return
+   if(!hero||!canvas.clientWidth||!canvas.clientHeight)return
+   if(drag){fingers.clear();drag=null}
    const dpr=Math.min(devicePixelRatio||1,2)
    w=canvas.clientWidth;h=canvas.clientHeight
    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
    c.setTransform(dpr,0,0,dpr,0,0);c.imageSmoothingEnabled=false
-   draw()
+   draw(performance.now())
   }
   function poly(points,fill,stroke,width=1){
    c.beginPath()
@@ -213,7 +216,11 @@ const HexField=(()=>{
    if(zoom===0)size=fit()
    const dest=path[0]||place,t=path.length?Math.max(0,Math.min(1,(time-begin)/125)):0
    const position={x:place.x+(dest.x-place.x)*t,y:place.y+(dest.y-place.y)*t}
-   if(focus){cx=position.x;cy=position.y}
+   if(focus){
+    cx=position.x;cy=position.y
+    // A half-hex dead zone keeps both outside targets visible on the first step.
+    if(narrowYard()&&zoom===1)cx-=clamp(cx-root3/2,root3/2)
+   }
    if(!zoom){cx=0;cy=0}
    cx=clamp(cx,Math.max(0,area.width-w/(2*size)));cy=clamp(cy,Math.max(0,area.height-h/(2*size)))
    const [px,py]=screen(position)

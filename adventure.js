@@ -5,6 +5,7 @@ const adventure=(()=>{
  const visible=()=>!$('crypt').hidden&&!document.body.classList.contains('locked')&&!document.hidden
  const field=HexField.view($('crMap'),(n,area,known,message,action)=>{
   $('crScene').textContent=area.name+(area.tint===3?' · 5 фт за клетку':' · '+Math.floor(100*known/area.board.size)+'%')
+  $('crCount').classList.toggle('training',area.tint===3)
   $('crCount').textContent=area.tint===3?'Тренировка':'◆ '+n+' / 3'
   $('crHint').textContent=message
   $('crActions').hidden=!action

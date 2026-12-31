@@ -1,0 +1,116 @@
+/* Shared by Safari and the app launched from the Home Screen. */
+:root{
+ --safe-t:env(safe-area-inset-top,0px);
+ --safe-r:env(safe-area-inset-right,0px);
+ --safe-b:env(safe-area-inset-bottom,0px);
+ --safe-l:env(safe-area-inset-left,0px);
+}
+body{padding:var(--safe-t) var(--safe-r) 0 var(--safe-l)}
+dialog[open]{
+ inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+ max-width:calc(100vw - var(--safe-l) - var(--safe-r) - 16px);
+ overflow:auto;overscroll-behavior:contain;
+}
+body dialog[id][open]{
+ max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 16px);
+}
+#crypt:not([hidden]){
+ padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+ overscroll-behavior:none;
+}
+#crypt #crSheet[open]{
+ max-width:calc(100vw - var(--safe-l) - var(--safe-r) - 16px);
+ max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 16px);
+ padding-top:0;
+}
+#crSheet>button:first-child{
+ position:sticky;top:0;z-index:1;display:block;margin-left:auto;
+ box-shadow:0 0 0 4px #121e33;
+}
+#crInfo .crStats>div{font-size:14px;line-height:1.4;overflow-wrap:normal}
+#crypt #crInfo .crChoice small{color:#c4d4e8}
+#crypt #crInfo .crChoice.crGold small{color:#523811}
+#crScroll,#crWorld,#crMap,#crypt #crDetails,#crPage label{min-width:0}
+#crWorld,#crypt .crTop{-webkit-user-select:none;user-select:none}
+#crMap{-webkit-touch-callout:none}
+#crypt .crTools svg{display:none}
+#crScene,#crCount,#crHint{font-variant-numeric:tabular-nums}
+#crHint{overflow-wrap:anywhere}
+#crypt .crTools button{min-height:44px}
+#crypt .crStats label{overflow-wrap:anywhere}
+@media(max-width:600px),(orientation:landscape) and (max-height:500px) and (max-width:1024px){
+ #crypt :is(select,input),body dialog :is(input,select,textarea){font-size:16px}
+ #crypt .crRow{min-width:0}
+ #crypt .crTop,#crWorld>.crRow{padding:2px 10px;gap:6px}
+ #crypt #crScene{letter-spacing:.6px;font-size:12px;padding:1px 6px 3px;line-height:16px}
+ #crypt #crHint{
+  display:grid;align-content:safe center;overflow:auto;
+  height:55px;flex:none;padding:2px 10px;font-size:14px;line-height:17px;
+ }
+ #crypt .crTools{padding:2px 10px 4px}
+ #crypt .crTools button{padding:6px;white-space:nowrap}
+ #crypt #crMinus,#crypt #crPlus{font:22px/1 sans-serif}
+ #crypt :is(#crFocus,#crAll,#crConfirm){flex:1}
+ #crypt #crCancel{flex:0 0 32%}
+ #crypt #crCount{font-size:14px}
+ #crypt #crDetails{padding:6px 10px}
+ #crypt #crPage{padding:8px 12px 24px}
+ #crypt #crPage .crPanel{padding:12px}
+ #crPage .crGrid .crPanel>.crRow:last-child button{flex:auto;padding-inline:8px;font-size:14px}
+ #crypt .crGrid label{margin:3px 0}
+ #crypt .crTop button{white-space:nowrap}
+ #crypt #crMap{border-block:1px solid #34445d}
+ #menuBar #mainNav{width:100%}
+ #menuBar{display:block}
+ #syncBar{margin-top:6px}
+ #mainNav button{flex:1 1 auto;padding-inline:3px;min-width:0}
+ #menuBar #mainNav button{font-size:clamp(12px,3.48vw,15px)}
+ #earned{max-width:calc(100vw - 2 * max(var(--safe-l),var(--safe-r)) - 18px)}
+ #home .grid{grid-template-columns:minmax(0,1fr)}
+ #account button,#profileBtn,#help,#quickSync{min-height:44px}
+}
+@media(max-width:360px){
+ #crypt .crTop button{padding-inline:6px}
+ #crypt #crHome span{display:none}
+ #crypt #crHome{width:44px;font-size:20px}
+ #crypt #crCount{font-size:12px}
+ #crypt .crTools{gap:4px;padding-inline:6px}
+ #menuBar #mainNav{gap:1px;padding:2px}
+ #menuBar #mainNav button{padding-inline:1px}
+}
+@media(max-width:600px) and (max-height:700px){
+ #crypt #crHint{font-size:13px;height:52px;line-height:16px}
+}
+/* A side rail leaves the full safe height for the board when the phone rotates. */
+@media(orientation:landscape) and (max-height:500px) and (max-width:1024px){
+ #crypt:not([hidden]):has(#crWorld:not([hidden])){
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(216px,29vw,260px);
+  grid-template-rows:auto auto auto minmax(0,1fr) auto;
+ }
+ #crWorld:not([hidden]){display:contents}
+ #crypt:has(#crWorld:not([hidden])) #crStatus{display:none}
+ #crypt:has(#crWorld:not([hidden])) .crTop{grid-area:1/2}
+ #crypt:has(#crWorld:not([hidden])) #crHome span{display:none}
+ #crypt:has(#crWorld:not([hidden])) #crHome{min-width:44px;font-size:21px}
+ #crypt:has(#crWorld:not([hidden])) :is(#crHeroes,#crMaps){flex:1}
+ #crypt #crMap{grid-area:1/1/-1/2;height:100%;width:100%;border:0}
+ #crWorld>.crRow:first-child{grid-area:2/2}
+ #crypt .crTop,#crWorld>.crRow{padding:4px 7px;gap:5px}
+ #crypt #crCount{font-size:12px}
+ #crypt #crCount.training{display:none}
+ #crypt #crScene{grid-area:3/2;align-self:center;padding:7px 6px;border-bottom:1px solid #45546a;letter-spacing:.3px}
+ #crypt #crHint{grid-area:4/2;height:auto;min-height:0;line-height:1.35;padding:4px 9px;color:#f4ead5}
+ #crypt .crTools{grid-area:5/2;justify-content:space-between}
+ #crypt .crRow button{padding-inline:5px;font-size:14px}
+ #crypt .crTools svg{display:inline-block}
+ #crypt .crTools span{display:none}
+ #crypt #crConfirm{white-space:normal;line-height:1.1;padding:3px;min-width:0}
+ #crypt #crCancel{flex-basis:34%}
+ #crypt .crTools button{flex:1}
+ #account #cabinetNav{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(orientation:landscape) and (max-height:330px) and (max-width:1024px){
+ #crypt .crTop,#crWorld>.crRow{padding-block:2px}
+ #crypt #crHint{font-size:13px;line-height:16px}
+ #crypt #crScene{padding-block:2px}
+}

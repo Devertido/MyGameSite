@@ -1,0 +1,89 @@
+// Optional browser check after npm run build. Requires playwright-core and its WebKit binary.
+const {webkit,devices}=require('playwright-core')
+const assert=require('node:assert/strict')
+const path=require('node:path')
+
+// CSS pixels: width, height, top, sides, bottom. Include the shorter Safari viewport.
+const screens=[
+ [375,667],[375,629],[375,812,44,0,34],[414,896,44,0,34],[414,715],
+ [390,844,47,0,34],[428,926,47,0,34],[393,852,59,0,34],[430,932,59,0,34],
+ [402,874,62,0,34],[440,956,62,0,34],[420,912,62,0,34],[393,659],[320,530],[375,540],
+ [667,375],[667,285],[812,375,0,44,21],[844,390,0,47,21],[896,414,0,44,21],
+ [852,393,0,59,21],[932,430,0,59,21],[956,440,0,62,21],[812,290,0,50,21],[812,265,0,50,21]
+]
+async function resize(page,[width,height,top=0,side=0,bottom=0]){
+ await page.setViewportSize({width,height})
+ await page.evaluate(insets=>{
+  for(const [key,value] of Object.entries(insets)){
+   document.documentElement.style.setProperty('--safe-'+key,value+'px')
+  }
+  return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))
+ },{t:top,b:bottom,l:side,r:side})
+}
+
+async function check(page,[w,h,top=0,side=0,bottom=0]){
+ const controls=await page.locator('.crTop button:visible,#crWorld button:visible,#crHint,#crScene,#crMap').evaluateAll(items=>
+  items.map(el=>{
+   const {left,top,right,bottom,width,height}=el.getBoundingClientRect()
+   return {id:el.id,left,top,right,bottom,width,height,button:el.tagName==='BUTTON',
+    clipped:el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1}
+  }))
+ for(const box of controls){
+  const label=w+'×'+h+' '+box.id
+  assert(box.left>=side-1&&box.right<=w-side+1&&box.top>=top-1&&box.bottom<=h-bottom+1,label)
+  if(box.button)assert(box.height>=44&&box.width>=44,label)
+  if(box.id!=='crDetails')assert(!box.clipped,label)
+ }
+ const board=controls.find(c=>c.id==='crMap')
+ assert(board.height>=h-top-bottom-(w>h?1:225))
+ return board
+}
+
+async function run(){
+ const browser=await webkit.launch()
+ try{
+  const page=await browser.newPage({...devices['iPhone 15 Pro'],serviceWorkers:'block',reducedMotion:'reduce'})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.route('**/*',r=>r.request().isNavigationRequest()
+   ?r.fulfill({path:path.join(__dirname,'../dist/index.html'),contentType:'text/html'})
+   :r.abort())
+  await page.goto('https://ritm.test/')
+  for(const screen of screens){
+   await resize(page,screen)
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'home '+screen)
+  }
+  const portrait=screens[5],landscape=screens[18]
+  await resize(page,portrait)
+  await page.click('[aria-controls=crypt]')
+  await page.getByRole('button',{name:'Создать героя'}).click()
+  await page.fill('#crName','Щ'.repeat(32))
+  await page.getByRole('button',{name:'Создать и войти'}).click()
+  await page.waitForSelector('#crMap')
+  for(const screen of screens){
+   await resize(page,screen)
+   await check(page,screen)
+  }
+  await resize(page,portrait)
+  const board=await check(page,portrait)
+  const tap=offset=>page.touchscreen.tap(board.left+board.width*(.5+offset),board.top+board.height/2)
+  await tap(.05)
+  await resize(page,landscape)
+  assert.match(await page.textContent('#crConfirm'),/5 фт/)
+  await page.click('#crConfirm')
+  await resize(page,portrait)
+  await tap(.16)
+  await page.evaluate(()=>{Math.random=()=>.999})
+  await page.click('#crConfirm')
+  assert.match(await page.textContent('#crHint'),/d20/)
+  for(const screen of screens){
+   await resize(page,screen)
+   await check(page,screen)
+  }
+  await page.click('#crHome')
+  assert(await page.isVisible('#home'))
+  assert.deepEqual(errors,[])
+  console.log('Mobile checks passed on',screens.length,'viewport configurations')
+ }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

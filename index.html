@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ритм · Трекер привычек</title>
 <meta name="theme-color" content="#176d59"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ритм">
 <link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./ritm-180.png"><link rel="icon" href="./ritm-192.png">
@@ -299,7 +299,7 @@ header{position:relative;padding-top:12px}
 <article style="padding-bottom:51px"><div class="line"><h2>Прогресс по месяцам</h2><div class="tools"><button class="arrow" id="back" aria-label="Предыдущий год">‹</button><b id="yearText"></b><button class="arrow" id="forward" aria-label="Следующий год">›</button></div></div><small>Доля выполненных повторов за прошедшие дни, включая сегодня</small><div class="chart" id="chart"></div></article>
 </section>
 <section id="crypt" hidden aria-label="Приключения">
-<div class="crRow crTop"><button id="crHome">← На главную</button><button id="crHeroes">Герои</button><button hidden id="crMaps">Карты</button><strong id="crCoins"></strong></div>
+<div class="crRow crTop"><button id="crHome" aria-label="На главную">←<span> На главную</span></button><button id="crHeroes">Герои</button><button hidden id="crMaps">Карты</button><strong id="crCoins"></strong></div>
 <div id="crStatus" role="status"></div>
 <div id="crScroll"><div id="crPage"></div></div>
 <div id="crWorld" hidden>
@@ -307,7 +307,7 @@ header{position:relative;padding-top:12px}
 <div id="crScene"></div><canvas id="crMap" aria-label="Подземелье. Нажмите на клетку для перемещения"></canvas>
 <div id="crHint" role="status"></div>
 <div hidden class="crRow crTools" id="crActions"><button id="crConfirm" class="crGold">Идти</button><button id="crCancel">Отмена</button></div>
-<div class="crRow crTools" id="crZoom"><button id="crMinus" aria-label="Уменьшить">−</button><button id="crPlus" aria-label="Увеличить">+</button><button id="crAll">Вся карта</button><button id="crFocus">К герою</button></div>
+<div class="crRow crTools" id="crZoom"><button id="crMinus" aria-label="Уменьшить">−</button><button id="crPlus" aria-label="Увеличить">+</button><button id="crAll" aria-label="Вся карта"><span>Вся карта</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><path d="M12 7l4.4 2.5v5L12 17l-4.4-2.5v-5Z"/></svg></button><button id="crFocus" aria-label="К герою"><span>К герою</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.25"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button></div>
 </div>
 <dialog id="crSheet"><button onclick="this.parentNode.close()">Закрыть</button><div id="crInfo"></div></dialog>
 </section>
@@ -878,6 +878,7 @@ setInterval(()=>{const d=day(new Date());if(+d!==+today){if(year===today.getFull
 <script src="./abilities.js"></script>
 <script src="./vault.js"></script>
 <link rel="stylesheet" href="./themes.css">
+<link rel="stylesheet" href="./mobile.css">
 <script src="./theme-art.js"></script>
 <script src="./journey.js"></script>
 <script src="./heroes.js"></script>
