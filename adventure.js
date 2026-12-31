@@ -3,10 +3,14 @@ const adventure=(()=>{
  const traits=['Черта характера','Вторая черта','Идеал','Привязанность','Слабость']
  const R=Realm,page=$('crPage'),scroll=$('crScroll'),status=$('crStatus')
  const visible=()=>!$('crypt').hidden&&!document.body.classList.contains('locked')&&!document.hidden
- const field=HexField.view($('crMap'),(n,area,known,message)=>{
-  $('crScene').textContent=area.name+' · '+Math.floor(100*known/area.board.size)+'%'
-  $('crCount').textContent='◆ '+n+' / 3'
+ const field=HexField.view($('crMap'),(n,area,known,message,action)=>{
+  $('crScene').textContent=area.name+(area.tint===3?' · 5 фт за клетку':' · '+Math.floor(100*known/area.board.size)+'%')
+  $('crCount').textContent=area.tint===3?'Тренировка':'◆ '+n+' / 3'
   $('crHint').textContent=message
+  $('crActions').hidden=!action
+  $('crZoom').hidden=!!action
+  $('crConfirm').textContent=action||''
+  $('crConfirm').disabled=action==='Вне досягаемости'
  })
  let draft,active,scores
  function el(parent,tag,text='',cls=''){
@@ -80,17 +84,17 @@ const adventure=(()=>{
  }
  function enter(id,h){
   if(!visible()||!unlocked(R.races[h.race]))return
-  reset();active=h;scroll.hidden=true;$('crWorld').hidden=false
+  reset();scores=abilityScores();active=h;scroll.hidden=true;$('crWorld').hidden=false
   $('crDetails').textContent=h.name+' · '+R.classes[h.job].name+' · Ур. 1 ›'
   $('crMaps').hidden=false;$('crCoins').hidden=true
-  field.open(id,h)
+  field.open(id,h,R.sheet(h,scores).mods)
  }
  function roster(){
   page.replaceChildren()
   const top=row(page)
   el(top,'h2','Мои герои')
   button(top,'＋ Создать героя',()=>{reset();scores=abilityScores();draft=R.preset();editor()},true)
-  el(page,'p','Три подземелья. В каждом найдите три кристалла и вернитесь к северным вратам. Меняйте локацию кнопкой «Карты» во время похода.')
+  el(page,'p','Начните с тренировки во дворе замка или выберите одно из трёх подземелий. В каждом подземелье найдите три кристалла и вернитесь к северным вратам. Меняйте локацию кнопкой «Карты» во время похода.')
   const grid=el(page,'div','','crGrid')
   function card(id,h,legacy=false){
    const p=panel(grid),r=R.races[h.race],head=row(p)
@@ -100,7 +104,10 @@ const adventure=(()=>{
    if(legacy)el(p,'p','Раса и класс из прежнего похода. Новый лист первого уровня.')
    const actions=row(p)
    button(actions,'Лист',()=>sheet(h))
-   if(unlocked(r))button(actions,'Войти в подземелье',()=>enter(id,h),true)
+   if(unlocked(r)){
+    button(actions,'Продолжить',()=>enter(id,h),true)
+    button(actions,'Тренировка',()=>{enter(id,h);field.change(3)})
+   }
    else offer(actions,r)
   }
   for(const [id,v] of Object.entries(records.profile||{}))if(id.startsWith('hero:')&&R.valid(v.value))card(id,v.value)
@@ -196,8 +203,8 @@ const adventure=(()=>{
  $('crDetails').onclick=()=>sheet(active)
  $('crMaps').onclick=()=>{
   const p=$('crInfo');p.replaceChildren()
-  el(p,'h2','Подземелья')
-  const descriptions=['Древнее святилище','15 залов · каменные галереи','25 залов · ледяные переходы']
+  el(p,'h2','Карты')
+  const descriptions=['Древнее святилище','15 залов · каменные галереи','25 залов · ледяные переходы','Тренировка · 5 манекенов']
   HexField.maps.forEach((area,i)=>{
    const current=$('crScene').textContent.startsWith(area.name+' ·')
    const b=button(p,area.name,()=>{
@@ -207,11 +214,13 @@ const adventure=(()=>{
    b.classList.add('crChoice')
    el(b,'small',descriptions[i]+' · '+area.count+' проходимых клеток')
   })
-  el(p,'p','Коснитесь открытой клетки для движения. Перетаскивайте карту и меняйте масштаб двумя пальцами или колесом мыши.')
+  el(p,'p','Выберите клетку и подтвердите путь. Во дворе нажмите на манекен для атаки. Перетаскивайте карту и меняйте масштаб двумя пальцами или колесом мыши.')
   el(p,'p','Затемнённые места уже разведаны. Стены закрывают обзор. '+(active.race?'Тёмное зрение действует на 12 клеток.':'Вы видите на 5 клеток и дальше в свете факелов.'))
   el(p,'p','Разведка и положение каждого героя сохраняются на этом устройстве отдельно для каждой карты.')
   $('crSheet').showModal();$('crSheet').scrollTop=0
  }
+ $('crConfirm').onclick=()=>field.confirm()
+ $('crCancel').onclick=()=>field.cancel()
  $('crMinus').onclick=()=>field.scale(-.25)
  $('crPlus').onclick=()=>field.scale(.25)
  $('crAll').onclick=()=>field.scale(0)

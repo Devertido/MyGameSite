@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 const source=name=>readFileSync(new URL('../'+name+'.js',import.meta.url),'utf8')
-const {Realm:R,HexField:F}=vm.runInNewContext(source('heroes')+'\n'+source('hex-field')+'\n;({Realm,HexField})')
+const {Realm:R,HexField:F,Yard:Y}=vm.runInNewContext(source('yard')+'\n'+source('heroes')+'\n'+source('hex-field')+'\n;({Realm,HexField,Yard})')
 test('all starter combinations are legal and distinct',()=>{
  for(const job of R.classes.keys())for(const race of R.races.keys())for(const bg of R.backgrounds.keys()){
   const h={...R.preset(job,race),bg,name:'Искра'}
@@ -39,7 +39,7 @@ test('all walkable hexes reachable and columns blocked',()=>{
 })
 
 test('every chamber and objective can be reached through known cells',()=>{
- for(const area of F.maps){
+ for(const area of F.maps.slice(0,3)){
   const {board,start,count}=area
   const reached=new Set([start])
   for(const t of reached)for(const n of t.edges)if(!n.wall)reached.add(n)
@@ -69,4 +69,23 @@ test('darkvision reaches distant unlit floor but never through pillars',()=>{
  assert(F.sight(halls.board,halls.start,true).size>F.sight(halls.board,halls.start,false).size)
  assert(dark.has(board.get('4,0')))
  assert(!dark.has(board.get('5,0')))
+})
+
+test('training targets block routes, never walk through a dummy',()=>{
+ const yard=F.maps[3],targets=[...yard.board.values()].filter(t=>t.ac)
+ assert.equal(targets.length,5)
+ assert.equal(F.route(yard.start,yard.board.get('3,0')).length,4)
+ for(const t of targets)assert.equal(F.route(yard.start,t).length,0)
+})
+test('level one attacks: AC equality, automatic results, critical dice and spell damage',()=>{
+ const sword=Y.weapon({job:0,race:0},[3,2,1,4],5)
+ const rolls=(...values)=>()=>values.shift()
+ assert.equal(Y.attack(sword,15,rolls(10,6)).damage,9)
+ assert.equal(Y.attack(sword,1,rolls(1)).hit,false)
+ assert.equal(Y.attack(sword,30,rolls(20,6,8)).damage,17)
+ assert.equal(Y.attack({...sword,savage:true},14,rolls(20,3,3,4)).damage,13)
+ const bolt=Y.weapon({job:2,race:1},[3,2,1,4],40)
+ assert.equal(Y.attack(bolt,15,rolls(9,7)).damage,7)
+ assert.equal(Y.weapon({job:1},[3,2],30).die,8)
+ assert.equal(Y.weapon({job:3},[3,2],5).die,6)
 })

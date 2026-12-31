@@ -306,7 +306,8 @@ header{position:relative;padding-top:12px}
 <div class="crRow"><button id="crDetails"></button><strong id="crCount"></strong></div>
 <div id="crScene"></div><canvas id="crMap" aria-label="Подземелье. Нажмите на клетку для перемещения"></canvas>
 <div id="crHint" role="status"></div>
-<div class="crRow crTools"><button id="crMinus" aria-label="Уменьшить">−</button><button id="crPlus" aria-label="Увеличить">+</button><button id="crAll">Вся карта</button><button id="crFocus">К герою</button></div>
+<div hidden class="crRow crTools" id="crActions"><button id="crConfirm" class="crGold">Идти</button><button id="crCancel">Отмена</button></div>
+<div class="crRow crTools" id="crZoom"><button id="crMinus" aria-label="Уменьшить">−</button><button id="crPlus" aria-label="Увеличить">+</button><button id="crAll">Вся карта</button><button id="crFocus">К герою</button></div>
 </div>
 <dialog id="crSheet"><button onclick="this.parentNode.close()">Закрыть</button><div id="crInfo"></div></dialog>
 </section>
@@ -881,6 +882,7 @@ setInterval(()=>{const d=day(new Date());if(+d!==+today){if(year===today.getFull
 <script src="./journey.js"></script>
 <script src="./heroes.js"></script>
 <script src="./extras.js"></script>
+<script src="./yard.js"></script>
 <script src="./hex-field.js"></script>
 <script src="./crypt-art.js"></script>
 <script src="./adventure.js"></script>
