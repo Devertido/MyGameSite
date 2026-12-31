@@ -124,7 +124,28 @@ const HexField=(()=>{
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const screen=t=>[w/2+(t.x-cx)*size,h/2+(t.y-cy)*size]
   const clamp=(value,limit)=>Math.max(-limit,Math.min(value,limit))
-  let preview=[],target,weapon,mods,terrain
+  let preview=[],target,weapon,mods,terrain,heroHP
+  const dummyMax=20,dummyHP=new Map()
+  const health=t=>dummyHP.get(t)??dummyMax
+  function healthBar(x,y,hp,max,friendly){
+   const full=size>=23||friendly&&size>=16
+   const width=full?Math.min(54,Math.max(38,size*1.46)):Math.max(11,size*1.34)
+   const height=full?19:6
+   x=Math.max(width/2+2,Math.min(w-width/2-2,x))
+   const left=Math.round(x-width/2),top=Math.max(2,Math.round(y-height-2))
+   c.save()
+   c.fillStyle='#101723f5'
+   c.fillRect(left,top,width,height)
+   c.fillStyle='#55363b'
+   c.fillRect(left+2,top+height-5,width-4,3)
+   c.fillStyle=friendly?'#4df2b8':'#ff7363'
+   c.fillRect(left+2,top+height-5,(width-4)*hp/max,3)
+   if(full){
+    c.fillStyle='#fff';c.font='bold 11px Arial';c.textAlign='center';c.textBaseline='middle'
+    c.fillText(hp+'/'+max,x,top+7.5)
+   }
+   c.restore()
+  }
   let area=maps[1],vision=new Set(),explored=new Set(),player
   function reveal(){
    vision=area.tint===3?new Set(area.board.values()):sight(area.board,place,hero.race!==0)
@@ -297,13 +318,20 @@ const HexField=(()=>{
    }
    const u=Math.max(18,size*1.45)
    hex(px,py,size*.92,'#418c8a4d','#94f9d8',2)
-   c.drawImage(avatar,px-u*.5,py-u*.61-Math.sin(t*Math.PI)*size*.12,u,u)
+   const head=py-u*.61-Math.sin(t*Math.PI)*size*.12
+   c.drawImage(avatar,px-u*.5,head,u,u)
+   if(area.tint===3)for(const tile of explored){
+    if(!tile.ac)continue
+    const [x,y]=screen(tile)
+    if(x>=0&&x<=w&&y>=0&&y<h+size)healthBar(x,y-size*1.14,health(tile),dummyMax,false)
+   }
+   healthBar(px,head,heroHP,heroHP,true)
   }
   function note(message){
    const n=seen.toString(2).split('1').length-1
    const hint=area.tint===3?'Выберите клетку или манекен с мишенью.':
     place.gate&&seen===7?'Врата зажглись. Путь пройден!':seen===7?'Вернитесь к золотым вратам на севере.':'Найдите три кристалла и северные врата.'
-   info(n,area,explored.size,message||hint,target?(inRange()?'Атаковать':'Вне досягаемости'):preview.length?'Идти · '+preview.length*5+' фт':'')
+   info(n,area,explored.size,message||hint,target?(inRange()?(health(target)?'Атаковать':'Восстановить'):'Вне досягаемости'):preview.length?'Идти · '+preview.length*5+' фт':'')
   }
   function inRange(){return distance(place,target)*5<=weapon.reach}
   function cancel(message){
@@ -318,7 +346,7 @@ const HexField=(()=>{
     target=t
     const feet=distance(place,t)*5
     weapon=Yard.weapon(hero,mods,feet)
-    note('Манекен · КД '+t.ac+' · '+feet+' фт · '+weapon.name+(inRange()?' · +'+weapon.bonus+' к атаке':' · Подойдите на '+weapon.reach+' фт'))
+    note('Манекен · '+health(t)+'/'+dummyMax+' ОЗ · КД '+t.ac+' · '+feet+' фт · '+weapon.name+(inRange()?' · +'+weapon.bonus+' к атаке':' · Подойдите на '+weapon.reach+' фт'))
    }else{
     if(t.wall)return cancel('Проход закрыт. Выберите другую клетку.')
     if(t===place)return cancel()
@@ -331,11 +359,18 @@ const HexField=(()=>{
    if(!hero||path.length)return
    if(target){
     if(!inRange())return
+    if(!health(target)){
+     dummyHP.delete(target)
+     go(target)
+     return
+    }
     const a=Yard.attack(weapon,target.ac)
+    dummyHP.set(target,Math.max(0,health(target)-a.damage))
+    draw(performance.now())
     const title=a.crit?'Критическое попадание':a.hit?'Попадание':'Промах'
     const hit='d20 ('+a.d20+') + '+weapon.bonus+' = '+a.total+' против КД '+target.ac
     const damage=a.hit?' · Урон '+a.damage+' ('+a.dice.join(' + ')+(weapon.damage?' + '+weapon.damage:'')+')':''
-    note(title+' · '+hit+damage)
+    note(title+' · '+hit+damage+' · '+health(target)+'/'+dummyMax+' ОЗ')
     return
    }
    if(!preview.length)return
@@ -416,7 +451,7 @@ const HexField=(()=>{
   return {
    confirm,cancel,
    open(id,h,modifiers){
-    mods=modifiers
+    mods=modifiers.mods;heroHP=modifiers.hp;dummyHP.clear()
     hero=h;player=id;drawPawn(avatar,h)
     let index=3
     try{

@@ -87,7 +87,7 @@ const adventure=(()=>{
   reset();scores=abilityScores();active=h;scroll.hidden=true;$('crWorld').hidden=false
   $('crDetails').textContent=h.name+' · '+R.classes[h.job].name+' · Ур. 1 ›'
   $('crMaps').hidden=false;$('crCoins').hidden=true
-  field.open(id,h,R.sheet(h,scores).mods)
+  field.open(id,h,R.sheet(h,scores))
  }
  function roster(){
   page.replaceChildren()
