@@ -92,12 +92,13 @@ const HexField=(()=>{
  const maps=[scene('Храм кристаллов',tiles,0),scene('Янтарные своды',dungeon(false),1),scene('Ледяные катакомбы',dungeon(true),2),scene('Двор замка',Yard.board(),3)]
  function sight(board,origin,dark){
   const lit=new Set()
-  const limit=dark===24?24:12
+  if(dark===true)dark=12
+  const limit=Math.max(12,dark)
   for(let q=-limit;q<=limit;q++)for(let r=-limit;r<=limit;r++){
    const t=board.get(key(origin.q+q,origin.r+r))
    if(!t)continue
    const d=distance(origin,t)
-   if(d<=limit&&(d<=5||dark||t.light>0)&&clear(board,origin,t))lit.add(t)
+   if(d<=limit&&(d<=5||d<=dark||t.light>0)&&clear(board,origin,t))lit.add(t)
   }
   return lit
  }
@@ -372,7 +373,7 @@ const HexField=(()=>{
     c.drawImage(foeSprite,x-u*.5,y-u*.61,u,u)
     if(x>=0&&x<=w&&y>=0&&y<h+size)healthBar(x,y-u*.61,duel.enemyHP,duel.enemyMax,false)
    }
-   if(px>=0&&px<=w&&py>=0&&py<h+size)healthBar(px,head,duel?duel.hp:heroHP,heroHP,true)
+   if(px>=0&&px<=w&&py>=0&&py<h+size)healthBar(px,head,duel?duel.hp:heroHP,duel?duel.max:heroHP,true)
   }
   function note(message){
    if(duel){
@@ -420,10 +421,12 @@ const HexField=(()=>{
      go(target)
      return
     }
-    const a=Yard.attack(weapon,target.ac)
-    dummyHP.set(target,Math.max(0,health(target)-a.damage))
+    const results=Array.from({length:weapon.beams},()=>Yard.attack(weapon,target.ac))
+    const damage=results.reduce((sum,a)=>sum+a.damage,0)
+    dummyHP.set(target,Math.max(0,health(target)-damage))
     draw(performance.now())
-    note(Yard.outcome(weapon,target.ac,a)+' · '+health(target)+'/'+dummyMax+' ОЗ')
+    const result=results.length>1?'Лучи · '+results.map(a=>a.damage).join(' + ')+' = '+damage+' урона':Yard.outcome(weapon,target.ac,results[0])
+    note(result+' · '+health(target)+'/'+dummyMax+' ОЗ')
     return
    }
    if(!preview.length||duel&&preview.length*5>duel.left)return
@@ -523,6 +526,15 @@ const HexField=(()=>{
      else if(localStorage.getItem('ritm-map-'+id))index=0
     }catch{}
     loadMap(index)
+   },
+   upgrade(h,next){
+    if(!hero)return
+    hero=h;sheet=next;mods=next.mods;heroHP=next.hp
+    if(!duel){
+     reveal()
+     if(target)go(target,weapon.ranged?'ranged':'melee')
+     else draw(performance.now())
+    }
    },
    change:loadMap,
    close(){duel=null;sheet=null;hero=null;mods=null;preview=[];target=null;player=null;fingers.clear();cancelAnimationFrame(frame);path=[];drag=null;c.clearRect(0,0,w,h)},

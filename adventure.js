@@ -10,7 +10,7 @@ const adventure=(()=>{
    area.name+(area.tint===3?' · 5 фт за клетку':' · '+Math.floor(100*known/area.board.size)+'%')
   $('crCount').hidden=area.tint===3
   $('crCount').textContent='◆ '+n+' / 3'
-  $('crHint').textContent=message
+  $('crHint').textContent=fight?.awardText||message
   $('crHint').scrollTop=0
   $('crActions').hidden=!action
   $('crZoom').hidden=!!action||!!fight
@@ -28,13 +28,16 @@ const adventure=(()=>{
    const w=fight.equipment(mode)
    const b=$(mode==='melee'?'crMelee':'crRanged')
    b.hidden=done
-   b.disabled=moving||fight.used||fight.feet()>w.reach
+   b.disabled=moving||!fight.canShoot(mode)
    b.title=w.name+' · '+w.reach+' фт · '+R.signed(w.bonus)+' к атаке'
-   b.textContent=(mode==='melee'?'Ближний':'Дальний')+(fight.feet()<=w.reach&&fight.dis(w)?' ↓':'')
+   b.textContent=(mode==='melee'?'Ближний':'Дальний')+(fight.feet()<=w.reach&&fight.dis(w)?' ↓':w.advantage?' ↑':'')+(fight.extra&&!w.spell?' ×'+fight.extra:'')
   }
-  $('crEnd').disabled=moving
+  $('crLeave').disabled=!!fight.saving
+  $('crEnd').disabled=moving||!!fight.saving
   $('crEnd').textContent=done?'Ещё бой':'Конец хода'
+  $('crLevelUp').hidden=!fight.awarded
   $('crLeave').hidden=!done
+  if(fight.result==='Победа'&&!fight.key)void victory(fight)
  })
  function fightMenu(log=false){
   const p=$('crInfo'),dialog=$('crSheet')
@@ -45,8 +48,12 @@ const adventure=(()=>{
   el(p,'h2',battle?'Поединок · раунд '+battle.round:'Спарринг во дворе')
   if(!battle){
    el(p,'p','Выберите соперника. Первым ходит тот, кто выигрывает инициативу. При равенстве начинаете вы.')
-   option('Страж · КД 13 · 11 ОЗ',()=>field.startFight(false),true).classList.add('crChoice')
-   option('Лучник · КД 12 · 8 ОЗ',()=>field.startFight(true)).classList.add('crChoice')
+   for(const archer of [false,true]){
+    const foe=Levels.opponent(active.level,archer)
+    const b=option((archer?'Лучник':'Страж')+' · КД '+foe.ac+' · '+foe.hp+' ОЗ',()=>field.startFight(archer),!archer)
+    b.classList.add('crChoice')
+    el(b,'small','Уровень '+active.level+' · +'+foe.reward+' XP за победу')
+   }
    el(p,'p','Страж сближается и бьёт мечом. Лучник стреляет издалека, вблизи достаёт кинжал.')
   }else if(log){
    el(p,'h3','Журнал · последние события')
@@ -57,13 +64,15 @@ const adventure=(()=>{
    el(p,'p','Вы · '+b.hp+'/'+b.max+' ОЗ · КД '+b.ac+' · '+b.left+' фт')
    el(p,'p',b.foe+' · '+b.enemyHP+'/'+b.enemyMax+' ОЗ · КД '+b.enemyAC+' · '+b.feet()+' фт')
    if(!b.result){
+    el(p,'p','Атак за действие · '+b.attacks+'   /   За победу · '+b.reward+' XP')
+    if(b.resources())el(p,'p',b.resources(),'crFeature')
     for(const a of b.abilities()){
      const btn=option(a.label,()=>{field.cancel();field.play(a.id)})
      btn.classList.add('crChoice')
      btn.disabled=!a.available
-     el(btn,'small',(a.bonus?'Бонусное действие':'Действие')+' · '+a.desc)
+     el(btn,'small',(a.bonus==='free'?'Не тратит действие':a.bonus?'Бонусное действие':'Действие')+' · '+a.desc)
     }
-    el(p,'p',b.used?'Основное действие потрачено.':'Доступно одно основное действие.')
+    el(p,'p',b.extra?'Осталось атак оружием · '+b.extra:b.used?'Основное действие потрачено.':'Доступно одно основное действие.')
    }
    if(!b.result&&!b.used){
     el(p,'h3','Действие вместо атаки')
@@ -77,15 +86,16 @@ const adventure=(()=>{
   }
   el(p,'h3','Как сражаться')
   el(p,'p','Кнопка «Тактика» открывает действия и умения. Доступные приёмы зависят от класса. За ход можно дополнительно использовать одно бонусное действие. Подробности бросков — в журнале.')
-  el(p,'p','За ход можно пройти расстояние в пределах скорости и один раз атаковать. Нажмите на клетку, подтвердите путь. Цель — соперник в красной рамке. После атаки можно продолжить движение.')
-  el(p,'p','↓ означает помеху. Из двух бросков берётся меньший. Стрельба вплотную идёт с помехой. Уход из ближнего боя даёт сопернику ответный удар. Отход предотвращает его, рывок добавляет движение, уклонение даёт врагу помеху.')
+  el(p,'p','За ход можно пройти расстояние в пределах скорости и совершить действие. Число атак за действие зависит от уровня. Нажмите на клетку, подтвердите путь. Цель — соперник в красной рамке. После атаки можно продолжить движение.')
+  el(p,'p','↑ даёт преимущество (лучший из двух бросков), ↓ означает помеху (худший). Стрельба вплотную идёт с помехой. Уход из ближнего боя даёт сопернику ответный удар. Отход предотвращает его, рывок добавляет движение, уклонение даёт врагу помеху.')
   el(p,'p','Спарринг длится до 0 ОЗ. При выходе из приключения бой сбрасывается. Здоровье, позиция и прогресс на обычной карте сохраняются.')
   dialog.showModal();dialog.scrollTop=0
  }
  $('crFight').onclick=()=>fightMenu()
  $('crMelee').onclick=()=>field.play('melee')
  $('crRanged').onclick=()=>field.play('ranged')
- $('crEnd').onclick=()=>field.play(battle?.result?'retry':'end')
+ $('crEnd').onclick=()=>battle?.result==='Победа'&&!battle.awarded?victory(battle):field.play(battle?.result?'retry':'end')
+ $('crLevelUp').onclick=()=>road(active)
  $('crLeave').onclick=()=>field.play('exit')
  $('crSwitch').onclick=()=>field.switchAttack()
  let draft,active,scores,choices,activeId
@@ -119,44 +129,204 @@ const adventure=(()=>{
   }).disabled=missing>0
   if(missing>0)el(p,'p','Не хватает '+missing+' ◉')
  }
+ function current(id,h){
+  return Levels.build(h,id==='legacy'?h.growthId:id,journey?.xp??0,records.profile)
+ }
+ function progressBox(p,h,detail=false){
+  const {total,base,next,habitXP,combat,wins}=h.progress
+  const card=el(p,'div','','crXp')
+  const top=row(card)
+  el(top,'b','Уровень '+h.level+' / 20')
+  el(top,'span',total.toLocaleString('ru-RU')+' XP')
+  const bar=el(card,'progress')
+  bar.max=next?next-base:1;bar.value=next?total-base:1
+  bar.setAttribute('aria-label','Опыт до следующего уровня')
+  el(card,'small',next?'До уровня '+(h.level+1)+' ещё '+(next-total).toLocaleString('ru-RU')+' XP':'Максимальный уровень')
+  if(detail){
+   el(card,'small','Привычки · '+habitXP.toLocaleString('ru-RU')+' XP')
+   el(card,'small','Победы · '+wins+' · '+combat.toLocaleString('ru-RU')+' XP')
+  }
+ }
+ function pendingBoost(h){
+  return Levels.increases(h.job).filter(n=>n<=h.level&&!h.picksByLevel[n])
+ }
+ function develop(p,h){
+  const left=pendingBoost(h)
+  const buttonText=left.length?'Развитие · +'+left.length*2:'Развитие'
+  const b=button(p,buttonText,()=>road(h),left.length>0)
+  b.classList.add('crGrowth')
+ }
+ function road(h){
+  const dialog=$('crSheet'),p=$('crInfo')
+  p.replaceChildren()
+  el(p,'h2',h.name+' · Развитие')
+  el(p,'p',R.classes[h.job].name+' · '+R.pathName(h))
+  progressBox(p,h,true)
+  const pending=pendingBoost(h)
+  if(pending.length)el(p,'p','Доступно очков характеристик — '+pending.length*2+'. Каждое повышение даёт два очка. Предел до классовых бонусов — 20.')
+  if(battle&&!battle.result)el(p,'p','Распределение очков доступно после поединка.')
+  const stats=R.sheet(h,scores)
+  const cells=el(p,'div','','crStats')
+  R.stats.forEach((name,i)=>el(cells,'div',name+' '+stats.values[i]+' ('+R.signed(stats.mods[i])+')'))
+  for(const n of Levels.increases(h.job).filter(n=>n<=h.level)){
+   const used=h.picksByLevel[n]
+   const pair=used?used.map(i=>R.stats[i]+' +1').join(' · '):'Распределить +2'
+   const b=button(p,'Ур. '+n+' · '+pair,()=>allocation(h,n),!used)
+   b.classList.add('crChoice')
+   b.disabled=!!battle&&!battle.result
+  }
+  el(p,'h3','Умения по уровням')
+  el(p,'p','Золотым выделены умения подкласса. Приёмы арены упрощены для одиночной игры. В бою действуют эффекты из листа и «Тактики». Остальные умения — для справки.')
+  const buttons=row(p),steps=el(p,'div','','crSteps')
+  function show(filter){
+   steps.replaceChildren()
+   for(const b of buttons.children)b.setAttribute('aria-pressed',String(b.dataset.mode===filter))
+   const order=Array.from({length:20},(_,i)=>i+1)
+   for(const n of filter==='learned'?order.reverse():order){
+    const {items,path}=Levels.events(h,n)
+    if(filter==='learned'&&n>h.level||filter==='ahead'&&n<=h.level||filter==='path'&&!path)continue
+    const mark=n===h.level?'current':n<h.level?'done':'future'
+    const step=el(steps,'div','','crStep '+mark)
+    const head=row(step)
+    el(head,'b',(n<=h.level?'✓ ':'')+'Уровень '+n)
+    el(head,'small',Levels.xp[n-1].toLocaleString('ru-RU')+' XP')
+    if(items.length)el(step,'p',items.join(' · '))
+    if(path){
+     el(step,'p',R.pathName(h)+' · '+path,'crFeature')
+     const move=Talents.move({...h,level:n})
+     if(move?.n===n)el(step,'p','Приём арены · '+move.note)
+    }
+    if(!items.length&&!path)el(step,'p','Рост ОЗ и ресурсов класса')
+   }
+  }
+  for(const [mode,title] of [['learned','Открыто'],['ahead','Впереди'],['path','Подкласс']]){
+   const b=button(buttons,title,()=>show(mode))
+   b.dataset.mode=mode
+   if(mode==='ahead')b.disabled=h.level===20
+  }
+  buttons.classList.add('crFilters')
+  show('learned')
+  el(p,'p','Каждая сохранённая отметка даёт 10 XP всем героям. Отмена уменьшает опыт. Выбор характеристик сохранится до возврата уровня. За победу опыт получает только участник. Поражения и манекены опыт не дают.')
+  button(p,'Лист героя',()=>sheet(h))
+  if(!dialog.open)dialog.showModal()
+  dialog.scrollTop=0
+ }
+ function allocation(h,n){
+  const p=$('crInfo'),dialog=$('crSheet'),id=h.progress.id
+  const key=Levels.prefix(id,'asi')+n
+  const initial=valueOfField(key)
+  const boost=[...h.boost]
+  for(const i of h.picksByLevel[n]||[])boost[i]--
+  const start=R.sheet({...h,boost},scores).boosted
+  const pair=[]
+  function redraw(){
+   p.replaceChildren()
+   el(p,'h2','Очки · уровень '+n)
+   el(p,'p',pair.length===2?'Проверьте итоговые значения и нажмите «Применить».':'Осталось очков — '+(2-pair.length)+'. Повысьте одну характеристику на 2 или две на 1.')
+   const cells=el(p,'div','','crBoost')
+   R.stats.forEach((name,i)=>{
+    const count=pair.filter(j=>j===i).length,v=start[i]+count
+    el(cells,'span',name)
+    el(cells,'b',String(start[i])+(count?' → '+v:''))
+    const minus=button(cells,'−',()=>{pair.splice(pair.indexOf(i),1);redraw()})
+    const plus=button(cells,'+',()=>{pair.push(i);redraw()})
+    minus.disabled=!count;plus.disabled=v>=20||pair.length===2
+    minus.setAttribute('aria-label','Уменьшить · '+name);plus.setAttribute('aria-label','Повысить · '+name)
+   })
+   const error=el(p,'p'),actions=row(p)
+   const cancel=button(actions,'Отмена',()=>road(h))
+   const save=button(actions,'Применить',async()=>{
+    if(!visible()||(!valueOfField(id)&&!h.growthId)||initial!==valueOfField(key)||current(id,h).level<n){
+     error.textContent='Данные изменились. Откройте лист заново.';return
+    }
+    save.disabled=cancel.disabled=true
+    if(await updateExtras({[key]:[...pair]},error)){
+     if(!visible())return
+     refresh()
+     if(dialog.open&&save.isConnected)road(current(id,h))
+    }else save.disabled=cancel.disabled=false
+   },true)
+   save.disabled=pair.length!==2
+   if(start.reduce((sum,v)=>sum+20-v,0)<2)error.textContent='Недостаточно места для двух очков. Можно перераспределить прошлые повышения.'
+  }
+  redraw();dialog.scrollTop=0
+ }
+ function updateActive(){
+  if(!active)return
+  active=current(activeId,active)
+  $('crDetails').textContent=active.name+' · Ур. '+active.level+' · '+R.classes[active.job].name+(pendingBoost(active).length?' ↑':' ›')
+  field.upgrade(active,R.sheet(active,scores))
+ }
+ async function victory(fight){
+  if(fight.saving||fight.awarded)return
+  const id=active.progress.id,legacy=activeId==='legacy'
+  const key=fight.key??=Levels.prefix(id,'win')+uid()
+  fight.saving=true
+  $('crEnd').disabled=$('crLeave').disabled=true
+  $('crHint').textContent='Победа! Сохраняем опыт…'
+  const error={textContent:''}
+  for(let i=0;i<80&&(busy||syncing)&&!document.body.classList.contains('locked');i++)await new Promise(resolve=>setTimeout(resolve,100))
+  if(document.body.classList.contains('locked')||(!valueOfField(id)&&!legacy))return
+  const ok=valueOfField(key)===fight.reward||await updateExtras({[key]:fight.reward},error)
+  fight.saving=false
+  if(battle!==fight||!active||document.body.classList.contains('locked'))return
+  $('crEnd').disabled=$('crLeave').disabled=false
+  if(!ok){
+   $('crEnd').textContent='Сохранить XP'
+   $('crHint').textContent=error.textContent+' Повторите сохранение.'
+   return
+  }
+  $('crLevelUp').hidden=false
+  fight.awarded=true
+  updateActive()
+  const notice='+'+fight.reward+' XP · '+(active.level>fight.level?'Новый уровень '+active.level+'! Откройте «Развитие».':'Всего '+active.progress.total+' XP')
+  fight.awardText=notice
+  fight.log.unshift(notice)
+  $('crHint').textContent=notice
+  $('crEnd').textContent='Ещё бой'
+ }
  function summary(h){
   const s=R.sheet(h,scores)
-  return 'Ур. 1 · '+s.hp+' ОЗ · КД '+s.ac+' · '+s.speed+' футов'
+  return 'Ур. '+s.level+' · '+s.hp+' ОЗ · КД '+s.ac+' · '+s.speed+' футов'
  }
  function describe(p,h){
-  const {mods}=R.sheet(h,scores),job=R.classes[h.job]
+  const {mods,level,magic,proficiency,saves,attacks,checks}=R.sheet(h,scores),job=R.classes[h.job]
   el(p,'h3',summary(h))
   el(p,'p',R.races[h.race].info)
   el(p,'p',job.features)
   el(p,'p',job.title+' · '+R.pathName(h)+'. '+R.pathInfo(h))
   el(p,'p',job.gear)
-  el(p,'h3','Оружие для тренировки')
+  el(p,'h3','Боевые параметры')
+  el(p,'p','Атак оружием за действие · '+attacks+'   /   Мастерство +'+proficiency)
+  if(magic.circle)el(p,'p',magic.pact?'Магия договора · '+magic.slots[0]+' яч. '+magic.circle+' круга':'Ячейки по кругам · '+magic.slots.map((count,i)=>(i+1)+' — '+count).join(' / '))
+  for(const text of Yard.effects(h,level))el(p,'p',text,'crFeature')
   for(const mode of ['melee','ranged']){
    const w=Yard.weapon(h,mods,5,mode)
-   el(p,'p',w.name+' · атака '+R.signed(w.bonus)+' · урон 1к'+w.die+(w.damage?R.signed(w.damage):'')+' · '+w.normal+(w.reach>w.normal?'/'+w.reach:'')+' фт')
+   el(p,'p',w.name+' · атака '+R.signed(w.bonus)+' · урон '+(w.beams>1?w.beams+' × ':'')+(w.dice||1)+'к'+w.die+(w.damage?R.signed(w.damage):'')+' · '+w.normal+(w.reach>w.normal?'/'+w.reach:'')+' фт')
   }
   if(h.job===2||h.job===3){
-   const mage=h.job===2,amount=Math.max(1,1+mods[mage?3:4])
+   const mage=h.job===2,amount=Math.max(1,level+mods[mage?3:4])
    const spells=mage?['Волшебная стрела','Щит','Сон','Обнаружение магии','Доспехи мага','Падение пёрышком']:['Лечение ран','Лечащее слово','Указующий перст','Щит веры','Приказ','Убежище','Обнаружение магии','Защита от добра и зла'].filter(n=>!R.pathInfo(h).includes(n))
    el(p,'p',mage?'Заговоры — Огненный снаряд, Свет, Волшебная рука. Книга — '+spells.join(', '):'Заговоры — Указание, Свет, Священное пламя.')
-   el(p,'p','Подготовлено — '+spells.slice(0,amount).join(', '))
+   el(p,'p','Стартовые заклинания — '+spells.slice(0,amount).join(', '))
   }
   el(p,'p',R.backgrounds[h.bg][0]+' · '+R.backgrounds[h.bg][2])
-  el(p,'p','Мастерство +2 · Спасброски — '+job.saves.map(i=>R.stats[i]+' '+R.signed(mods[i]+2)).join(', '))
-  el(p,'p','Навыки — '+[...R.fixed(h),...h.picks].map(i=>R.skills[i]+' '+R.signed(mods[R.skillStats[i]]+2)).join(', '))
+  el(p,'p','Спасброски — '+saves.map((v,i)=>R.stats[i]+' '+R.signed(v)).join(', '))
+  el(p,'p','Навыки — '+checks.map(({i,bonus})=>R.skills[i]+' '+R.signed(bonus)).join(', '))
   el(p,'p','Языки — '+['Общий',...[...R.tongues(h),...h.lang].map(i=>R.languages[i])].join(', '))
  }
  function sheet(h){
   scores=abilityScores()
   const p=$('crInfo');p.replaceChildren()
   el(p,'h2',h.name)
+  progressBox(p,h,true);develop(p,h)
   el(p,'p',[R.races[h.race].name,R.classes[h.job].name,R.alignments[h.alignment]].join(' · '))
   const {values,mods}=R.sheet(h,scores)
   el(p,'p',R.standalone(h)?'D&D 5e · '+R.methods[h.method]+' · с бонусами расы':'Характеристики из «Ритма» · обновляются по итогам недели.')
   const grid=el(p,'div','','crStats')
   R.stats.forEach((n,i)=>el(grid,'div',n+' '+values[i]+' ('+R.signed(mods[i])+')'))
   h.traits?.forEach((v,i)=>{if(v.trim())el(p,'p',traits[i]+' — '+v)})
-  describe(p,h);$('crSheet').showModal();$('crSheet').scrollTop=0
+  describe(p,h);if(!$('crSheet').open)$('crSheet').showModal();$('crSheet').scrollTop=0
  }
  function reset(){
   $('crMaps').hidden=true;$('crCoins').hidden=false
@@ -167,10 +337,10 @@ const adventure=(()=>{
  }
  function enter(id,h){
   if(!visible()||!unlocked(R.races[h.race]))return
-  reset();scores=abilityScores();active=h;activeId=id;scroll.hidden=true;$('crWorld').hidden=false
-  $('crDetails').textContent=h.name+' · '+R.classes[h.job].name+' · Ур. 1 ›'
+  reset();scores=abilityScores();active=current(id,h);activeId=id;scroll.hidden=true;$('crWorld').hidden=false
+  updateActive()
   $('crMaps').hidden=false;$('crCoins').hidden=true
-  field.open(id,h,R.sheet(h,scores))
+  field.open(id,active,R.sheet(active,scores))
  }
  function deletePrompt(id,h){
   const p=$('crInfo'),dialog=$('crSheet'),legacy=id==='legacy'
@@ -186,8 +356,10 @@ const adventure=(()=>{
   const yes=button(actions,'Удалить героя',async()=>{
    yes.disabled=true
    try{
+    const changes=Levels.remove(h.progress.id,records.profile)
+    if(!legacy)changes[id]=null
+    if(Object.keys(changes).length&&!await updateExtras(changes,error))return
     if(legacy)localStorage.removeItem('ritm-crypt-1')
-    else if(!await updateExtras({[id]:null},error))return
     if(yes.isConnected)dialog.close()
     if(visible())refresh()
     if(legacy)HexField.forget(id)
@@ -208,14 +380,17 @@ const adventure=(()=>{
   el(page,'p','Начните с манекенов во дворе или нажмите «⚔ Бой» на любой карте для поединка. Кнопка «Карты» открывает три подземелья. В каждом найдите три кристалла и вернитесь к северным вратам.')
   const grid=el(page,'div','','crGrid')
   function card(id,h,legacy=false){
+   h=current(id,h)
    const p=panel(grid),r=R.races[h.race],head=row(p)
    portrait(head,h);el(head,'h3',h.name)
    el(p,'p',r.name+' · '+R.classes[h.job].name+' · '+R.pathName(h))
    el(p,'p',R.standalone(h)?'D&D 5e · '+R.methods[h.method]:'Характеристики из «Ритма»')
    el(p,'p',summary(h))
-   if(legacy)el(p,'p','Раса и класс из прежнего похода. Новый лист первого уровня.')
+   progressBox(p,h)
+   if(legacy)el(p,'p','Раса и класс из прежнего похода.')
    const actions=row(p)
    button(actions,'Лист',()=>sheet(h))
+   develop(actions,h)
    if(unlocked(r)){
     button(actions,'Продолжить',()=>enter(id,h),true)
     button(actions,'Тренировка',()=>{enter(id,h);field.change(3)})
@@ -229,7 +404,11 @@ const adventure=(()=>{
   try{
    const old=JSON.parse(localStorage.getItem('ritm-crypt-1'))
    if(old&&[old.job,old.race].every(n=>Number.isInteger(n)&&n>=0&&n<4)){
-    card('legacy',{...R.preset(old.job,old.race),name:'Герой склепа'},true)
+    if(!/^hero:[a-f0-9-]{36}$/.test(old.growthId)){
+     old.growthId='hero:'+uid()
+     localStorage.setItem('ritm-crypt-1',JSON.stringify(old))
+    }
+    card('legacy',{...R.preset(old.job,old.race),growthId:old.growthId,name:'Герой склепа'},true)
    }
   }catch{}
   if(!grid.children.length)el(panel(grid),'p','Начните с создания героя. Человек доступен сразу.')
@@ -335,7 +514,7 @@ const adventure=(()=>{
   const h=draft,pos=scroll.scrollTop
   page.replaceChildren()
   const top=row(page);portrait(top,h);el(top,'h2','Новый герой')
-  el(page,'p','D&D 5e · 2014 · Уровень 1. Стартовое снаряжение подобрано по классу. Часть умений пока доступна только в описании листа.')
+  el(page,'p','D&D 5e · 2014 · Уровень '+Levels.levelOf(journey?.xp??0)+' с учётом отметок за привычки. Выберите подкласс заранее. Часть умений доступна только в описании листа.')
   const p=panel(page),name=el(el(p,'label','Имя героя'),'input')
   name.maxLength=32;name.value=h.name;name.placeholder='Введите имя';name.id='crName'
   name.oninput=()=>{h.name=name.value}
@@ -356,7 +535,7 @@ const adventure=(()=>{
   select(grid,'Подкласс · '+job.title,job.paths,h.sub,i=>{h.sub=i;editor()}).id='crSubclass'
   choice('bg','Предыстория',R.backgrounds.map(b=>b[0]))
   choice('alignment','Мировоззрение',R.alignments)
-  el(p,'p',R.pathInfo(h))
+  el(p,'p',R.pathInfo({...h,level:Levels.levelOf(journey?.xp??0)}))
   if(!unlocked(race))offer(row(p),race)
   if(h.race===12&&R.standalone(h)){
    h.plus??=[1,2]
@@ -393,7 +572,7 @@ const adventure=(()=>{
    const input=el(el(story,'label',label),'input')
    input.maxLength=120;input.value=h.traits[i];input.oninput=()=>{h.traits[i]=input.value}
   })
-  describe(panel(page),h)
+  describe(panel(page),{...h,level:Levels.levelOf(journey?.xp??0)})
   const footer=row(page)
   button(footer,'Создать и войти',async()=>{
    if(!h.name.trim()){name.focus();name.reportValidity();return}
@@ -417,7 +596,8 @@ const adventure=(()=>{
   if(!visible())return
   scores=abilityScores()
   $('crCoins').textContent=season().balance+' ◉'
-  if(!active&&!draft)roster()
+  if(active)updateActive()
+  else if(!draft)roster()
   else if(draft)editor()
  }
  $('crHeroes').onclick=()=>{reset();refresh()}

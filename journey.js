@@ -205,7 +205,9 @@ function announce(before,removed,complete,repeated,coins){
  }
  const messages=['+'+xpPerCheck+' XP','+'+coins+' 🪙']
  if(coins>2)messages.push('Задание выполнено!')
- if(before.level<journey.level)messages.push('Уровень '+journey.level)
+ if(before.level<journey.level)messages.push('Ритм · ур. '+journey.level)
+ const promotions=Levels.promoted(records.profile,before.xp,journey.xp)
+ if(promotions.length)messages.push(promotions.length===1?promotions[0][0]+' · ур. '+promotions[0][1]:'Новый уровень у героев · '+promotions.length)
  journey.goals.forEach(([icon,name,,value,target],i)=>{
   if(value>=target&&before.goals[i][3]<target)messages.push(icon+' '+name)
  })
