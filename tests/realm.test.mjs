@@ -389,14 +389,16 @@ test('a saved seed restores the layout, lighting, enemies and victory keys',()=>
  assert.equal(F.spawn(b,b.start,id=>id===win).size,b.rooms-1)
  assert.equal(F.maps.length,4)
 })
-test('guided movement needs confirmation, restores after a reload and exits only the active hero',()=>{
- const records=new Map()
+function testField(records){
  const localStorage={getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v),removeItem:k=>records.delete(k)}
- const field=vm.runInNewContext(source('hex-field')+'\n;HexField',{
+ return vm.runInNewContext(source('hex-field')+'\n;HexField',{
   Yard:Y,Realm:R,Duel,localStorage,performance,crypto:{getRandomValues:arr=>arr.fill(0)},
   matchMedia:()=>({matches:true}),cancelAnimationFrame(){},drawPawn(){},
   document:{createElement:()=>({})},ResizeObserver:class{observe(){}}
  })
+}
+test('guided movement needs confirmation, restores after a reload and exits only the active hero',()=>{
+ const records=new Map(),field=testField(records)
  const hero={...R.preset(),method:'standard'},sheet=R.sheet(hero)
  let action
  const view=field.view({getContext:()=>({clearRect(){}})},(n,area,size,hint,next)=>{action=next})
@@ -443,4 +445,90 @@ test('guided movement needs confirmation, restores after a reload and exits only
  records.set('ritm-map-A:4','["0,0",0,[],-1]')
  open('A')
  assert.equal(view.scene,3)
+})
+test('a carried torch reaches 40 feet from the current hex, respects walls and never shortens darkvision',()=>{
+ const board=new Map()
+ for(let q=0;q<=10;q++)board.set(q+',0',{q,r:0,light:0})
+ const cell=q=>board.get(q+',0')
+ assert(!F.sight(board,cell(0),0).has(cell(6)))
+ assert(F.sight(board,cell(0),0,true).has(cell(8)))
+ assert(!F.sight(board,cell(0),0,true).has(cell(9)))
+ assert(F.sight(board,cell(1),0,true).has(cell(9)))
+ assert(F.sight(board,cell(0),12,true).has(cell(10)))
+ cell(5).wall=true
+ assert(!F.sight(board,cell(0),0,true).has(cell(6)))
+ assert(!F.sight(board,cell(0),12,true).has(cell(6)))
+ assert.equal(cell(8).light,0)
+})
+test('enemies use the same torch visibility in combat, including after extinguishing',()=>{
+ const area=F.maps[1],tile=area.board.get('4,-7')
+ const hero={...R.preset(1),method:'standard'}
+ const encounter={origin:area.start,tile,blocked:new Set(),torch:false}
+ const fight=Y.duel(hero,R.sheet(hero),area.board,1,n=>Math.ceil(n/2),false,encounter)
+ assert(!fight.canSee())
+ encounter.torch=true
+ assert(fight.canSee()&&fight.canShoot('ranged'))
+ encounter.torch=false
+ assert(!fight.canSee()&&!fight.canShoot('ranged'))
+})
+test('a potion consumes both a dose and the action, only for an injured hero',()=>{
+ const hero={...R.preset(0),method:'standard'}
+ const b=Y.duel(hero,R.sheet(hero),F.maps[3].board,0,n=>Math.ceil(n/2))
+ let stock=2
+ const consume=()=>{stock--;return true}
+ assert(!b.drink(consume))
+ assert.equal(stock,2)
+ b.hp=1
+ assert(!b.drink(()=>false))
+ assert(!b.used)
+ assert(b.drink(consume))
+ assert.equal(b.hp,7)
+ assert.equal(stock,1)
+ assert(b.used&&!b.canShoot('ranged'))
+ assert(!b.drink(consume))
+ assert.equal(stock,1)
+ b.used=false
+ b.hp=b.max-1
+ assert(b.drink(consume))
+ assert.equal(b.hp,b.max)
+ assert.equal(stock,0)
+})
+test('a hero carries the same inventory across maps, independent of other heroes and reloads',()=>{
+ const records=new Map(),field=testField(records)
+ const hero={...R.preset(),method:'standard'}
+ let fight
+ const view=field.view({getContext:()=>({clearRect(){}})},(n,area,size,hint,next,b)=>{fight=b})
+ const open=id=>view.open(id,hero,R.sheet(hero))
+ open('A')
+ assert.equal(view.inventory().potions,2)
+ view.toggleTorch()
+ view.change(0)
+ assert(view.inventory().lit)
+ for(const dir of [1,2,2,2,2,2]){
+  view.move(dir)
+  view.confirm()
+ }
+ assert.equal(view.inventory().potions,3)
+ view.close()
+ open('A')
+ assert.equal(view.inventory().potions,3)
+ assert(view.inventory().lit)
+ view.change(3)
+ view.startFight()
+ fight.hp=1
+ view.drink()
+ assert(fight.hp>1&&fight.used)
+ view.drink()
+ assert.equal(view.inventory().potions,2)
+ view.close()
+ open('B')
+ assert(!view.inventory().lit)
+ assert.equal(view.inventory().potions,2)
+ view.toggleTorch()
+ open('A')
+ view.change(0)
+ assert.equal(view.inventory().potions,2)
+ field.forget('A')
+ assert(!records.has('ritm-pack-A'))
+ assert(records.has('ritm-pack-B'))
 })

@@ -6,6 +6,8 @@ const adventure=(()=>{
  let battle=null
  const field=HexField.view($('crMap'),(n,area,known,message,action,fight,moving,trainingWeapon)=>{
   battle=fight
+  $('crPack').disabled=moving||!!fight?.saving
+  $('crPack').classList.toggle('lit',field.inventory().lit)
   $('crScene').textContent=fight?'Раунд '+fight.round+' · '+(fight.result||'Ход '+fight.left+'/'+fight.speed+' фт'+(fight.canSee()?' · цель '+fight.feet()+' фт':' · нет обзора')):
    area.name+(area.tint===3?' · 5 фт за клетку':' · '+Math.floor(100*known/area.board.size)+'%')
   $('crCount').hidden=area.tint===3||!!fight
@@ -364,9 +366,9 @@ const adventure=(()=>{
   }
   $('crLevelUp').hidden=false
   fight.awarded=true
-  field.award(fight)
+  const gained=field.award(fight)
   updateActive()
-  const notice=(previous?'Опыт уже получен':'+'+fight.reward+' XP')+' · '+(active.level>fight.level?'Новый уровень '+active.level+'! Откройте «Развитие».':'Всего '+active.progress.total+' XP')
+  const notice=(gained?'Зелье +'+gained+' · ':'')+(previous?'Опыт уже получен':'+'+fight.reward+' XP')+' · '+(active.level>fight.level?'Новый уровень '+active.level+'! Откройте «Развитие».':'Всего '+active.progress.total+' XP')
   fight.awardText=notice
   fight.log.unshift(notice)
   $('crHint').textContent=notice
@@ -376,6 +378,59 @@ const adventure=(()=>{
   const s=R.sheet(h,scores)
   return 'Ур. '+s.level+' · '+s.hp+' ОЗ · КД '+s.ac+' · '+s.speed+' футов'
  }
+ function weaponLine(w){
+  return 'Атака '+R.signed(w.bonus)+' · урон '+(w.beams>1?w.beams+' × ':'')+(w.dice||1)+'к'+w.die+(w.damage?R.signed(w.damage):'')+' · '+w.normal+(w.reach>w.normal?'/'+w.reach:'')+' фт'
+ }
+ function inventory(){
+  if(!active||!visible()||$('crPack').disabled)return
+  const dialog=$('crSheet'),root=$('crInfo')
+  root.replaceChildren()
+  const p=el(root,'div','','crInventory')
+  const bag=field.inventory(),sheet=R.sheet(active,scores)
+  el(p,'h2','Инвентарь')
+  el(p,'p',active.name+' · '+(battle?.hp??sheet.hp)+'/'+(battle?.max??sheet.hp)+' ОЗ','crOwner')
+  function item(icon,name,desc,use){
+   const control=use?button(p,'',()=>{
+    dialog.close()
+    if(active&&visible())use()
+   }):el(p,'div')
+   control.className='crItem'
+   const slot=el(control,'div','','crIcon')
+   const canvas=el(slot,'canvas')
+   canvas.setAttribute('aria-hidden','true')
+   drawItem(canvas,icon)
+   const body=el(control,'div')
+   el(body,'b',name);el(body,'small',desc)
+   return control
+  }
+  const torch=item('torch','Факел',bag.lit?'Горит · свет до 40 фт':'Погашен · без расхода топлива',field.toggleTorch)
+  torch.id='crTorch'
+  torch.disabled=!!battle?.result
+  torch.classList.toggle('lit',bag.lit)
+  el(torch,'span',bag.lit?'Потушить':'Зажечь')
+  const potion=item('potion','Лечебное зелье','2к4 + 2 ОЗ · действие',field.drink)
+  potion.id='crPotion'
+  potion.disabled=!!bag.reason
+  if(bag.reason)el(potion.children[1],'small',bag.reason,'crReason')
+  el(potion,'span',bag.reason?'× '+bag.potions:'Выпить · '+bag.potions)
+  if(bag.crystals!==null){
+   const count=[1,2,4].filter(bit=>bag.crystals&bit).length
+   const crystals=item('shard','Кристаллы карты','Каждый новый кристалл даёт зелье'+(battle?.encounter?' после победы.':'.'))
+   el(crystals,'span',count+' / 3')
+  }
+  el(p,'h3','Боевой набор')
+  for(const mode of ['melee','ranged']){
+   const w=battle?battle.equipment(mode):Yard.weapon(active,sheet.mods,5,mode)
+   item(w.spell?'magic':w.ranged?'bow':'sword',w.name,weaponLine(w))
+  }
+  const gear=el(p,'details')
+  el(gear,'summary','Снаряжение класса')
+  el(gear,'p',R.classes[active.job].gear)
+  el(p,'p','Запас зелий и состояние факела сохраняются для этого героя на устройстве.','crLocal')
+  dialog.showModal();dialog.scrollTop=0
+ }
+ drawItem($('crPackIcon'),'bag')
+ $('crPack').onclick=inventory
  function describe(p,h){
   const {mods,level,magic,proficiency,saves,attacks,checks}=R.sheet(h,scores),job=R.classes[h.job]
   el(p,'h3',summary(h))
@@ -389,7 +444,7 @@ const adventure=(()=>{
   for(const text of Yard.effects(h,level))el(p,'p',text,'crFeature')
   for(const mode of ['melee','ranged']){
    const w=Yard.weapon(h,mods,5,mode)
-   el(p,'p',w.name+' · атака '+R.signed(w.bonus)+' · урон '+(w.beams>1?w.beams+' × ':'')+(w.dice||1)+'к'+w.die+(w.damage?R.signed(w.damage):'')+' · '+w.normal+(w.reach>w.normal?'/'+w.reach:'')+' фт')
+   el(p,'p',w.name+' · '+weaponLine(w))
   }
   if(h.job===2||h.job===3){
    const mage=h.job===2,amount=Math.max(1,level+mods[mage?3:4])
@@ -416,7 +471,7 @@ const adventure=(()=>{
   describe(p,h);if(!$('crSheet').open)$('crSheet').showModal();$('crSheet').scrollTop=0
  }
  function reset(){
-  $('crMaps').hidden=true;$('crCoins').hidden=false
+  $('crPack').hidden=true;$('crMaps').hidden=true;$('crCoins').hidden=false
   field.close();battle=null;scores=null;active=null;activeId=null;draft=null;choices=null
   $('crSheet').close();$('crInfo').replaceChildren();page.replaceChildren()
   $('crDetails').textContent=status.textContent=''
@@ -426,7 +481,7 @@ const adventure=(()=>{
   if(!visible()||!unlocked(R.races[h.race]))return
   reset();scores=abilityScores();active=current(id,h);activeId=id;scroll.hidden=true;$('crWorld').hidden=false
   updateActive()
-  $('crMaps').hidden=false;$('crCoins').hidden=true
+  $('crPack').hidden=false;$('crMaps').hidden=false;$('crCoins').hidden=true
   field.open(id,active,R.sheet(active,scores))
  }
  function deletePrompt(id,h){
@@ -731,7 +786,7 @@ const adventure=(()=>{
    el(b,'small',descriptions[i]+' · '+area.count+' проходимых клеток'+(total?' · '+count:''))
   })
   el(p,'p','Выберите клетку и подтвердите путь. На картах подземелий коснитесь противника и нажмите «Вступить в бой». Побеждённые враги исчезают для этого героя. Во дворе нажмите на манекен для атаки. Перетаскивайте карту и меняйте масштаб двумя пальцами или колесом мыши.')
-  el(p,'p','Затемнённые места уже разведаны. Стены закрывают обзор. '+(R.vision(active)?'Тёмное зрение действует на '+R.vision(active)+' клеток.':'Вы видите на 5 клеток и дальше в свете факелов.'))
+  el(p,'p','Затемнённые места уже разведаны. Стены закрывают обзор. Факел из рюкзака освещает до 8 клеток. '+(R.vision(active)?'Тёмное зрение действует на '+R.vision(active)+' клеток.':'Вы видите на 5 клеток и дальше в свете факелов.'))
   el(p,'p','Разведка и положение каждого героя сохраняются на этом устройстве отдельно для каждой карты.')
   $('crSheet').showModal();$('crSheet').scrollTop=0
  }

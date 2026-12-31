@@ -71,3 +71,52 @@ function drawFoe(canvas,type){
   if(colors[key]){c.fillStyle=colors[key];c.fillRect(2+x*2,3+y*2,2,2)}
  }))
 }
+
+// Inventory sprites use the same hard pixel edges as the hero tokens.
+function drawItem(canvas,type){
+ const c=canvas.getContext('2d')
+ canvas.width=canvas.height=16
+ const colors={k:'#120f21',b:'#62353a',o:'#b46032',t:'#ea9853',y:'#ffcd60',w:'#fff4be',
+  r:'#f34a42',p:'#ff8892',d:'#992346',a:'#73ffe6',u:'#338bba',g:'#6662c6',v:'#b99bff',
+  i:'#c4d9ff',s:'#7285aa',n:'#334368'}
+ const shapes={
+  bag:[
+   '.....kkkkkk','....ktyyookk','...kkbkkkbokk','..ktyttttttobk',
+   '..kttttoooookk','.kktooooooobkkk','ktoookkkkooobotk','kobbbkyykbbbbbok',
+   'ktkkbkwwkbkkbbok','ktkkokyykokkbokk','kobkkkkkkkkbbobk','kbkttoooooobkbbk',
+   'kkktyttyytbbkkkk','..ktoookyookbk','..kbboooooobbk','...kkkkkkkkkk'],
+  torch:[
+   '........y','.......oy...t','......orot..o','....t.royorr',
+   '....ooryyyroo','....roywwwyro','.....oywwyro','....kikyrok',
+   '....ksiskk','....kbsik','...kotkk','..kotbk',
+   '.kotbk','kttbk','kobk','.kk'],
+  potion:[
+   '.....kkkkkk','.....kttobk','....ksyyysik','....kikkkksk',
+   '.....kinnsk','....kinkknsk','...kiinnnnnsk','..kiipprrdddnk',
+   '..kipwprrrrdnk','..kiwprrrrrdnk','..kiprrrrrddnk','..ksrrrrrdddnk',
+   '...ksrdddddnk','....ksipppnk','.....kkkkkk'],
+  shard:[
+   '.......w','......wiv','.....wivvv','....wivvvvg','...wivvvvvgk',
+   '...wivvvvggk','...wivvvgggk','...ivvvgggnk','...ggggggnnk',
+   '....vvgggnk','....ivgggnk','.....vggnk','......vgnk','.......gn','.......g'],
+  sword:[
+   '............iwwk','...........iwwsk','..........iwwssk','.........iwwssk',
+   '........iwwssk','.......iwwssk','......iwwssk','..kk.iwwssk',
+   '..kykiwssk','..ktykssk','...ktayk','...kbktykk',
+   '..kotkktkk','.kybk..kk','kyyk','.kk'],
+  magic:[
+   '......i','.....ivv......a','..a..ivvg....a','....wivggg',
+   '...iwivvvgg','...aiwwivvg..a','..aaiwwiiggga','..auuaiwvggaa',
+   '...uuuaivvgu','....guauuug','....nngggn','...guik',
+   '..iugk','..ugn','.vgk','.gk'],
+  bow:[
+   '...yyo......iww','....ktyyk..iiww','....s.ktyyiisk','....s...iiyyk',
+   '....s..iiktyok','....s.iik.kyok','....siik...kok','....iik....ktk',
+   '...iik......to','..iiisssssssto','.aiik.......tk','aaik........ok',
+   'auk.........ok','u...........k']
+ }
+ const sprite=shapes[type]||shapes.shard
+ sprite.forEach((row,y)=>[...row].forEach((ch,x)=>{
+  if(colors[ch]){c.fillStyle=colors[ch];c.fillRect(x,y,1,1)}
+ }))
+}

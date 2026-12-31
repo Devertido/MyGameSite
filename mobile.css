@@ -219,3 +219,51 @@ body dialog[id][open]{
  #crypt #crZoom:has(#crGuide:not([hidden])){gap:3px;padding-inline:5px}
  #crypt #crZoom:has(#crGuide:not([hidden])) button{min-width:0}
 }
+
+#crypt #crPack{display:flex;align-items:center;justify-content:center;gap:7px;min-width:44px;padding:6px 10px;margin-left:auto;position:relative}
+#crypt #crPack:not([hidden])+#crMaps{margin-left:0}
+#crypt #crPackIcon{width:26px;height:26px;background:none;border-radius:0}
+#crypt #crPack.lit{border-color:#f5ba5a;background:radial-gradient(circle at 40% 20%,#775133,#362a2d)}
+#crypt #crPack.lit::after{content:"";position:absolute;width:7px;height:7px;top:4px;right:4px;border-radius:50%;background:#ffde83;box-shadow:0 0 7px #ff9a31}
+#crypt #crInfo .crInventory h2{margin:0 0 2px}
+#crypt #crInfo .crOwner{margin:0 0 14px;color:#9ee7d6}
+#crypt #crInfo .crInventory h3{margin:18px 0 6px;font-size:16px}
+#crypt #crInfo .crItem{
+ display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;
+ background:#192940;border:1px solid #364d69;color:#f2f6ff;border-radius:13px;margin:8px 0;padding:11px;width:100%;font-size:16px;line-height:1.3
+}
+#crypt #crInfo .crItem small{display:block;font-size:14px;color:#c0cee4;font-weight:400;margin-top:3px;line-height:1.28}
+#crypt #crInfo .crItem small.crReason{color:#e8c48d}
+#crypt #crInfo .crItem span{color:#bbd6eb;font-size:14px;white-space:nowrap;font-weight:600}
+#crypt #crInfo button.crItem:disabled{opacity:1}
+#crypt #crInfo button.crItem:not(:disabled) span{padding:9px;background:#ffda8e;color:#352416;border-radius:9px}
+#crypt #crInfo button.crItem:not(:disabled):hover{border-color:#ffdc94}
+#crypt #crInfo button.crItem.lit{background:linear-gradient(110deg,#533629,#272839);border-color:#ad7842}
+#crypt #crInfo button.crItem.lit span{background:#453730;color:#ffe3a5;box-shadow:inset 0 0 0 1px #aa864c}
+#crypt .crIcon{width:46px;height:46px;display:grid;place-items:center;border-radius:10px;background:radial-gradient(circle,#264061,#0d182c);border:1px solid #3e5876}
+#crypt .crIcon canvas{width:32px;height:32px;image-rendering:pixelated}
+#crypt #crTorch .crIcon{background:radial-gradient(circle at 65% 32%,#a45022,#2e2326);border-color:#92653d}
+#crypt #crTorch:not(.lit) canvas{filter:grayscale(.8)}
+#crypt #crPotion .crIcon{background:radial-gradient(circle,#742c49,#2d1d31);border-color:#793754}
+#crypt .crInventory summary{color:#c6def6;cursor:pointer;font-weight:600;padding:12px 0}
+#crypt #crInfo .crLocal{color:#a0b6d1;font-size:13px;margin:0 0 6px}
+@media(max-width:600px),(orientation:landscape) and (max-height:500px) and (max-width:1024px){
+ #crypt #crPack span{display:none}
+ #crypt #crPack{padding:5px;width:44px}
+}
+@media(max-width:420px){
+ #crypt #crInfo .crItem{grid-template-columns:38px minmax(0,1fr) auto;font-size:15px;gap:8px;padding:9px}
+ #crypt #crInfo .crItem small,#crypt #crInfo .crItem span{font-size:13px}
+ #crypt .crIcon{width:38px;height:38px}
+ #crypt .crIcon canvas{width:28px;height:28px}
+ #crypt #crInfo button.crItem:not(:disabled) span{padding:8px 6px}
+}
+@media(max-width:392px){
+ #crypt .crTop:has(#crPack:not([hidden])) #crHome span{display:none}
+ #crypt .crTop:has(#crPack:not([hidden])) #crHome{width:44px;font-size:20px}
+}
+@media(orientation:landscape) and (max-height:500px) and (max-width:1024px){
+ #crypt .crTop:has(#crPack:not([hidden])){gap:3px;padding-inline:4px}
+ #crypt .crTop:has(#crPack:not([hidden])) button{padding-inline:2px}
+ #crypt .crTop:has(#crPack:not([hidden])) :is(#crHeroes,#crMaps){font-size:13px;min-width:44px}
+}

@@ -26,12 +26,12 @@ const Duel=(()=>{
   }
   const feet=()=>HexField.distance(s.pos,s.enemy)*5
   const occupied=t=>encounter?.blocked.has(t)
-  const visible=t=>!encounter||HexField.sees(board,s.pos,t,Realm.vision(hero))
+  const visible=t=>!encounter||HexField.sees(board,s.pos,t,Realm.vision(hero),encounter.torch)
   const canSee=()=>visible(s.enemy)
   const dice=(n,die)=>Array.from({length:n},()=>roll(die)).reduce((a,b)=>a+b,0)
   const int=n=>Math.max(1,n)
   const d20=(adv,dis)=>{const r=roll(20);return !!adv===!!dis?r:adv?Math.max(r,roll(20)):Math.min(r,roll(20))}
-  const state={dim:enemy.caster||enemy.undead},turn={},pools={},names={},until={},ailments={},auto={},hooks={}
+  const state={get dim(){return !encounter?.torch&&(enemy.caster||enemy.undead)}},turn={},pools={},names={},until={},ailments={},auto={},hooks={}
   const on=(event,fn)=>(hooks[event]??=[]).push(fn)
   const fire=(event,data={})=>{for(const fn of hooks[event]||[])fn(data);return data}
   function pool(key,label,max){
@@ -131,6 +131,19 @@ const Duel=(()=>{
    target.hp+=amount
    if(target===s&&target.hp>0)state.undying=false
    log(name+' · '+(target===s?'герой':target.name)+' +'+amount+' ОЗ')
+  }
+  function potionReason(){
+   if(s.result)return 'Бой завершён'
+   if(s.form)return 'Вернитесь в обычный облик'
+   if(turn.still||s.used)return 'Действие потрачено'
+   if(s.hp>=s.max)return 'Здоровье полное'
+   return ''
+  }
+  function drink(consume){
+   if(potionReason()||!consume())return false
+   s.used=true
+   heal(dice(2,4)+2,'Лечебное зелье')
+   return true
   }
   function temp(n){s.temp=Math.max(s.temp,n,0);log('Временные ОЗ · '+s.temp)}
   function receive(n,kind='рубящий',source=enemy.name){
@@ -473,7 +486,7 @@ const Duel=(()=>{
   const ctx={s,enemy,hero,sheet,l,j,k,p,m,power,dc,tier,is,log,roll,dice,d20,int,feet:()=>canSee()?feet():Infinity,melee,fire,on,state,turn,pools,pool,spend,rank,takeSlot,
    reaction,respond,menu,passive,effect,has,expire,focus,inflict,afflicted,ailments,helpless,enemySave,save,hurt,burst,receive,heal,temp,
    companion,assist,allyAlive,moveEnemy,teleport,equipment,dis,strike,spellAttack}
-  Object.assign(s,{feet,canSee,walk,equipment,dis,canShoot,shoot,abilities,resources,status,tactic,end,auto,reactions,notes,turn,jump,risk:()=>!s.disengaged&&!noReaction()&&!has('Невидимость')})
+  Object.assign(s,{feet,canSee,potionReason,drink,walk,equipment,dis,canShoot,shoot,abilities,resources,status,tactic,end,auto,reactions,notes,turn,jump,risk:()=>!s.disengaged&&!noReaction()&&!has('Невидимость')})
   if(j===9&&k===1&&l>=3&&!paired){enemy.surprised=roll(20)+m[1]+p>10+enemy.saves[4];if(enemy.surprised)log('Засада удалась')}
   if(paired)companion('Союзник',8+4*l,6,p+2,2,12+p,true)
   respond('opportunity','Провоцированная атака','Ударить врага, когда он покидает вашу досягаемость','opportunity',melee,()=>{

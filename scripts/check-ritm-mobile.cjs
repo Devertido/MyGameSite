@@ -60,6 +60,17 @@ async function run(){
   await page.fill('#crName','Щ'.repeat(32))
   await page.getByRole('button',{name:'Создать и войти'}).click()
   await page.waitForSelector('#crMap')
+  await page.click('#crPack')
+  assert(await page.isDisabled('#crPotion'))
+  for(const screen of screens){
+   await resize(page,screen)
+   assert(await page.evaluate(()=>['crSheet','crTorch','crPotion'].every(id=>{
+    const el=document.getElementById(id)
+    return el.scrollWidth<=el.clientWidth+1
+   })),'inventory overflow '+screen)
+  }
+  await page.click('#crTorch')
+  assert(await page.locator('#crPack').evaluate(b=>b.classList.contains('lit')))
   for(const screen of screens){
    await resize(page,screen)
    await check(page,screen)

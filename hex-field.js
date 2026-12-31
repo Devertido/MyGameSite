@@ -184,18 +184,18 @@ const HexField=(()=>{
   }
   return roster
  }
- function sees(board,origin,t,dark){
+ function sees(board,origin,t,dark,torch=false){
   const d=distance(origin,t)
-  return d<=Math.max(12,dark)&&(d<=5||d<=dark||t.light>0)&&clear(board,origin,t)
+  return d<=Math.max(12,dark)&&(d<=(torch?8:5)||d<=dark||t.light>0)&&clear(board,origin,t)
  }
- function sight(board,origin,dark){
+ function sight(board,origin,dark,torch=false){
   const lit=new Set()
   if(dark===true)dark=12
   const limit=Math.max(12,dark)
   for(let q=-limit;q<=limit;q++)for(let r=-limit;r<=limit;r++){
    const t=board.get(key(origin.q+q,origin.r+r))
    if(!t)continue
-   if(sees(board,origin,t,dark))lit.add(t)
+   if(sees(board,origin,t,dark,torch))lit.add(t)
   }
   return lit
  }
@@ -225,7 +225,17 @@ const HexField=(()=>{
  }
  const validSeed=n=>Number.isInteger(n)&&n>=0&&n<=0xffffffff
  const savedSeed=id=>readMap(id,runIndex)[3]
+ const packKey=id=>'ritm-pack-'+id
+ function readPack(id){
+  let data
+  try{data=JSON.parse(localStorage.getItem(packKey(id)))}catch{}
+  const potions=data?.potions
+  const claimed=Array.from({length:runIndex+1},(_,i)=>Number(data?.claimed?.[i])&7)
+  return {lit:data?.lit===true,potions:Number.isSafeInteger(potions)&&potions>=0?potions:2,
+   claimed,seed:validSeed(data?.seed)?data.seed:null}
+ }
  function forget(id){
+  localStorage.removeItem(packKey(id))
   for(const index of [...maps.keys(),runIndex])localStorage.removeItem(mapKey(id,index))
   localStorage.removeItem('ritm-scene-'+id)
  }
@@ -260,8 +270,58 @@ const HexField=(()=>{
    c.restore()
   }
   let area=maps[1],vision=new Set(),explored=new Set(),player
+  let pack,pendingLoot=0
+  function storePack(next){
+   localStorage.setItem(packKey(player),JSON.stringify(next))
+   pack=next
+  }
+  // Track rewards with their map and seed. Loading a map cannot award a second vial.
+  function collect(){
+   if(!seen||area.tint===3)return 0
+   const i=area.tint
+   if((!area.exit||area.runSeed===pack.seed)&&!(seen&~pack.claimed[i]))return 0
+   const next=readPack(player)
+   if(area.exit&&next.seed!==area.runSeed){
+    next.claimed[i]=0;next.seed=area.runSeed
+   }
+   const gained=crystalCount(seen&~next.claimed[i])
+   next.claimed[i]|=seen
+   next.potions+=gained
+   storePack(next)
+   return gained
+  }
+  function inventory(){
+   return {lit:pack.lit,potions:pack.potions,crystals:area.tint===3?null:seen,
+    reason:!pack.potions?'Зелья закончились':!duel?'Можно выпить в бою':duel.potionReason()}
+  }
+  function toggleTorch(){
+   if(!hero||path.length||duel?.saving||duel?.result)return
+   try{
+    storePack({...readPack(player),lit:!pack.lit})
+   }catch{return note('Не удалось сохранить инвентарь.')}
+   reveal()
+   if(selected&&!vision.has(selected.tile))selected=null
+   if(duel&&preview.length)preview=[]
+   const message=pack.lit?'Факел зажжён · свет до 40 фт.':'Факел погашен.'
+   if(!duel)persist(message)
+   else note(message)
+   draw(performance.now())
+  }
+  function drink(){
+   if(!hero||!duel||path.length||duel.saving)return
+   try{
+    const used=duel.drink(()=>{
+     const next=readPack(player)
+     if(!next.potions)return false
+     next.potions--;storePack(next)
+     return true
+    })
+    if(used)cancel(duel.last)
+    else note(duel.potionReason()||'Зелья закончились.')
+   }catch{note('Не удалось сохранить инвентарь.')}
+  }
   function reveal(){
-   vision=area.tint===3?new Set(area.board.values()):sight(area.board,place,Realm.vision(hero))
+   vision=area.tint===3?new Set(area.board.values()):sight(area.board,place,Realm.vision(hero),pack.lit)
    for(const t of vision)explored.add(t)
   }
   function saveMap(){
@@ -271,11 +331,18 @@ const HexField=(()=>{
     data.push(area.runSeed)
    }
    localStorage.setItem(store,JSON.stringify(data))
+   return collect()
   }
-  function persist(){
+  function persist(message){
    try{
-    saveMap()
-    note()
+    pendingLoot+=saveMap()
+    const loot=pendingLoot
+    if(!path.length&&pendingLoot){
+     message='Найден кристалл · лечебное зелье +'+pendingLoot+'.'
+     pendingLoot=0
+    }
+    note(message)
+    return loot
    }catch{note('Не удалось сохранить карту.')}
   }
   let duel,sheet,returnTo,selected,paired=false
@@ -298,10 +365,10 @@ const HexField=(()=>{
    return visibleFoes().map(e=>({...Duel.opponent(sheet.level,e.type),tile:e.tile,feet:distance(place,e.tile)*5}))
     .sort((a,b)=>a.feet-b.feet)
   }
-  function selectFoe(foe){
+  function selectFoe(foe,loot=0){
    selected=foe;preview=[];target=null;hover=null
    const o=Duel.opponent(sheet.level,foe.type)
-   note(o.name+' · '+o.hp+' ОЗ · КД '+o.ac+' · '+distance(place,foe.tile)*5+' фт · +'+o.reward+' XP')
+   note(o.name+' · '+o.hp+' ОЗ · КД '+o.ac+' · '+distance(place,foe.tile)*5+' фт · +'+o.reward+' XP'+(loot?' · Зелье +'+loot:''))
    draw(performance.now())
   }
   function engage(foe){
@@ -309,7 +376,7 @@ const HexField=(()=>{
    if(won(foe.winId)){roster.delete(foe.tile);cancel('Этот противник уже побеждён.');return}
    const blocked=new Set(roster.keys())
    blocked.delete(foe.tile)
-   const encounter={origin:place,tile:foe.tile,winId:foe.winId,foe,blocked}
+   const encounter={origin:place,tile:foe.tile,winId:foe.winId,foe,blocked,get torch(){return pack.lit}}
    duel=Yard.duel(hero,sheet,area.board,foe.type,undefined,paired,encounter)
    focus=true;zoom=1;hover=null
    cancel()
@@ -318,7 +385,7 @@ const HexField=(()=>{
    if(!fight.encounter||fight!==duel||!fight.awarded)return
    roster.delete(fight.encounter.tile)
    // Save the victorious position only after the victory record is durable.
-   try{saveMap()}catch{fight.log.unshift('Не удалось сохранить положение на карте.')}
+   try{return saveMap()}catch{fight.log.unshift('Не удалось сохранить положение на карте.')}
   }
   function startFight(type=0,paired=false){
    if(!hero||path.length||area.tint!==3)return
@@ -365,7 +432,7 @@ const HexField=(()=>{
    }catch{return note('Не удалось сохранить новое подземелье. Проверьте свободное место.')}
    loadMap(runIndex)
   }
-  const crystalCount=()=>seen.toString(2).split('1').length-1
+  const crystalCount=(bits=seen)=>bits.toString(2).split('1').length-1
   function finishRun(){
    const n=crystalCount()
    try{
@@ -390,7 +457,7 @@ const HexField=(()=>{
   function loadMap(index){
    const [loc,n,known,seed]=readMap(player,index)
    if(index===runIndex&&!validSeed(seed))return loadMap(3)
-   selected=duel=null
+   selected=duel=null;pendingLoot=0
    cancelAnimationFrame(frame);fingers.clear();drag=null
    target=null;preview=[]
    area=index===runIndex?generate(seed):maps[index]
@@ -462,6 +529,7 @@ const HexField=(()=>{
    poly([[-.13,-.88],[.13,-.88],[.08,-.61],[-.08,-.61]],'#fff4b5')
    poly([[-.24,-.25],[0,-.51],[.24,-.25],[.09,-.25],[.09,-.07],[-.09,-.07],[-.09,-.25]],'#8c5029')
   }
+  let handTorch
   function draw(time=0){
    if(!hero||!w||!h)return
    size=Math.max(fit(),baseSize()*zoom)
@@ -509,6 +577,15 @@ const HexField=(()=>{
    }else{
    const visible=[],mapMode=size<10
    const cold=area.tint===2,moss=!!area.exit
+   // The gradient follows the animated pawn. Clip it to visible hexes to keep the fog intact.
+   let firelight
+   if(pack.lit&&!mapMode){
+    firelight=c.createRadialGradient(px,py,0,px,py,size*root3*8.6)
+    firelight.addColorStop(0,'#ffe28f9b')
+    firelight.addColorStop(.41,'#ffa53951')
+    firelight.addColorStop(.67,'#f8873424')
+    firelight.addColorStop(1,'#ff803000')
+   }
    for(const tile of explored){
     const [x,y]=screen(tile)
     if(x< -2*size||x>w+size*2||y< -size*2||y>h+size*2)continue
@@ -534,7 +611,8 @@ const HexField=(()=>{
        fire.addColorStop(0,'#ffbb57d9');fire.addColorStop(.42,'#ff82304d');fire.addColorStop(1,'#ff663300')
        c.fillStyle=fire;c.fill()
       }
-      if(d<4)glow(px,py,size*5.5,'#69eedb55')
+      if(firelight&&d<=8){c.fillStyle=firelight;c.fill()}
+      else if(d<4)glow(px,py,size*5.5,'#69eedb55')
       c.restore()
       if(tile.seed%3===1)poly([[x-size*.52,y-size*.2],[x-size*.22,y-size*.06],[x+size*.02,y-size*.19],[x-size*.22,y],[x-size*.4,y-size*.12]],'#131b3477')
       c.fillStyle='#eef0ff36'
@@ -558,6 +636,7 @@ const HexField=(()=>{
      c.fillRect(-.65,-.28,1.3,.055)
      c.fillRect(tile.seed%2?.25:-.25,-.85,.05,.57)
      c.fillRect(tile.seed%2?-.25:.25,-.25,.05,.57)
+     if(firelight&&live&&distance(place,tile)<=8)hex(0,-.27,.96,'#ff963428','#ffca7b',.045)
      if(moss&&live&&tile.seed%3){
       const x=tile.seed%2?-.37:.37
       for(let i=0;i<4;i++){
@@ -605,6 +684,12 @@ const HexField=(()=>{
    hex(px,py,size*.92,'#418c8a4d','#94f9d8',2)
    const head=py-u*.61-Math.sin(t*Math.PI)*size*.12
    c.drawImage(avatar,px-u*.5,head,u,u)
+   if(pack.lit&&size>=10){
+    if(!handTorch){handTorch=document.createElement('canvas');drawItem(handTorch,'torch')}
+    const side=Math.round(Math.max(14,u*.56)),x=Math.round(px+u*.24),y=Math.round(head+u*.08)
+    glow(x+side*.54,y+side*.3,side*.94,'#ffae4099')
+    c.drawImage(handTorch,x,y,side,side)
+   }
    if(area.tint===3)for(const tile of explored){
     if(!tile.ac)continue
     const [x,y]=screen(tile)
@@ -747,8 +832,10 @@ const HexField=(()=>{
    exitPrompt=place===area.exit
    const near=!exitPrompt&&visibleFoes().find(e=>distance(place,e.tile)===1&&distance(previous,e.tile)>1)
    if(near||exitPrompt)path=[]
-   if(!reduced.matches||!path.length)persist()
-   if(near)selectFoe(near)
+   if(!reduced.matches||!path.length){
+    const loot=persist()
+    if(near)selectFoe(near,loot)
+   }
   }
   function tick(time){
    if(!hero)return
@@ -813,7 +900,7 @@ const HexField=(()=>{
   canvas.onpointerleave=()=>{hover=null;draw(performance.now())}
   new ResizeObserver(resize).observe(canvas)
   return {
-   confirm,cancel,startFight,play,enemies,award,guide,newDungeon,
+   confirm,cancel,startFight,play,enemies,award,guide,newDungeon,inventory,toggleTorch,drink,
    get scene(){return area.tint},
    savedRun(){
     const [,,known,seed]=readMap(player,runIndex)
@@ -833,7 +920,7 @@ const HexField=(()=>{
    switchAttack(){if(target)go(target,weapon.ranged?'melee':'ranged')},
    open(id,h,modifiers){
     paired=false;sheet=modifiers;mods=modifiers.mods;heroHP=modifiers.hp;dummyHP.clear()
-    hero=h;player=id;drawPawn(avatar,h)
+    hero=h;player=id;pack=readPack(id);drawPawn(avatar,h)
     let index=3
     try{
      const last=localStorage.getItem('ritm-scene-'+id)
@@ -854,7 +941,7 @@ const HexField=(()=>{
     }
    },
    change:loadMap,
-   close(){roster.clear();selected=duel=null;sheet=null;hero=null;mods=null;preview=[];target=null;player=null;fingers.clear();cancelAnimationFrame(frame);path=[];drag=null;c.clearRect(0,0,w,h)},
+   close(){roster.clear();selected=duel=null;sheet=null;hero=null;pack=null;mods=null;preview=[];target=null;player=null;fingers.clear();cancelAnimationFrame(frame);path=[];drag=null;c.clearRect(0,0,w,h)},
    scale(d){if(!d)zoom=0;else adjust(size*(d>0?1.3:1/1.3));draw(performance.now())},
    center(){focus=true;zoom=1;draw(performance.now())},
    move(i){const [a,b]=dirs[i];go(area.board.get(key(place.q+a,place.r+b)))}
