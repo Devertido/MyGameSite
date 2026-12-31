@@ -1,5 +1,7 @@
 'use strict'
 function drawPawn(canvas,{job,race}){
+ const kind=job
+ job=[0,1,2,3,0,1,3,1,0,1,2,2,3][kind]
  const c=canvas.getContext('2d'),ink='#100f21'
  c.imageSmoothingEnabled=false;c.clearRect(0,0,36,36);c.save();c.translate(18,18)
  const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)}
@@ -16,12 +18,17 @@ function drawPawn(canvas,{job,race}){
   ['....kkkk....','..kkwwwwkk..','.kwwyyyywwk.','.kwywwywwyk.','.kwkcccckwk.','.kskceceksk.','..kskccksk..','.kywwyywwyk.','kswssyysswsk','kcywwwwwwyck','.kkwybbywkk.','..kwykkwyk..','..kkk..kkk..']
  ]
 
-  const colors={k:ink,w:'#fff5d7',s:'#adbdce',g:'#60748c',y:'#f8bd51',c:['#edab78','#ffe3bf','#bf784d','#91c480'][race],e:'#172233',b:'#734537',l:'#64deca',a:'#239787',d:'#264b65'}
+  const colors={k:ink,w:'#fff5d7',s:'#adbdce',g:'#60748c',y:'#f8bd51',c:['#edab78','#ffe3bf','#bf784d','#91c480','#cd9565','#ffe4c4','#ac8fbc','#edb386','#cb8c65','#efa881','#ebae83','#cc7446','#ebc6ac','#d8707b'][race],e:'#172233',b:'#734537',l:'#64deca',a:'#239787',d:'#264b65'}
   if(job===2)Object.assign(colors,{l:'#d4acff',a:'#8a65dd',d:'#483578',e:'#a9ffff'})
+  if(kind>3){
+   const color=['#ca6147','#e5589e','#6aae4f','#ff983c','#edbf59','#9685bd','#dd4974','#9463ce','#46b6cf'][kind-4]
+   Object.assign(colors,{s:color,a:color,w:job===3?color:colors.w})
+  }
    sprite(bodies[job],colors,-12,-13,2)
-   if(race===2){box(-4,-1,8,4,'#be6736');box(-2,3,4,2,'#dd8a42')}
-   if(race===1){box(-12,-4,4,2,colors.c);box(8,-4,4,2,colors.c)}
+   if([2,4].includes(race)){box(-4,-1,8,4,'#be6736');box(-2,3,4,2,'#dd8a42')}
+   if([1,5,6,12].includes(race)){box(-12,-4,4,2,colors.c);box(8,-4,4,2,colors.c)}
    if(race===3){box(-4,-2,2,3,'#fff4be');box(2,-2,2,3,'#fff4be')}
+  if(race===11||race===13)for(const x of [-10,7]){box(x,-15,3,7,'#dfaf6a');box(x,-16,2,2,'#ffdfb4')}
   if(job===1){
    box(9,-7,1,18,'#e3deb5');box(10,-6,2,16,'#9d552e');box(12,-4,2,12,'#efb65b');box(14,-1,2,6,'#ffc875')
    box(5,1,12,1,'#f9e3b4')

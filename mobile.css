@@ -114,3 +114,42 @@ body dialog[id][open]{
  #crypt #crHint{font-size:13px;line-height:16px}
  #crypt #crScene{padding-block:2px}
 }
+
+#crypt .crRemove{color:#ffb8b8;background:transparent;border-color:#86555f}
+#crypt .crDanger{background:#ad3044;color:#fff;border-color:#ff98a5}
+#crypt .crModes{flex-wrap:nowrap;margin:12px 0}
+#crypt .crModes button{flex:1;padding:7px 4px}
+#crypt .crAllocation{
+ display:grid;align-items:center;gap:7px;
+ grid-template-columns:minmax(0,1fr) 74px 44px 78px;
+ margin-top:14px;font-variant-numeric:tabular-nums;
+}
+#crypt .crAllocation small{color:#b6c9df}
+#crypt .crAllocation label{overflow-wrap:normal;margin:0}
+#crypt .crAllocation b{white-space:nowrap;color:#94efda}
+#crypt .crAllocation span{color:#ffda8e}
+#crypt .crAllocation :is(small:not(:first-child),span,b){text-align:center}
+#crypt #crBudget{margin:0 auto 0 0}
+@media(max-width:430px){
+ #crypt .crAllocation{gap:5px;grid-template-columns:minmax(0,1fr) 58px 34px 60px}
+ #crypt .crAllocation :is(label,b,span){font-size:13px}
+ #crypt .crAllocation select{padding:6px 2px}
+}
+@media(max-width:355px){
+ #crypt .crAllocation{grid-template-columns:minmax(0,1fr) 54px 32px 54px;gap:3px}
+ #crypt .crAllocation :is(label,small,b){font-size:12px}
+}
+
+#crypt #crFight{color:#ffda8e;border-color:#947747}
+#crypt #crSwitch{color:#a4f7de}
+#crypt #crFighting button{flex:1;white-space:normal;font-size:14px;padding:4px;line-height:1.15}
+#crypt #crFighting button:disabled{opacity:.5}
+#crypt #crInfo .crChoice{overflow-wrap:anywhere}
+@media(max-width:380px),(orientation:landscape) and (max-height:500px){
+ #crypt #crFight,#crypt #crSwitch{padding-inline:5px;font-size:13px;white-space:nowrap}
+ #crypt #crFighting button{font-size:13px;padding:3px}
+}
+@media(orientation:landscape) and (max-height:500px) and (max-width:1024px){
+ #crWorld>.crRow:first-child:has(#crSwitch:not([hidden])) #crDetails{display:none}
+ #crypt #crFighting button{font-size:12px;padding:1px}
+}

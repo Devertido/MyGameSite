@@ -92,15 +92,16 @@ const HexField=(()=>{
  const maps=[scene('Храм кристаллов',tiles,0),scene('Янтарные своды',dungeon(false),1),scene('Ледяные катакомбы',dungeon(true),2),scene('Двор замка',Yard.board(),3)]
  function sight(board,origin,dark){
   const lit=new Set()
-  for(let q=-12;q<=12;q++)for(let r=-12;r<=12;r++){
+  const limit=dark===24?24:12
+  for(let q=-limit;q<=limit;q++)for(let r=-limit;r<=limit;r++){
    const t=board.get(key(origin.q+q,origin.r+r))
    if(!t)continue
    const d=distance(origin,t)
-   if(d<=12&&(d<=5||dark||t.light>0)&&clear(board,origin,t))lit.add(t)
+   if(d<=limit&&(d<=5||dark||t.light>0)&&clear(board,origin,t))lit.add(t)
   }
   return lit
  }
- function route(from,to,known){
+ function route(from,to,known,blocked){
   if(!from||!to||to.wall)return []
   const queue=[from],via=new Map([[from,null]])
   for(const n of queue){
@@ -110,11 +111,16 @@ const HexField=(()=>{
     return path.reverse()
    }
    for(const t of n.edges){
-    if(known&&!known.has(t))continue
+    if(t===blocked||known&&!known.has(t))continue
     if(t&&!t.wall&&!via.has(t)){via.set(t,n);queue.push(t)}
    }
   }
   return []
+ }
+ const mapKey=(id,index)=>'ritm-map-'+id+(index?':'+index:'')
+ function forget(id){
+  for(const index of maps.keys())localStorage.removeItem(mapKey(id,index))
+  localStorage.removeItem('ritm-scene-'+id)
  }
  function view(canvas,info){
   const c=canvas.getContext('2d'),avatar=document.createElement('canvas')
@@ -148,7 +154,7 @@ const HexField=(()=>{
   }
   let area=maps[1],vision=new Set(),explored=new Set(),player
   function reveal(){
-   vision=area.tint===3?new Set(area.board.values()):sight(area.board,place,hero.race!==0)
+   vision=area.tint===3?new Set(area.board.values()):sight(area.board,place,Realm.vision(hero))
    for(const t of vision)explored.add(t)
   }
   function persist(){
@@ -157,11 +163,36 @@ const HexField=(()=>{
     note()
    }catch{note('Не удалось сохранить карту.')}
   }
+  const foeSprite=document.createElement('canvas')
+  foeSprite.width=foeSprite.height=36
+  let duel,sheet,returnTo
+  function startFight(archer){
+   if(!hero||path.length)return
+   if(!duel)returnTo=maps.indexOf(area)
+   area=scene('Поединок',Yard.board(true),3)
+   duel=Yard.duel(hero,sheet,area.board,archer)
+   place=duel.pos;zoom=1;focus=true;hover=null
+   explored=new Set(area.board.values())
+   drawPawn(foeSprite,{job:archer?1:0,race:3})
+   cancel()
+  }
+  function play(action){
+   if(!duel||path.length||preview.length)return
+   if(action==='exit'){loadMap(returnTo);return}
+   if(action==='retry'){startFight(duel.archer);return}
+   if(duel.result)return
+   if(action==='end')duel.end()
+   else if(action==='melee'||action==='ranged')duel.shoot(action)
+   else duel.tactic(action)
+   focus=true
+   cancel()
+  }
   function loadMap(index){
+   duel=null
    cancelAnimationFrame(frame);fingers.clear();drag=null
    target=null;preview=[]
    area=maps[index];place=area.start;seen=0;zoom=1;focus=true;path=[];hover=null
-   store='ritm-map-'+player+(index?':'+index:'')
+   store=mapKey(player,index)
    explored=new Set()
    try{
     const [loc,n,known]=JSON.parse(localStorage.getItem(store)||'[]')
@@ -219,7 +250,10 @@ const HexField=(()=>{
    if(focus){
     cx=position.x;cy=position.y
     // A half-hex dead zone keeps both outside targets visible on the first step.
-    if(narrowYard()&&zoom===1)cx-=clamp(cx-root3/2,root3/2)
+    if(duel&&zoom===1){
+     cx=(position.x+duel.enemy.x)/2;cy=(position.y+duel.enemy.y)/2
+     size=Math.min(Math.max(size,Math.min(w,h)/9),(w-20)/(Math.abs(position.x-duel.enemy.x)+2),(h-44)/(Math.abs(position.y-duel.enemy.y)+2.5))
+    }else if(narrowYard()&&zoom===1)cx-=clamp(cx-root3/2,root3/2)
    }
    if(!zoom){cx=0;cy=0}
    cx=clamp(cx,Math.max(0,area.width-w/(2*size)));cy=clamp(cy,Math.max(0,area.height-h/(2*size)))
@@ -332,36 +366,51 @@ const HexField=(()=>{
     const [x,y]=screen(tile)
     if(x>=0&&x<=w&&y>=0&&y<h+size)healthBar(x,y-size*1.14,health(tile),dummyMax,false)
    }
-   healthBar(px,head,heroHP,heroHP,true)
+   if(duel){
+    const [x,y]=screen(duel.enemy)
+    hex(x,y,size*.92,'#b3182866','#ff614d',3)
+    c.drawImage(foeSprite,x-u*.5,y-u*.61,u,u)
+    if(x>=0&&x<=w&&y>=0&&y<h+size)healthBar(x,y-u*.61,duel.enemyHP,duel.enemyMax,false)
+   }
+   if(px>=0&&px<=w&&py>=0&&py<h+size)healthBar(px,head,duel?duel.hp:heroHP,heroHP,true)
   }
   function note(message){
+   if(duel){
+    const cost=preview.length*5
+    const action=preview.length?(cost>duel.left?'Не хватает хода':'Идти · '+cost+' фт'):''
+    info(0,area,0,message||duel.last,action,duel,!!path.length)
+    return
+   }
    const n=seen.toString(2).split('1').length-1
    const hint=area.tint===3?'Выберите клетку или манекен с мишенью.':
     place.gate&&seen===7?'Врата зажглись. Путь пройден!':seen===7?'Вернитесь к золотым вратам на севере.':'Найдите три кристалла и северные врата.'
-   info(n,area,explored.size,message||hint,target?(inRange()?(health(target)?'Атаковать':'Восстановить'):'Вне досягаемости'):preview.length?'Идти · '+preview.length*5+' фт':'')
+   info(n,area,explored.size,message||hint,target?(inRange()?(health(target)?'Атаковать':'Восстановить'):'Вне досягаемости'):preview.length?'Идти · '+preview.length*5+' фт':'',null,!!path.length,target?weapon:null)
   }
   function inRange(){return distance(place,target)*5<=weapon.reach}
   function cancel(message){
    preview=[];target=null;weapon=null
    note(message);draw(performance.now())
   }
-  function go(t){
-   if(!hero||path.length)return
+  function go(t,style){
+   if(!hero||path.length||duel?.result)return
+   if(duel&&duel.enemy===t)return cancel(duel.foe+' · КД '+duel.enemyAC+' · '+duel.enemyHP+' ОЗ · '+duel.feet()+' фт')
    preview=[];target=null;hover=null
    if(!explored.has(t))return cancel('Сначала подойдите ближе к краю тумана.')
    if(t.ac){
     target=t
     const feet=distance(place,t)*5
-    weapon=Yard.weapon(hero,mods,feet)
-    note('Манекен · '+health(t)+'/'+dummyMax+' ОЗ · КД '+t.ac+' · '+feet+' фт · '+weapon.name+(inRange()?' · +'+weapon.bonus+' к атаке':' · Подойдите на '+weapon.reach+' фт'))
+    weapon=Yard.weapon(hero,mods,feet,style)
+    note('Манекен · '+health(t)+'/'+dummyMax+' ОЗ · КД '+t.ac+' · '+feet+' фт · '+weapon.name+(weapon.disadvantage?' · помеха':'')+(inRange()?' · '+Realm.signed(weapon.bonus)+' к атаке':' · Подойдите на '+weapon.reach+' фт'))
    }else{
     if(t.wall)return cancel('Проход закрыт. Выберите другую клетку.')
     if(t===place)return cancel()
-    preview=route(place,t,explored)
-    note(preview.length?'Путь в футах · '+preview.length+' × 5 = '+preview.length*5:'Сначала разведайте путь.')
+    preview=route(place,t,explored,duel?.enemy)
+    const warn=duel&&!duel.disengaged&&!duel.reacted&&preview.some((step,i)=>distance(step,duel.enemy)>1&&distance(preview[i-1]||place,duel.enemy)===1)
+    note(preview.length?'Путь · '+preview.length+' × 5 = '+preview.length*5+' фт'+(warn?' · Риск ответного удара':''):'Сначала разведайте путь.')
    }
    draw(performance.now())
   }
+  let reaction
   function confirm(){
    if(!hero||path.length)return
    if(target){
@@ -374,13 +423,11 @@ const HexField=(()=>{
     const a=Yard.attack(weapon,target.ac)
     dummyHP.set(target,Math.max(0,health(target)-a.damage))
     draw(performance.now())
-    const title=a.crit?'Критическое попадание':a.hit?'Попадание':'Промах'
-    const hit='d20 ('+a.d20+') + '+weapon.bonus+' = '+a.total+' против КД '+target.ac
-    const damage=a.hit?' · Урон '+a.damage+' ('+a.dice.join(' + ')+(weapon.damage?' + '+weapon.damage:'')+')':''
-    note(title+' · '+hit+damage+' · '+health(target)+'/'+dummyMax+' ОЗ')
+    note(Yard.outcome(weapon,target.ac,a)+' · '+health(target)+'/'+dummyMax+' ОЗ')
     return
    }
-   if(!preview.length)return
+   if(!preview.length||duel&&preview.length*5>duel.left)return
+   reaction=''
    path=preview;preview=[];note('В пути…')
    focus=true;hover=null;begin=performance.now()
    cancelAnimationFrame(frame)
@@ -388,6 +435,14 @@ const HexField=(()=>{
    tick(begin)
   }
   function arrive(){
+   if(duel){
+    const before=duel.reacted
+    if(!duel.walk(path.shift()))path=[]
+    if(!before&&duel.reacted)reaction=duel.last
+    place=duel.pos
+    note(path.length?'В пути…':reaction||'До цели '+duel.feet()+' фт · осталось '+duel.left+' фт движения')
+    return
+   }
    place=path.shift()
    if(place.relic>=0)seen|=1<<place.relic
    reveal()
@@ -456,9 +511,10 @@ const HexField=(()=>{
   canvas.onpointerleave=()=>{hover=null;draw(performance.now())}
   new ResizeObserver(resize).observe(canvas)
   return {
-   confirm,cancel,
+   confirm,cancel,startFight,play,
+   switchAttack(){if(target)go(target,weapon.ranged?'melee':'ranged')},
    open(id,h,modifiers){
-    mods=modifiers.mods;heroHP=modifiers.hp;dummyHP.clear()
+    sheet=modifiers;mods=modifiers.mods;heroHP=modifiers.hp;dummyHP.clear()
     hero=h;player=id;drawPawn(avatar,h)
     let index=3
     try{
@@ -469,11 +525,11 @@ const HexField=(()=>{
     loadMap(index)
    },
    change:loadMap,
-   close(){hero=null;mods=null;preview=[];target=null;player=null;fingers.clear();cancelAnimationFrame(frame);path=[];drag=null;c.clearRect(0,0,w,h)},
+   close(){duel=null;sheet=null;hero=null;mods=null;preview=[];target=null;player=null;fingers.clear();cancelAnimationFrame(frame);path=[];drag=null;c.clearRect(0,0,w,h)},
    scale(d){if(!d)zoom=0;else adjust(size*(d>0?1.3:1/1.3));draw(performance.now())},
    center(){focus=true;zoom=1;draw(performance.now())},
    move(i){const [a,b]=dirs[i];go(area.board.get(key(place.q+a,place.r+b)))}
   }
  }
- return {view,route,tiles,start,maps,sight,clear}
+ return {distance,forget,view,route,tiles,start,maps,sight,clear}
 })()
