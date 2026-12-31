@@ -6,9 +6,9 @@ const adventure=(()=>{
  let battle=null
  const field=HexField.view($('crMap'),(n,area,known,message,action,fight,moving,trainingWeapon)=>{
   battle=fight
-  $('crScene').textContent=fight?'Раунд '+fight.round+' · '+(fight.result||'Ход '+fight.left+'/'+fight.speed+' фт · цель '+fight.feet()+' фт'):
+  $('crScene').textContent=fight?'Раунд '+fight.round+' · '+(fight.result||'Ход '+fight.left+'/'+fight.speed+' фт'+(fight.canSee()?' · цель '+fight.feet()+' фт':' · нет обзора')):
    area.name+(area.tint===3?' · 5 фт за клетку':' · '+Math.floor(100*known/area.board.size)+'%')
-  $('crCount').hidden=area.tint===3
+  $('crCount').hidden=area.tint===3||!!fight
   $('crCount').textContent='◆ '+n+' / 3'
   $('crHint').textContent=fight?.awardText||message
   $('crHint').scrollTop=0
@@ -18,7 +18,7 @@ const adventure=(()=>{
   $('crConfirm').disabled=action==='Вне досягаемости'||action==='Не хватает хода'
   $('crSwitch').hidden=!trainingWeapon
   $('crSwitch').textContent=trainingWeapon?.ranged?'В ближний':'В дальний'
-  $('crFight').textContent=fight?'Тактика':'⚔ Бой'
+  $('crFight').textContent=fight?'Тактика':area.tint===3?'⚔ Бой':'Враги'
   $('crFight').disabled=moving
   $('crMaps').textContent=fight?'Журнал':'Карты'
   $('crFighting').hidden=!fight||!!action
@@ -34,11 +34,12 @@ const adventure=(()=>{
   }
   $('crLeave').disabled=!!fight.saving
   $('crEnd').disabled=moving||!!fight.saving
-  $('crEnd').textContent=done?'Ещё бой':'Конец хода'
+  const victoryOnMap=fight.encounter&&fight.result==='Победа'
+  $('crEnd').textContent=!done?'Конец хода':victoryOnMap?'Продолжить':fight.encounter?'Повторить':'Ещё бой'
   $('crLevelUp').hidden=!fight.awarded
-  $('crLeave').hidden=!done
+  $('crLeave').hidden=!done||!!victoryOnMap
   if(fight.result==='Победа'&&!fight.key)void victory(fight)
- })
+ },winId=>!!valueOfField(Levels.prefix(active.progress.id,'win')+winId))
  function tactics(p,b,dialog){
   const flags=el(p,'div','','crTurn')
   for(const [label,spent] of [['Действие',b.used],['Бонус',b.bonus],['Реакция',b.reaction]]){
@@ -121,6 +122,25 @@ const adventure=(()=>{
   function option(label,fn,gold=false){
    return button(p,label,()=>{dialog.close();fn()},gold)
   }
+  const visibleTargets=field.enemies()
+  if(visibleTargets){
+   el(p,'h2','Враги в поле зрения')
+   el(p,'p',visibleTargets.length?'Выберите цель. Бой начнётся после подтверждения на карте.':'Вокруг тихо. Исследуйте другие залы.')
+   if(visibleTargets.length){
+    const ally=el(p,'label','','crAlly36'),check=el(ally,'input')
+    check.type='checkbox';check.checked=field.paired
+    check.onchange=()=>{field.paired=check.checked}
+    el(ally,'span','С союзником до смены героя')
+   }
+   for(const foe of visibleTargets){
+    const b=option(foe.name+' · '+foe.feet+' фт',()=>field.choose(foe.tile))
+    b.classList.add('crChoice')
+    el(b,'small',foe.hp+' ОЗ · КД '+foe.ac+' · +'+foe.reward+' XP')
+   }
+   el(p,'p','Противники скрыты за стенами и в тумане войны. Бой идёт с одной целью. Отступление вернёт героя на клетку перед боем.')
+   option('Вернуться на карту',()=>field.cancel()).classList.add('crChoice')
+   dialog.showModal();dialog.scrollTop=0;return
+  }
   el(p,'h2',battle?'Поединок · раунд '+battle.round:'Спарринг во дворе')
   if(!battle){
    el(p,'p','Выберите соперника. Первым ходит тот, кто выигрывает инициативу. При равенстве начинаете вы.')
@@ -142,11 +162,11 @@ const adventure=(()=>{
   }else{
    const b=battle
    el(p,'p','Вы · '+b.hp+'/'+b.max+' ОЗ · КД '+b.ac+' · '+b.left+' фт')
-   el(p,'p',b.foe+' · '+b.enemyHP+'/'+b.enemyMax+' ОЗ · КД '+b.enemyAC+' · '+b.feet()+' фт')
+   el(p,'p',b.canSee()?b.foe+' · '+b.enemyHP+'/'+b.enemyMax+' ОЗ · КД '+b.enemyAC+' · '+b.feet()+' фт':b.foe+' · вне поля зрения')
    if(!b.result){
     tactics(p,b,dialog)
    }
-   option('Вернуться на карту',()=>{field.cancel();field.play('exit')}).classList.add('crChoice')
+   option(b.encounter&&!b.result?'Отступить':'Вернуться на карту',()=>{field.cancel();field.play('exit')}).classList.add('crChoice')
    option('Показать обоих бойцов',()=>field.center()).classList.add('crChoice')
   }
   el(p,'h3','Как сражаться')
@@ -323,14 +343,15 @@ const adventure=(()=>{
  async function victory(fight){
   if(fight.saving||fight.awarded)return
   const id=active.progress.id,legacy=activeId==='legacy'
-  const key=fight.key??=Levels.prefix(id,'win')+uid()
+  const key=fight.key??=Levels.prefix(id,'win')+(fight.encounter?.winId??uid())
   fight.saving=true
   $('crEnd').disabled=$('crLeave').disabled=true
   $('crHint').textContent='Победа! Сохраняем опыт…'
   const error={textContent:''}
   for(let i=0;i<80&&(busy||syncing)&&!document.body.classList.contains('locked');i++)await new Promise(resolve=>setTimeout(resolve,100))
   if(document.body.classList.contains('locked')||(!valueOfField(id)&&!legacy))return
-  const ok=valueOfField(key)===fight.reward||await updateExtras({[key]:fight.reward},error)
+  const previous=valueOfField(key)
+  const ok=!!previous||await updateExtras({[key]:fight.reward},error)
   fight.saving=false
   if(battle!==fight||!active||document.body.classList.contains('locked'))return
   $('crEnd').disabled=$('crLeave').disabled=false
@@ -341,12 +362,13 @@ const adventure=(()=>{
   }
   $('crLevelUp').hidden=false
   fight.awarded=true
+  field.award(fight)
   updateActive()
-  const notice='+'+fight.reward+' XP · '+(active.level>fight.level?'Новый уровень '+active.level+'! Откройте «Развитие».':'Всего '+active.progress.total+' XP')
+  const notice=(previous?'Опыт уже получен':'+'+fight.reward+' XP')+' · '+(active.level>fight.level?'Новый уровень '+active.level+'! Откройте «Развитие».':'Всего '+active.progress.total+' XP')
   fight.awardText=notice
   fight.log.unshift(notice)
   $('crHint').textContent=notice
-  $('crEnd').textContent='Ещё бой'
+  $('crEnd').textContent=fight.encounter?'Продолжить':'Ещё бой'
  }
  function summary(h){
   const s=R.sheet(h,scores)
@@ -677,9 +699,12 @@ const adventure=(()=>{
     if(!current)field.change(i)
    },current)
    b.classList.add('crChoice')
-   el(b,'small',descriptions[i]+' · '+area.count+' проходимых клеток')
+   const total=HexField.homes(area).length
+   const enemies=HexField.spawn(area,area.start,id=>!!valueOfField(Levels.prefix(active.progress.id,'win')+id))
+   const count=enemies.size?'Враги · '+enemies.size+' из '+total:'Все враги побеждены'
+   el(b,'small',descriptions[i]+' · '+area.count+' проходимых клеток'+(total?' · '+count:''))
   })
-  el(p,'p','Выберите клетку и подтвердите путь. Во дворе нажмите на манекен для атаки. Перетаскивайте карту и меняйте масштаб двумя пальцами или колесом мыши.')
+  el(p,'p','Выберите клетку и подтвердите путь. На картах подземелий коснитесь противника и нажмите «Вступить в бой». Побеждённые враги исчезают для этого героя. Во дворе нажмите на манекен для атаки. Перетаскивайте карту и меняйте масштаб двумя пальцами или колесом мыши.')
   el(p,'p','Затемнённые места уже разведаны. Стены закрывают обзор. '+(R.vision(active)?'Тёмное зрение действует на '+R.vision(active)+' клеток.':'Вы видите на 5 клеток и дальше в свете факелов.'))
   el(p,'p','Разведка и положение каждого героя сохраняются на этом устройстве отдельно для каждой карты.')
   $('crSheet').showModal();$('crSheet').scrollTop=0

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 const source=name=>readFileSync(new URL('../'+name+'.js',import.meta.url),'utf8')
-const {Realm:R,HexField:F,Yard:Y}=vm.runInNewContext(source('talents')+'\n'+source('levels')+'\n'+source('yard')+'\n'+source('duel')+'\n'+source('class-combat')+'\n'+source('path-combat')+'\n'+source('heroes')+'\n'+source('hex-field')+'\n;({Realm,HexField,Yard})')
+const {Realm:R,HexField:F,Yard:Y,Levels:L}=vm.runInNewContext(source('talents')+'\n'+source('levels')+'\n'+source('yard')+'\n'+source('duel')+'\n'+source('class-combat')+'\n'+source('path-combat')+'\n'+source('heroes')+'\n'+source('hex-field')+'\n;({Realm,HexField,Yard,Levels})')
 test('all starter combinations are legal and distinct',()=>{
  for(const job of R.classes.keys())for(const race of R.races.keys())for(const bg of R.backgrounds.keys()){
   const h={...R.preset(job,race),bg,name:'Искра'}
@@ -271,4 +271,84 @@ test('cleric domain, limited spells, halfling luck and forbidden paths',()=>{
  druid.tactic('cure')
  assert.equal(druid.hp,6)
  assert(druid.used)
+})
+
+test('exploration has reachable enemies, a visible first encounter and unobstructed goals, the yard has none',()=>{
+ const ids=new Set()
+ for(const [index,area] of F.maps.entries()){
+  const roster=F.spawn(area,area.start)
+  assert.equal(roster.size,[6,15,25,0][index])
+  if(index===3)continue
+  const visible=F.sight(area.board,area.start,0)
+  assert([...roster.keys()].some(t=>visible.has(t)))
+  assert([...roster.keys()].some(t=>!visible.has(t)))
+  for(const [t,foe] of roster){
+   assert(!t.wall&&!t.gate&&!t.torch&&t.relic<0&&F.distance(area.start,t)>=2)
+   assert(!ids.has(foe.winId))
+   ids.add(foe.winId)
+   assert(foe.type>=0&&foe.type<6)
+   const others=new Set(roster.keys());others.delete(t)
+   assert(F.route(area.start,t,null,others).length)
+   assert.equal(F.route(area.start,t,null,roster).length,0)
+  }
+  for(const t of area.board.values())if(t.relic>=0||t.gate)assert(F.route(area.start,t,null,roster).length)
+ }
+ assert.equal(ids.size,46)
+})
+test('a hero saved on an old spawn cell gets a free hex and a stable victory id across devices',()=>{
+ const id='hero:12345678-1234-1234-1234-123456789012'
+ const h={...R.preset(0),method:'standard'}
+ const area=F.maps[1]
+ const base=F.spawn(area,area.start)
+ const foe=[...base.values()][0]
+ const other=F.spawn(area,foe.tile)
+ assert(!other.has(foe.tile))
+ assert([...other.values()].some(e=>e.winId===foe.winId))
+ const key=L.prefix(id,'win')+foe.winId
+ assert(L.valid(key,50))
+ const data={[key]:{value:50}}
+ const profile=L.build(h,id,0,data).progress
+ assert.equal(profile.combat,50)
+ assert.equal(profile.wins,1)
+ const newcomer=F.spawn(area,area.start,win=>data[L.prefix(id,'win')+win]?.value)
+ assert(!newcomer.has(foe.tile))
+ assert.equal(newcomer.size,base.size-1)
+ assert.equal(F.spawn(area,area.start).size,base.size)
+ assert(!F.spawn(area,area.start,()=>true).size)
+})
+test('dungeon combat uses the actual hexes and cannot fire or teleport through stone',()=>{
+ const area=F.maps[0],board=area.board
+ const origin=area.start,tile=board.get('5,0')
+ const h={...R.preset(2),method:'standard',level:6,sub:1}
+ const blocked=new Set([board.get('1,0')])
+ const d=Y.duel(h,R.sheet(h),board,1,n=>n===20?16:2,false,{origin,tile,blocked})
+ assert.equal(d.pos,origin)
+ assert.equal(d.enemy,tile)
+ assert(!F.clear(board,origin,tile))
+ assert(!d.canSee())
+ assert(!d.canShoot('ranged'))
+ const before=d.enemyHP,slots=d.slots.join()
+ d.shoot('ranged');d.tactic('missiles')
+ assert.equal(d.enemyHP,before)
+ assert.equal(d.slots.join(),slots)
+ assert(!d.used)
+ assert(!d.walk(board.get('1,0')))
+ d.turn.teleport=60
+ assert(!d.jump(board.get('1,0')))
+ assert(!d.jump(board.get('-5,0')))
+ assert(d.jump(board.get('2,-1')))
+ d.end()
+ assert(!blocked.has(d.enemy)&&!d.enemy.wall)
+})
+test('a melee enemy goes around another occupied hex and the fight stays in its dungeon',()=>{
+ const area=F.maps[1],board=area.board
+ const origin=area.start,tile=board.get('2,0'),blocked=new Set([board.get('1,0')])
+ const h={...R.preset(0),method:'standard',level:3,sub:0}
+ const d=Y.duel(h,R.sheet(h),board,0,n=>n===20?10:1,false,{origin,tile,blocked})
+ assert(d.canSee())
+ d.end()
+ assert.equal(d.feet(),5)
+ assert(!blocked.has(d.enemy)&&!d.enemy.wall)
+ assert.equal(board.get(d.enemy.id),d.enemy)
+ assert.equal(d.pos,origin)
 })

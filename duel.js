@@ -8,7 +8,7 @@ const Duel=(()=>{
   return {...base,name:types[i],type:i,cr:[.25,.5,1,2,3,4][Math.min(5,Math.floor((level-1)/4))],undead:i===3,caster:i===2,beast:i===4,elemental:i===5,humanoid:i<=2,
    saves:i===2?[0,2,1,3,2,1]:i===1?[1,2,1,0,1,0]:[2,1,2,0,i===3?-1:1,0]}
  }
- function start(hero,sheet,board,type=0,roll=n=>1+Math.floor(Math.random()*n),paired=false){
+ function start(hero,sheet,board,type=0,roll=n=>1+Math.floor(Math.random()*n),paired=false,encounter=null){
   const l=sheet.level||1,p=sheet.proficiency||2,j=hero.job,k=hero.sub??0,m=sheet.mods
   const enemy=opponent(l,type),melee=()=>feet()===5
   const dcIndex=[0,4,3,4,0,5,4,4,5,1,5,5,3][j]
@@ -16,7 +16,7 @@ const Duel=(()=>{
   const is=(job,sub,n=1)=>j===job&&k===sub&&l>=n
   const s={level:l,foe:enemy.name,enemyType:enemy.type,archer:enemy.type===1,paired,reward:enemy.reward,round:1,
    hp:sheet.hp,max:sheet.hp,ac:sheet.ac,enemyHP:enemy.hp,enemyMax:enemy.hp,enemyAC:enemy.ac,
-   pos:board.get('-3,0'),enemy:board.get('3,0'),log:[],result:'',attacks:sheet.attacks,
+   encounter,pos:encounter?.origin??board.get('-3,0'),enemy:encounter?.tile??board.get('3,0'),log:[],result:'',attacks:sheet.attacks,
    speed:sheet.speed,left:sheet.speed,used:false,extra:0,reacted:false,disengaged:false,dodge:false,
    bonus:false,reaction:false,concentration:'',temp:0,form:0,ward:0,slots:[...sheet.magic.slots],ally:null}
   const log=text=>{
@@ -25,6 +25,9 @@ const Duel=(()=>{
    s.last=text
   }
   const feet=()=>HexField.distance(s.pos,s.enemy)*5
+  const occupied=t=>encounter?.blocked.has(t)
+  const visible=t=>!encounter||HexField.sees(board,s.pos,t,Realm.vision(hero))
+  const canSee=()=>visible(s.enemy)
   const dice=(n,die)=>Array.from({length:n},()=>roll(die)).reduce((a,b)=>a+b,0)
   const int=n=>Math.max(1,n)
   const d20=(adv,dis)=>{const r=roll(20);return !!adv===!!dis?r:adv?Math.max(r,roll(20)):Math.min(r,roll(20))}
@@ -163,7 +166,7 @@ const Duel=(()=>{
   }
   const allyAlive=()=>!!s.ally&&s.ally.hp>0
   function assist(){
-   if(!allyAlive()||s.result||afflicted('Изгнание'))return
+   if(!allyAlive()||s.result||afflicted('Изгнание')||!canSee())return
    const a=s.ally
    const w={name:a.name,die:a.die,damage:a.damage,bonus:a.bonus,ally:true,advantage:!!turn.help||afflicted('Опутан')||afflicted('Паралич')||afflicted('Ошеломление'),autoCrit:melee()&&afflicted('Паралич')}
    fire('allyAttack',w)
@@ -175,7 +178,7 @@ const Duel=(()=>{
   function moveEnemy(n,away=true){
    if(n<=0)return
    for(let i=0;i<n;i++){
-    const next=s.enemy.edges.find(x=>x&&!x.wall&&x!==s.pos&&(HexField.distance(x,s.pos)*5-feet())===(away?5:-5))
+    const next=s.enemy.edges.find(x=>x&&!x.wall&&x!==s.pos&&!occupied(x)&&(HexField.distance(x,s.pos)*5-feet())===(away?5:-5))
     if(!next)break
     s.enemy=next
    }
@@ -186,7 +189,7 @@ const Duel=(()=>{
    log('Выберите свободный гекс в радиусе '+n+' фт')
   }
   function jump(tile){
-   if(!turn.teleport||s.result||!tile||tile.wall||tile===s.enemy||!board.has(tile.id)||HexField.distance(s.pos,tile)*5>turn.teleport)return false
+   if(!turn.teleport||s.result||!tile||tile.wall||tile===s.enemy||board.get(tile.id)!==tile||occupied(tile)||!visible(tile)||HexField.distance(s.pos,tile)*5>turn.teleport)return false
    s.pos=tile;turn.teleport=0;log('Перемещение без провокации · до цели '+feet()+' фт')
    return true
   }
@@ -199,7 +202,7 @@ const Duel=(()=>{
   }
   const dis=w=>!w.ignoreDis&&!!(w.disadvantage||w.ranged&&melee()&&!helpless()&&!afflicted('Ослепление')&&!w.projected||afflicted('Невидимость цели'))
   function strike(w){
-   if(s.result||afflicted('Изгнание'))return
+   if(s.result||afflicted('Изгнание')||!canSee())return
    w.extra=[...(w.extra||[])]
    w.weapon??=false
    w.ranged=!!w.ranged
@@ -235,7 +238,7 @@ const Duel=(()=>{
   }
   function canShoot(mode){
    const w=equipment(mode)
-   return !s.result&&!afflicted('Изгнание')&&feet()<=w.reach&&(!s.used||s.extra>0&&(!w.spell||turn.canReplace))&&!(w.spell&&s.form&&l<18)
+   return !s.result&&canSee()&&!afflicted('Изгнание')&&feet()<=w.reach&&(!s.used||s.extra>0&&(!w.spell||turn.canReplace))&&!(w.spell&&s.form&&l<18)
   }
   function shoot(mode){
    if(!canShoot(mode))return
@@ -271,12 +274,13 @@ const Duel=(()=>{
     else if(cost==='attack'&&s.used&&!s.extra)reason='Нет атак'
     else if(resource&&!(pools[resource]>=n))reason='Недостаточно ресурса · '+names[resource]
     else if(range&&afflicted('Изгнание'))reason='Цель временно изгнана'
+    else if(range&&!canSee())reason='Цель вне поля зрения'
     else if(range&&feet()>range)reason='Нужно подойти на '+range+' фт'
     else if(condition!==true)reason=condition||'Условия не выполнены'
     entries.push({id,spell,label,desc,cost,reason,available:!reason,resource,n,run,remaining:pools[resource],price:resource?names[resource]+' · '+n+' из '+(pools[resource]===Infinity?'∞':pools[resource]):''})
    }
    for(const fill of producers)fill(add)
-   if(allyAlive()&&!s.ally.free)add('pet',s.ally.name,'Приказать спутнику атаковать','bonus',!turn.pet||'Спутник уже атаковал',()=>{turn.pet=true;assist()})
+   if(allyAlive()&&!s.ally.free)add('pet',s.ally.name,'Приказать спутнику атаковать','bonus',!canSee()?'Цель вне поля зрения':!turn.pet||'Спутник уже атаковал',()=>{turn.pet=true;assist()})
    return entries
   }
   function tactic(key){
@@ -308,7 +312,7 @@ const Duel=(()=>{
    s.used=true
   }
   function enemyHit(opportunity=false){
-   if(helpless()||s.result||afflicted('Очарование')||afflicted('Изгнание'))return
+   if(!canSee()||helpless()||s.result||afflicted('Очарование')||afflicted('Изгнание'))return
    const bow=s.archer&&!opportunity&&!melee(),spell=enemy.caster&&!opportunity&&!afflicted('Нет магии')
    if(spell){
     const blast=s.round%3===2,mental=s.round%3===0
@@ -363,7 +367,7 @@ const Duel=(()=>{
   }
   function walk(t){
    if(state.afraid&&t&&HexField.distance(t,s.enemy)*5<feet()){log('Страх мешает подойти ближе');return false}
-   if(s.result||!t||t===s.enemy||!s.pos.edges.includes(t)||t.wall||s.left<5)return false
+   if(s.result||!t||occupied(t)||t===s.enemy||!s.pos.edges.includes(t)||t.wall||s.left<5)return false
    if(melee()&&HexField.distance(t,s.enemy)>1&&!noReaction()&&!s.disengaged&&!has('Невидимость')){
     s.reacted=true;enemyHit(true)
     if(s.result)return false
@@ -392,13 +396,18 @@ const Duel=(()=>{
      else log('Цель отступает')
     }
     else{
-     if(!s.archer&&!caster&&speed&&!afflicted('Страх')){
-      const path=HexField.route(s.enemy,s.pos)
-      const steps=Math.min(speed/5,path.length-1)
+     if((!s.archer&&!caster||!canSee())&&speed&&!afflicted('Страх')){
+      const path=HexField.route(s.enemy,s.pos,null,encounter?.blocked)
+      let steps=Math.min(speed/5,path.length-1)
+      if(s.archer||caster){
+       const line=path.findIndex(t=>visible(t))
+       if(line>=0)steps=Math.min(steps,line+1)
+      }
       if(steps>0){s.enemy=path[steps-1];if(afflicted('Колючки'))hurt(dice(l>=18?4:2,6),'Колючки','рубящий');log(enemy.name+' проходит '+steps*5+' фт')}
      }
      if(feet()<=15&&distance>15)fire('approach')
-     if(s.archer||caster||melee()){
+     if(!canSee())log('Враг вне поля зрения')
+     else if(s.archer||caster||melee()){
       enemyHit()
       if(!s.result&&enemy.type===0&&l>=5&&melee()&&!helpless())enemyHit()
      }
@@ -461,10 +470,10 @@ const Duel=(()=>{
    if(Object.keys(ailments).length)items.push('Цель · '+Object.keys(ailments).join(', '))
    return items
   }
-  const ctx={s,enemy,hero,sheet,l,j,k,p,m,power,dc,tier,is,log,roll,dice,d20,int,feet,melee,fire,on,state,turn,pools,pool,spend,rank,takeSlot,
+  const ctx={s,enemy,hero,sheet,l,j,k,p,m,power,dc,tier,is,log,roll,dice,d20,int,feet:()=>canSee()?feet():Infinity,melee,fire,on,state,turn,pools,pool,spend,rank,takeSlot,
    reaction,respond,menu,passive,effect,has,expire,focus,inflict,afflicted,ailments,helpless,enemySave,save,hurt,burst,receive,heal,temp,
    companion,assist,allyAlive,moveEnemy,teleport,equipment,dis,strike,spellAttack}
-  Object.assign(s,{feet,walk,equipment,dis,canShoot,shoot,abilities,resources,status,tactic,end,auto,reactions,notes,turn,jump,risk:()=>!s.disengaged&&!noReaction()&&!has('Невидимость')})
+  Object.assign(s,{feet,canSee,walk,equipment,dis,canShoot,shoot,abilities,resources,status,tactic,end,auto,reactions,notes,turn,jump,risk:()=>!s.disengaged&&!noReaction()&&!has('Невидимость')})
   if(j===9&&k===1&&l>=3&&!paired){enemy.surprised=roll(20)+m[1]+p>10+enemy.saves[4];if(enemy.surprised)log('Засада удалась')}
   if(paired)companion('Союзник',8+4*l,6,p+2,2,12+p,true)
   respond('opportunity','Провоцированная атака','Ударить врага, когда он покидает вашу досягаемость','opportunity',melee,()=>{
