@@ -15,7 +15,92 @@ const HexField=(()=>{
   tiles.set(id,{id,q,r,ring,x:root3*(q+r/2),y:r*1.5,wall,seed,relic,gate,torch:!wall&&!gate&&relic<0&&(ring===9&&seed%3===0||ring===3&&seed%4===0)})
  }
  const start=tiles.get('0,0')
- function route(from,to){
+ const distance=(a,b)=>Math.max(Math.abs(a.q-b.q),Math.abs(a.r-b.r),Math.abs(a.q+a.r-b.q-b.r))
+ function neighbours(board,t){
+  return dirs.map(([q,r])=>board.get(key(t.q+q,t.r+r))).filter(Boolean)
+ }
+ // Round the interpolated cube coordinates while keeping q+r+s=0.
+ function clear(board,a,b){
+  const n=distance(a,b)
+  for(let i=1;i<n;i++){
+   const x=a.q+(b.q-a.q)*i/n,y=a.r+(b.r-a.r)*i/n,z=-x-y
+   let q=Math.round(x),r=Math.round(y),s=Math.round(z)
+   const dx=Math.abs(q-x),dy=Math.abs(r-y),dz=Math.abs(s-z)
+   if(dx>dy&&dx>dz)q=-r-s
+   else if(dy>dz)r=-q-s
+   const t=board.get(key(q,r))
+   if(!t||t.wall)return false
+  }
+  return true
+ }
+ function dungeon(deep){
+  const board=new Map(),rows=deep?2:1
+  function put(x,y,wall=false){
+   const q=x-Math.floor(y/2),id=key(q,y)
+   if(!board.has(id))board.set(id,{id,q,r:y,x:root3*(q+y/2),y:1.5*y,wall,
+    seed:(q+80)*967+(y+80)*313,relic:-1})
+   return board.get(id)
+  }
+  // Offset columns let galleries run horizontally and vertically on a hex grid.
+  for(let j=-rows;j<=rows;j++)for(let i=-2;i<=2;i++){
+   const x=i*13,y=j*12,k=(i+2)+(j+rows)*5
+   const radius=4+Number(k%3===1||(!j&&!i))
+   const center=put(x,y)
+   for(let v=-radius;v<=radius;v++)for(let u=-radius;u<=radius;u++){
+    const d=Math.max(Math.abs(u-Math.floor(v/2)),Math.abs(u+Math.ceil(v/2)),Math.abs(v))
+    if(deep?d>radius:Math.abs(v)+Math.abs(u)>radius*2-2)continue
+    if(Math.abs(u)===2&&Math.abs(v)===2&&(k%2||!i&&!j))continue
+    put(x+u,y+v)
+   }
+   for(const side of [-1,1])put(x+side*3,y-side).torch=true
+   if(i===-2&&j===-rows)center.relic=0
+   if(i===2&&j===rows)center.relic=1
+   if(i===(deep?2:-2)&&j===(deep?-rows:rows))center.relic=2
+   if(i===0&&j===-rows)center.gate=true
+   if(i<2&&(!deep||j%2===0||k%3!==1)){
+    for(let d=1;d<13;d++){
+     put(x+d,y)
+     if(!deep&&k%2)put(x+d,y+1)
+    }
+   }
+   if(j<rows&&(deep||i===0||(k+j)%3!==0)){
+    for(let d=1;d<12;d++)put(x,y+d)
+   }
+  }
+  for(const tile of [...board.values()])for(const [a,b] of dirs){
+   const y=tile.r+b
+   put(tile.q+a+Math.floor(y/2),y,true)
+  }
+  return board
+ }
+ function scene(name,board,tint){
+  const all=[...board.values()]
+  for(const t of all){
+   t.edges=neighbours(board,t)
+   t.light=0;t.lamps=[]
+  }
+  for(const lamp of all.filter(t=>t.torch))for(const t of all){
+   const d=distance(lamp,t)
+   if(d<5&&clear(board,lamp,t)){
+    t.light=Math.max(t.light,1-d/5)
+    t.lamps.push(lamp)
+   }
+  }
+  return {name,board,tint,start:board.get('0,0'),count:all.filter(t=>!t.wall).length,
+   width:Math.max(...all.map(t=>Math.abs(t.x)))+1.5,height:Math.max(...all.map(t=>Math.abs(t.y)))+2}
+ }
+ const maps=[scene('Храм кристаллов',tiles,0),scene('Янтарные своды',dungeon(false),1),scene('Ледяные катакомбы',dungeon(true),2)]
+ function sight(board,origin,dark){
+  const lit=new Set()
+  for(let q=-12;q<=12;q++)for(let r=-12;r<=12;r++){
+   const t=board.get(key(origin.q+q,origin.r+r))
+   if(!t)continue
+   const d=distance(origin,t)
+   if(d<=12&&(d<=5||dark||t.light>0)&&clear(board,origin,t))lit.add(t)
+  }
+  return lit
+ }
+ function route(from,to,known){
   if(!from||!to||to.wall)return []
   const queue=[from],via=new Map([[from,null]])
   for(const n of queue){
@@ -24,8 +109,8 @@ const HexField=(()=>{
     for(let t=n;t!==from;t=via.get(t))path.push(t)
     return path.reverse()
    }
-   for(const [q,r] of dirs){
-    const t=tiles.get(key(n.q+q,n.r+r))
+   for(const t of n.edges){
+    if(known&&!known.has(t))continue
     if(t&&!t.wall&&!via.has(t)){via.set(t,n);queue.push(t)}
    }
   }
@@ -39,7 +124,34 @@ const HexField=(()=>{
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const screen=t=>[w/2+(t.x-cx)*size,h/2+(t.y-cy)*size]
   const clamp=(value,limit)=>Math.max(-limit,Math.min(value,limit))
-  const fit=()=>Math.min(w/34,h/30)
+  let area=maps[1],vision=new Set(),explored=new Set(),player
+  function reveal(){
+   vision=sight(area.board,place,hero.race!==0)
+   for(const t of vision)explored.add(t)
+  }
+  function persist(){
+   try{
+    localStorage.setItem(store,JSON.stringify([place.id,seen,[...explored].map(t=>t.id)]))
+    note()
+   }catch{note('Не удалось сохранить карту.')}
+  }
+  function loadMap(index){
+   cancelAnimationFrame(frame);fingers.clear();drag=null
+   area=maps[index];place=area.start;seen=0;zoom=1;focus=true;path=[];hover=null
+   store='ritm-map-'+player+(index?':'+index:'')
+   explored=new Set()
+   try{
+    const [loc,n,known]=JSON.parse(localStorage.getItem(store)||'[]')
+    const old=area.board.get(loc)
+    if(old&&!old.wall)place=old
+    if(Number.isInteger(n)&&n>=0&&n<=7)seen=n
+    if(Array.isArray(known))for(const id of known)if(area.board.has(id))explored.add(area.board.get(id))
+    localStorage.setItem('ritm-scene-'+player,String(index))
+   }catch{}
+   reveal();resize();persist()
+  }
+  const fit=()=>Math.min(w/(2*area.width),h/(2*area.height))
+  const baseSize=()=>Math.max(23,Math.min(w/13,h/13))
   function resize(){
    if(!hero||!canvas.clientWidth)return
    const dpr=Math.min(devicePixelRatio||1,2)
@@ -74,40 +186,71 @@ const HexField=(()=>{
   }
   function draw(time=0){
    if(!hero||!w||!h)return
-   size=Math.max(23,Math.min(w/13,h/13))*zoom
+   size=Math.max(fit(),baseSize()*zoom)
    if(zoom===0)size=fit()
    const dest=path[0]||place,t=path.length?Math.max(0,Math.min(1,(time-begin)/125)):0
    const position={x:place.x+(dest.x-place.x)*t,y:place.y+(dest.y-place.y)*t}
    if(focus){cx=position.x;cy=position.y}
    if(!zoom){cx=0;cy=0}
-   cx=clamp(cx,Math.max(0,17-w/(2*size)));cy=clamp(cy,Math.max(0,15-h/(2*size)))
+   cx=clamp(cx,Math.max(0,area.width-w/(2*size)));cy=clamp(cy,Math.max(0,area.height-h/(2*size)))
    const [px,py]=screen(position)
    c.fillStyle='#090e20';c.fillRect(0,0,w,h)
    glow(w*.44,h*.44,Math.max(w,h)*.75,'#30537377')
    for(let i=0;i<140;i++){
     c.fillStyle=i%3?'#99c6fa44':'#9e79ff77';c.fillRect((i*593)%w,(i*i*373)%h,1.5,1.5)
    }
-   const visible=[]
-   for(const tile of tiles.values()){
+   const visible=[],mapMode=size<10
+   const cold=area.tint===2
+   for(const tile of explored){
     const [x,y]=screen(tile)
     if(x< -2*size||x>w+size*2||y< -size*2||y>h+size*2)continue
-    visible.push([tile,x,y])
-    const near=dirs.some(([a,b])=>place.q+a===tile.q&&place.r+b===tile.r)
-    const floor=['#222d46','#26334d','#2a3753','#27324b','#303950'][tile.seed%5]
-    hex(x,y+size*.16,size*.98,'#101627')
-    hex(x,y,size*.97,tile.wall?'#171e31':near?'#254857':tile.ring===9?'#21263d':floor,near?'#428781':'#414e68',.9)
-    if(tile.seed%4===1)poly([[x-size*.42,y+size*.16],[x-size*.13,y+size*.15],[x+size*.04,y+size*.04],[x-size*.1,y+size*.21]],'#151c304f')
-    if(tile.seed%6===1){
-     c.fillStyle='#69889077'
-     for(let k=0;k<4;k++)c.fillRect(x+size*.55*Math.cos(tile.seed+k*.4),y+size*.35*Math.sin(tile.seed+k),size*.08,size*.06)
+    const live=vision.has(tile),d=distance(place,tile)
+    const warm=live?tile.light:0
+    const near=live&&d===1&&!tile.wall
+    const light=live?Math.max(.06,.75-d*.14,warm*.35):0
+    const base=cold?[19,47,68]:area.tint?[40,34,42]:[29,37,62]
+    const v=tile.seed%9+light*42
+    const color=live?'rgb('+(base[0]+v+warm*30)+','+(base[1]+v+warm*9)+','+(base[2]+v-warm*5)+')':'#242d40'
+    if(mapMode){
+     hex(x,y,size*1.05,tile.wall?'#111827':live?'#79b8b1':'#465575')
+    }else{
+     hex(x,y,size*.99,tile.wall?'#111728':color,near?'#86dfc8':live?'#8496b54a':'#39405666',.9)
+     if(!tile.wall&&live){
+      c.save();c.clip()
+      const bevel=c.createLinearGradient(x,y-size,x,y+size)
+      bevel.addColorStop(0,'#ffffff13');bevel.addColorStop(.6,'#16162903');bevel.addColorStop(1,'#080e2452')
+      c.fillStyle=bevel;c.fill()
+      for(const lamp of tile.lamps){
+       const [lx,ly]=screen(lamp)
+       const fire=c.createRadialGradient(lx,ly,0,lx,ly,size*7.5)
+       fire.addColorStop(0,'#ffbb57d9');fire.addColorStop(.42,'#ff82304d');fire.addColorStop(1,'#ff663300')
+       c.fillStyle=fire;c.fill()
+      }
+      if(d<4)glow(px,py,size*5.5,'#69eedb55')
+      c.restore()
+      if(tile.seed%3===1)poly([[x-size*.52,y-size*.2],[x-size*.22,y-size*.06],[x+size*.02,y-size*.19],[x-size*.22,y],[x-size*.4,y-size*.12]],'#131b3477')
+      c.fillStyle='#eef0ff36'
+      for(let k=0;k<4;k++)c.fillRect(x+size*.55*Math.cos(tile.seed+k*.4),y+size*.38*Math.sin(tile.seed+k),size*.06,size*.04)
+     }
     }
-    if(path.includes(tile)||tile===hover&&!tile.wall)hex(x,y,size*.87,'#47d9bd25','#6be8d1',1.5)
+    if(path.includes(tile)||tile===hover&&!tile.wall)hex(x,y,size*.84,'#47d9bd35','#6be8d1',1.5)
     if(tile.relic>=0||tile.gate)hex(x,y,size*.77,'#151c35',tile.gate?'#ecba65':'#b594fd',1.8)
+    visible.push([tile,x,y,live,warm])
    }
-   glow(px,py,size*3,'#33bda535')
-   for(const [tile,x,y] of visible){
-    c.save();c.translate(x,y);c.scale(size,size)
-    if(tile.wall){
+   for(const [tile,x,y,live,warm] of visible){
+    if(mapMode&&tile.relic<0&&!tile.gate)continue
+    c.save();c.translate(x,y);c.scale(mapMode?Math.max(6,size):size,mapMode?Math.max(6,size):size)
+    if(!live)c.globalAlpha=.62
+    if(tile.wall&&area.tint){
+     hex(0,.08,1,'#070d19')
+     hex(0,-.08,.97,cold?'#29405a':'#352938')
+     hex(0,-.27,.96,live?(cold?'#547893':'#77605a'):'#354053',warm?'#f6ba71':'#8497ad',.037)
+     hex(0,-.27,.78,cold?'#324e67':'#48383c','#16192999',.04)
+     c.fillStyle='#0b122455'
+     c.fillRect(-.65,-.28,1.3,.055)
+     c.fillRect(tile.seed%2?.25:-.25,-.85,.05,.57)
+     c.fillRect(tile.seed%2?-.25:.25,-.25,.05,.57)
+    }else if(tile.wall){
      hex(0,.1,.84,'#0d1525')
      hex(0,.02,.72,'#464960','#766f82',.03)
      for(const a of [-.45,-.15,.15,.45]){
@@ -117,8 +260,8 @@ const HexField=(()=>{
      hex(0,-.76,.78,'#545b73','#797e98',.038)
      hex(0,-.76,.52,'#353f58','#9493ab',.025)
      if(tile.seed%3===0)hex(0,-.76,.19,'#79bdcc')
-    }else if(tile.torch){
-     glow(0,-.18,1.75,'#ff974277')
+    }else if(tile.torch&&live){
+     glow(0,-.38,1.7,'#ffbe5eda')
      hex(0,.08,.39,'#1c1826','#ba8254',.05)
      poly([[-.18,0],[-.3,-.38],[-.1,-.77],[0,-.47],[.23,-.97],[.32,-.33],[.13,0]],'#ffa338')
      poly([[-.1,0],[.09,-.53],[.15,0]],'#fff5ad')
@@ -131,19 +274,19 @@ const HexField=(()=>{
     }
     c.restore()
    }
-   const u=size*1.45
+   const u=Math.max(18,size*1.45)
    hex(px,py,size*.92,'#418c8a4d','#94f9d8',2)
    c.drawImage(avatar,px-u*.5,py-u*.61-Math.sin(t*Math.PI)*size*.12,u,u)
   }
   function note(message){
    const n=seen.toString(2).split('1').length-1
-   info(n,message||(place.gate&&seen===7?'Врата зажглись. Храм исследован!':seen===7?'Вернитесь к золотым вратам на севере.':'Коснитесь клетки. Найдите три кристалла.'))
+   info(n,area,explored.size,message||(place.gate&&seen===7?'Врата зажглись. Путь пройден!':seen===7?'Вернитесь к золотым вратам на севере.':'Найдите три кристалла и северные врата.'))
   }
   function arrive(){
    place=path.shift()
    if(place.relic>=0)seen|=1<<place.relic
-   try{localStorage.setItem(store,JSON.stringify([place.id,seen]))}catch{note('Не удалось сохранить позицию.');return}
-   note()
+   reveal()
+   if(!reduced.matches||!path.length)persist()
   }
   function tick(time){
    if(!hero)return
@@ -152,9 +295,11 @@ const HexField=(()=>{
    frame=path.length?requestAnimationFrame(tick):0
   }
   function go(t){
-   if(!hero||!t)return
-   if(t.wall){note('Здесь колонна. Выберите другую клетку.');return}
-   path=route(place,t)
+   if(!hero)return
+   if(!explored.has(t)){note('Сначала подойдите ближе к краю тумана.');return}
+   if(t.wall){note('Проход закрыт. Выберите другую клетку.');return}
+   path=route(place,t,explored)
+   if(!path.length&&place!==t)note('Сначала разведайте путь.')
    focus=true;hover=null;begin=performance.now()
    cancelAnimationFrame(frame)
    if(reduced.matches)while(path.length)arrive()
@@ -163,53 +308,76 @@ const HexField=(()=>{
   function locate(e){
    const b=canvas.getBoundingClientRect()
    let best=size*size,node=null
-   for(const tile of tiles.values()){
+   for(const tile of explored){
     const [x,y]=screen(tile),d=(x-e.clientX+b.left)**2+(y-e.clientY+b.top)**2
     if(d<best){best=d;node=tile}
    }
    return node
   }
+  const fingers=new Map()
+  function gesture(){
+   const [a,b]=[...fingers.values()],rect=canvas.getBoundingClientRect()
+   const x=(a.clientX+(b||a).clientX)/2-rect.left-w/2
+   const y=(a.clientY+(b||a).clientY)/2-rect.top-h/2
+   const span=b?Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)):1
+   return {x,y,span,ax:cx+x/size,ay:cy+y/size,size}
+  }
+  function adjust(pixels){
+   size=Math.min(baseSize()*2.5,Math.max(fit(),pixels))
+   zoom=size/baseSize()
+  }
   canvas.onpointerdown=e=>{
-   if(!e.isPrimary)return
+   if(!hero||e.button!==0)return
    canvas.setPointerCapture(e.pointerId)
-   drag={x:e.clientX,y:e.clientY,cx,cy,moved:false}
+   fingers.set(e.pointerId,e)
+   drag={...gesture(),moved:fingers.size>1}
   }
   canvas.onpointermove=e=>{
-   if(!e.isPrimary)return
-   if(!drag){
-    if(e.pointerType==='mouse'){hover=locate(e);draw(performance.now())}
+   if(!hero)return
+   if(!fingers.has(e.pointerId)){
+    if(!drag&&e.pointerType==='mouse'){hover=locate(e);draw(performance.now())}
     return
    }
-   const dx=e.clientX-drag.x,dy=e.clientY-drag.y
-   if(Math.hypot(dx,dy)>6)drag.moved=true
-   if(drag.moved&&zoom){
-    focus=false;cx=drag.cx-dx/size;cy=drag.cy-dy/size;draw(performance.now())
+   fingers.set(e.pointerId,e)
+   const g=gesture()
+   if(Math.hypot(g.x-drag.x,g.y-drag.y)>6)drag.moved=true
+   if(drag.moved){
+    focus=false;hover=null
+    adjust(drag.size*g.span/drag.span)
+    cx=drag.ax-g.x/size;cy=drag.ay-g.y/size
+    draw(performance.now())
    }
   }
-  canvas.onpointerup=e=>{
-   if(!drag||!e.isPrimary)return
-   if(!drag.moved)go(locate(e))
-   drag=null
+  function release(e){
+   if(!fingers.delete(e.pointerId))return
+   if(!drag.moved&&e.type==='pointerup')go(locate(e))
+   drag=fingers.size?{...gesture(),moved:true}:null
   }
-  canvas.onpointercancel=()=>{drag=null}
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=release
+  canvas.onwheel=e=>{
+   if(!hero||e.ctrlKey)return
+   e.preventDefault()
+   adjust(size*Math.exp(-.001*e.deltaY));draw(performance.now())
+  }
   canvas.onpointerleave=()=>{hover=null;draw(performance.now())}
   new ResizeObserver(resize).observe(canvas)
   return {
    open(id,h){
-    hero=h;store='ritm-map-'+id;place=start;seen=0;zoom=1;focus=true;path=[];hover=null
+    hero=h;player=id;drawPawn(avatar,h)
+    let index=1
     try{
-     const [loc,n]=JSON.parse(localStorage.getItem(store)||'[]')
-     if(tiles.has(loc)&&!tiles.get(loc).wall)place=tiles.get(loc)
-     if(Number.isInteger(n)&&n>=0&&n<=7)seen=n
+     const last=localStorage.getItem('ritm-scene-'+id)
+     if(last!==null&&maps[Number(last)])index=Number(last)
+     else if(localStorage.getItem('ritm-map-'+id))index=0
     }catch{}
-    drawPawn(avatar,h)
-    resize();note()
+    loadMap(index)
    },
-   close(){hero=null;cancelAnimationFrame(frame);path=[];drag=null;c.clearRect(0,0,w,h)},
-   scale(d){zoom=d===0?0:Math.min(2,Math.max(.55,(zoom||.55)+d));draw(performance.now())},
+   change:loadMap,
+   close(){hero=null;player=null;fingers.clear();cancelAnimationFrame(frame);path=[];drag=null;c.clearRect(0,0,w,h)},
+   scale(d){if(!d)zoom=0;else adjust(size*(d>0?1.3:1/1.3));draw(performance.now())},
    center(){focus=true;zoom=1;draw(performance.now())},
-   move(i){const [a,b]=dirs[i];go(tiles.get(key(place.q+a,place.r+b)))}
+   move(i){const [a,b]=dirs[i];go(area.board.get(key(place.q+a,place.r+b)))}
   }
  }
- return {view,route,tiles,start}
+ return {view,route,tiles,start,maps,sight,clear}
 })()

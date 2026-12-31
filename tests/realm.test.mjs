@@ -37,3 +37,36 @@ test('all walkable hexes reachable and columns blocked',()=>{
   else assert.equal(path.at(-1),tile)
  }
 })
+
+test('every chamber and objective can be reached through known cells',()=>{
+ for(const area of F.maps){
+  const {board,start,count}=area
+  const reached=new Set([start])
+  for(const t of reached)for(const n of t.edges)if(!n.wall)reached.add(n)
+  assert.equal(reached.size,count)
+  const goals=[...reached].filter(t=>t.relic>=0||t.gate)
+  assert.equal(goals.length,4)
+  const known=F.sight(board,start,false)
+  for(const goal of goals){
+   if(!known.has(goal))assert.equal(F.route(start,goal,known).length,0)
+   const open=new Set(known)
+   let from=start
+   for(const step of F.route(start,goal)){
+    assert(open.has(step))
+    assert.equal(F.route(from,step,open).length,1)
+    for(const tile of F.sight(board,step,false))open.add(tile)
+    from=step
+   }
+   assert.equal(from,goal)
+  }
+  console.log(area.name,board.size,count)
+ }
+})
+test('darkvision reaches distant unlit floor but never through pillars',()=>{
+ const {board,start}=F.maps[0]
+ const dark=F.sight(board,start,true)
+ const halls=F.maps[1]
+ assert(F.sight(halls.board,halls.start,true).size>F.sight(halls.board,halls.start,false).size)
+ assert(dark.has(board.get('4,0')))
+ assert(!dark.has(board.get('5,0')))
+})

@@ -3,7 +3,8 @@ const adventure=(()=>{
  const traits=['Черта характера','Вторая черта','Идеал','Привязанность','Слабость']
  const R=Realm,page=$('crPage'),scroll=$('crScroll'),status=$('crStatus')
  const visible=()=>!$('crypt').hidden&&!document.body.classList.contains('locked')&&!document.hidden
- const field=HexField.view($('crMap'),(n,message)=>{
+ const field=HexField.view($('crMap'),(n,area,known,message)=>{
+  $('crScene').textContent=area.name+' · '+Math.floor(100*known/area.board.size)+'%'
   $('crCount').textContent='◆ '+n+' / 3'
   $('crHint').textContent=message
  })
@@ -71,6 +72,7 @@ const adventure=(()=>{
   describe(p,h);$('crSheet').showModal();$('crSheet').scrollTop=0
  }
  function reset(){
+  $('crMaps').hidden=true;$('crCoins').hidden=false
   field.close();scores=null;active=null;draft=null
   $('crSheet').close();$('crInfo').replaceChildren();page.replaceChildren()
   $('crDetails').textContent=status.textContent=''
@@ -80,6 +82,7 @@ const adventure=(()=>{
   if(!visible()||!unlocked(R.races[h.race]))return
   reset();active=h;scroll.hidden=true;$('crWorld').hidden=false
   $('crDetails').textContent=h.name+' · '+R.classes[h.job].name+' · Ур. 1 ›'
+  $('crMaps').hidden=false;$('crCoins').hidden=true
   field.open(id,h)
  }
  function roster(){
@@ -87,7 +90,7 @@ const adventure=(()=>{
   const top=row(page)
   el(top,'h2','Мои герои')
   button(top,'＋ Создать героя',()=>{reset();scores=abilityScores();draft=R.preset();editor()},true)
-  el(page,'p','Храм кристаллов · 271 клетка. Соберите три кристалла и доберитесь до золотых врат. Перетаскивайте карту пальцем или мышью.')
+  el(page,'p','Три подземелья. В каждом найдите три кристалла и вернитесь к северным вратам. Меняйте локацию кнопкой «Карты» во время похода.')
   const grid=el(page,'div','','crGrid')
   function card(id,h,legacy=false){
    const p=panel(grid),r=R.races[h.race],head=row(p)
@@ -97,7 +100,7 @@ const adventure=(()=>{
    if(legacy)el(p,'p','Раса и класс из прежнего похода. Новый лист первого уровня.')
    const actions=row(p)
    button(actions,'Лист',()=>sheet(h))
-   if(unlocked(r))button(actions,'Войти в храм',()=>enter(id,h),true)
+   if(unlocked(r))button(actions,'Войти в подземелье',()=>enter(id,h),true)
    else offer(actions,r)
   }
   for(const [id,v] of Object.entries(records.profile||{}))if(id.startsWith('hero:')&&R.valid(v.value))card(id,v.value)
@@ -191,6 +194,24 @@ const adventure=(()=>{
  }
  $('crHeroes').onclick=()=>{reset();refresh()}
  $('crDetails').onclick=()=>sheet(active)
+ $('crMaps').onclick=()=>{
+  const p=$('crInfo');p.replaceChildren()
+  el(p,'h2','Подземелья')
+  const descriptions=['Древнее святилище','15 залов · каменные галереи','25 залов · ледяные переходы']
+  HexField.maps.forEach((area,i)=>{
+   const current=$('crScene').textContent.startsWith(area.name+' ·')
+   const b=button(p,area.name,()=>{
+    $('crSheet').close()
+    if(!current)field.change(i)
+   },current)
+   b.classList.add('crChoice')
+   el(b,'small',descriptions[i]+' · '+area.count+' проходимых клеток')
+  })
+  el(p,'p','Коснитесь открытой клетки для движения. Перетаскивайте карту и меняйте масштаб двумя пальцами или колесом мыши.')
+  el(p,'p','Затемнённые места уже разведаны. Стены закрывают обзор. '+(active.race?'Тёмное зрение действует на 12 клеток.':'Вы видите на 5 клеток и дальше в свете факелов.'))
+  el(p,'p','Разведка и положение каждого героя сохраняются на этом устройстве отдельно для каждой карты.')
+  $('crSheet').showModal();$('crSheet').scrollTop=0
+ }
  $('crMinus').onclick=()=>field.scale(-.25)
  $('crPlus').onclick=()=>field.scale(.25)
  $('crAll').onclick=()=>field.scale(0)
