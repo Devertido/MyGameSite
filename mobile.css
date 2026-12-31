@@ -174,3 +174,27 @@ body dialog[id][open]{
 #crypt .crBoost span{font-size:14px;overflow-wrap:anywhere}
 #crypt .crBoost b{color:#9dfade;font-size:14px}
 #crypt .crBoost button{padding:4px}
+
+/* Compact tactical sheet */
+#crypt #crInfo .crAlly36{display:flex;flex-direction:row;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+#crypt #crInfo .crAlly36 input{width:22px;height:22px;margin:0;accent-color:#ecbb64}
+#crypt #crInfo .crTurn,#crypt #crInfo .crTabs36{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#crypt #crInfo .crTurn span{flex:1;text-align:center;white-space:nowrap;font-size:13px;padding:7px 0;background:#16413e;border:1px solid #38766a;color:#acf3dd;border-radius:8px}
+#crypt #crInfo .crTurn .spent{color:#bdc6da;background:#212637;border-color:#3d4862}
+#crypt #crInfo .crReserves{display:flex;flex-wrap:wrap;gap:4px 12px;color:#ffe1a4;font-size:14px;line-height:1.45}
+#crypt #crInfo .crTabs36 button{flex:1 1 auto;min-width:0;font-size:14px;padding:6px 9px;min-height:42px}
+#crypt #crInfo .crTabs36 button[aria-pressed=true]{color:#392607;background:#ffda8e;border-color:#ffda8e}
+#crypt #crInfo button.crChoice{padding:12px 14px;line-height:1.3}
+#crypt #crInfo button.crChoice:disabled{opacity:1;background:#141a2a;border-color:#353f55;color:#a8b6ce}
+#crypt #crInfo button.crChoice small{font-size:14px;line-height:1.4}
+#crypt #crInfo button.crChoice .crReason{color:#ffcf94}
+#crypt #crInfo .crToggle36 span{float:right;margin-left:8px;color:#c5cfe3}
+#crypt #crInfo .crToggle36[aria-pressed=true] span{color:#88efce}
+#crypt #crInfo .crNote36{margin:10px 0;padding:10px 12px;border-left:3px solid #5f7299;background:#152036;color:#d0dbeb;font-size:15px;line-height:1.45}
+#crypt #crInfo .crNote36 strong{color:#ffe1a4}
+#crypt #crInfo .crTabs36 button{flex-basis:20%}
+@media(max-width:440px){
+ #crypt #crInfo .crTabs36 button{flex-basis:40%}
+ #crypt #crInfo h2:first-child{font-size:20px}
+}
+#crypt #crSheet{scroll-padding-top:52px}

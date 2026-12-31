@@ -167,24 +167,25 @@ const HexField=(()=>{
   const foeSprite=document.createElement('canvas')
   foeSprite.width=foeSprite.height=36
   let duel,sheet,returnTo
-  function startFight(archer){
+  function startFight(type=0,paired=false){
    if(!hero||path.length)return
    if(!duel)returnTo=maps.indexOf(area)
    area=scene('Поединок',Yard.board(true),3)
-   duel=Yard.duel(hero,sheet,area.board,archer)
+   duel=Yard.duel(hero,sheet,area.board,type,undefined,paired)
    place=duel.pos;zoom=1;focus=true;hover=null
    explored=new Set(area.board.values())
-   drawPawn(foeSprite,{job:archer?1:0,race:3})
+   drawFoe(foeSprite,Number(type))
    cancel()
   }
   function play(action){
    if(!duel||path.length||preview.length)return
    if(action==='exit'){loadMap(returnTo);return}
-   if(action==='retry'){startFight(duel.archer);return}
+   if(action==='retry'){startFight(duel.enemyType,duel.paired);return}
    if(duel.result)return
    if(action==='end')duel.end()
    else if(action==='melee'||action==='ranged')duel.shoot(action)
    else duel.tactic(action)
+   place=duel.pos
    focus=true
    cancel()
   }
@@ -373,12 +374,13 @@ const HexField=(()=>{
     c.drawImage(foeSprite,x-u*.5,y-u*.61,u,u)
     if(x>=0&&x<=w&&y>=0&&y<h+size)healthBar(x,y-u*.61,duel.enemyHP,duel.enemyMax,false)
    }
-   if(px>=0&&px<=w&&py>=0&&py<h+size)healthBar(px,head,duel?duel.hp:heroHP,duel?duel.max:heroHP,true)
+   if(px>=0&&px<=w&&py>=0&&py<h+size)healthBar(px,head,duel?duel.form||duel.hp:heroHP,duel?duel.formMax||duel.max:heroHP,true)
   }
   function note(message){
    if(duel){
-    const cost=preview.length*5
-    const action=preview.length?(cost>duel.left?'Не хватает хода':'Идти · '+cost+' фт'):''
+    const jump=duel.turn.teleport
+    const cost=jump&&preview.length?distance(place,preview[0])*5:preview.length*5
+    const action=preview.length?(jump?cost>jump?'Вне досягаемости':'Прыжок · '+cost+' фт':cost>duel.left?'Не хватает хода':'Идти · '+cost+' фт'):''
     info(0,area,0,message||duel.last,action,duel,!!path.length)
     return
    }
@@ -405,14 +407,23 @@ const HexField=(()=>{
    }else{
     if(t.wall)return cancel('Проход закрыт. Выберите другую клетку.')
     if(t===place)return cancel()
+    if(duel?.turn.teleport){
+     preview=[t]
+     note('Прыжок · '+distance(place,t)*5+' из '+duel.turn.teleport+' фт')
+     draw(performance.now());return
+    }
     preview=route(place,t,explored,duel?.enemy)
-    const warn=duel&&!duel.disengaged&&!duel.reacted&&preview.some((step,i)=>distance(step,duel.enemy)>1&&distance(preview[i-1]||place,duel.enemy)===1)
+    const warn=duel?.risk()&&preview.some((step,i)=>distance(step,duel.enemy)>1&&distance(preview[i-1]||place,duel.enemy)===1)
     note(preview.length?'Путь · '+preview.length+' × 5 = '+preview.length*5+' фт'+(warn?' · Риск ответного удара':''):'Сначала разведайте путь.')
    }
    draw(performance.now())
   }
   let reaction
   function confirm(){
+   if(duel?.turn.teleport&&preview.length){
+    if(duel.jump(preview[0])){place=duel.pos;focus=true;cancel()}
+    return
+   }
    if(!hero||path.length)return
    if(target){
     if(!inRange())return

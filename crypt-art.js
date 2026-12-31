@@ -47,3 +47,27 @@ function drawPawn(canvas,{job,race}){
   }
   c.restore()
  }
+
+// The courtyard uses the same 36-pixel canvas and pixel grid as the hero.
+function drawFoe(canvas,type){
+ if(type<3)return drawPawn(canvas,{job:type,race:type===2?11:3})
+ const ink='#130f20'
+ const units=[
+  [
+   ['.....kkkkkk.....','....kwwwwwsk....','...kwwwwwwssk...','...kwkkwwkksk...','...kskrkkkrsk...','.w..ksskkssk....','.sw..kwkwkk..kk.','..swkaggagakkggk','..kgkwswswkkgwwk','..kakkswskkkgwwk','....kaaaagakkggk','....kwskkswk.kk.','....ksk..ksk....','...kwwk..kwwk...','...kkkk..kkkk...'],
+   {k:ink,w:'#fff5cb',s:'#ad9888',r:'#ff5141',g:'#ffb953',a:'#773244'}
+  ],[
+   ['..k........k....','..kk......kk....','..kwkkkkkkwk....','..kswwwwwssk....','.ksgggggggssk..k','.kwgrkgkrgwsk..k','.kkwwgggwwkkk.kg','..kgwwkwwgssskgg','...kwwwwwggsskgk','...kkwwwgsssggk.','....kgwsgggggk..','....kwkkgk.ksk..','....kwk.kwkkwk..','....kkk.kkkkkk..'],
+   {k:ink,w:'#ecf2f9',s:'#99b4cb',g:'#586680',r:'#ff923d'}
+  ],[
+   ['.......r........','....r..or...r...','....or.oyr.rr...','...rooyoyror....','..rroyyyyyoor...','..roykwwkyoor...','..royykkwyor....','.rrkoyyyyokkrr..','royokrrrrkooyor.','royokoywykroyor.','.rrrooyyoorrrr..','....roooor......','...roo..oor.....','..ror....ror....','...r......r.....'],
+   {k:ink,w:'#fffbd1',r:'#b62b22',o:'#fc6721',y:'#ffcf41'}
+  ]
+ ]
+ const [rows,colors]=units[type-3]
+ const c=canvas.getContext('2d')
+ c.clearRect(0,0,36,36)
+ rows.forEach((row,y)=>[...row].forEach((key,x)=>{
+  if(colors[key]){c.fillStyle=colors[key];c.fillRect(2+x*2,3+y*2,2,2)}
+ }))
+}

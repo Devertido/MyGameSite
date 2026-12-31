@@ -1,0 +1,472 @@
+'use strict'
+function ClassCombat(c){
+ const {s,enemy,sheet,l,j,k,p,m,power,dc,tier,is,log,roll,dice,d20,int,feet,melee,on,state,turn,pools,pool,spend,
+ rank,takeSlot,respond,menu,passive,effect,has,expire,focus,inflict,afflicted,enemySave,hurt,burst,heal,temp,
+ allyAlive,equipment,strike,spellAttack}=c
+ const bonus='bonus',free='free',action='action',missing='Нужен раненый герой',close='Нужна атака оружием'
+ const ally=()=>allyAlive()||'Нужен союзник'
+ const injured=()=>s.hp<s.max||missing
+ const attackDC=8+p+Math.max(m[0],m[1])
+ const spells=(id,label,n,desc,run,condition=()=>true,range=0,cost=action,concentration=false)=>{
+  menu(add=>{
+   const slots=sheet.magic.pact?Array.from({length:sheet.magic.circle},(_,i)=>i+1===sheet.magic.circle?s.slots[0]:0):s.slots
+   const available=slots.map((count,i)=>i+1).filter(r=>r>=n&&slots[r-1])
+   for(const r of available.length?available:[n]){
+    const key=available[0]===r?id:id+'-'+r
+    const can=!slots[r-1]?'Нет ячеек':s.form&&l<18?'Сначала верните обычный облик':
+     turn.bonusSpell||cost===bonus&&turn.leveled?'Уже наложено заклинание уровня 1+':has('Отражение')?'Можно использовать только заговоры':condition()
+    add(key,label+' · '+r+' круг',desc(r)+(concentration?' · Концентрация':''),cost,can,()=>{
+     s.slots[sheet.magic.pact?0:r-1]--;turn.rank=r;turn.leveled=true
+     if(cost===bonus)turn.bonusSpell=true
+     if(concentration)focus(label)
+     run(r)
+     turn.hidden=false;c.fire('cast',{rank:r,label})
+    },null,range,r)
+   }
+  })
+ }
+ c.spells=spells
+ // A shove replaces one weapon attack. Ties leave the defender in place.
+ const skill=i=>sheet.checks?.find(a=>a.i===i)?.bonus
+ menu(add=>{
+  for(const prone of [true,false]){
+   add(prone?'topple':'shove',prone?'Сбить с ног · толчок':'Оттолкнуть на 5 фт','Состязание Атлетики с СИЛ или ЛОВ противника','attack',
+    !prone||!afflicted('Сбит с ног')||'Цель уже лежит',()=>{
+     const adv=has('Ярость')||turn.acrobat||has('Несравненный атлет')||is(0,9,3)&&has(Talents.at(j,k,3))
+     const check=skill(0)??m[0]+(has('Атлетика')?p:j===5&&l>=2?Math.floor(p/2):0)
+     const natural=d20(adv,state.exhaustion>=1||state.afraid)
+     let attack=Math.max(natural,j===9&&l>=11&&skill(0)!=null?10:1)+check
+     if(j===4&&l>=18)attack=Math.max(attack,sheet.values[0])
+     const defense=roll(20)+Math.max(enemy.saves[0],enemy.saves[1])
+     turn.acrobat=false
+     log('Атлетика · '+attack+' против '+defense)
+     if(c.helpless()||attack>defense){if(prone)inflict('Сбит с ног');else moveEnemy(1)}
+     else log('Противник устоял')
+    },null,5)
+  }
+ })
+ const moveEnemy=c.moveEnemy
+ // Prepared combat spells. Every cast uses the selected slot and the same focus rules.
+ const slot=(...jobs)=>jobs.includes(j)&&sheet.magic.circle
+ const living=()=>enemy.humanoid||'Нужен живой гуманоид'
+ if(slot(3,8)||is(10,3)){
+  spells('bless','Благословение',1,()=>'+1к4 к атакам и спасброскам, также у союзника',()=>{},()=>!has('Благословение')||'Уже действует',0,action,true)
+  for(const event of ['swing','save','allyAttack'])on(event,a=>{if(has('Благословение'))a.bonus+=roll(4)})
+  spells('faith','Щит веры',1,()=>'+2 КД',()=>{},()=>!has('Щит веры')||'Уже действует',0,bonus,true)
+  on('target',a=>{if(has('Щит веры')&&!a.ally)a.ac+=2})
+ }
+ if(slot(3)||is(11,4)||is(10,3)){
+  spells('guiding','Направленный снаряд',1,r=>(r+3)+'к6 излучением, следующая атака с преимуществом',r=>{
+   if(spellAttack('Направленный снаряд',r+3,6,0,true,'излучение')?.hit)inflict('Подсвечен',2)
+  },()=>true,120)
+  for(const e of ['swing','allyAttack'])on(e,w=>{if(afflicted('Подсвечен')){w.advantage=true;delete c.ailments['Подсвечен']}})
+ }
+ if(slot(3,5,6)||is(10,3)){
+  spells('word','Лечащее слово',1,r=>r+'к4 '+Realm.signed(power)+' ОЗ',r=>{
+   heal((is(3,0,17)?4*r:dice(r,4))+power+(is(3,0)?2+r:0),'Лечащее слово')
+   c.fire('healing',{r,target:s})
+  },injured,0,bonus)
+ }
+ if((slot(2,3,5,6,10,11)||is(9,2,3))&&sheet.magic.circle>=2){
+  spells('hold','Удержание личности',2,()=> 'МДР · паралич, повторный спасбросок в конце каждого хода',()=>{
+   if(enemySave(4))expire('Удержание личности')
+   else inflict('Паралич',10,4,dc,'Удержание личности')
+  },living,60,action,true)
+ }
+ if(slot(2,10)&&sheet.magic.circle>=2||is(8,2,5)||is(1,3,5)){
+  spells('mist','Туманный шаг',2,()=> 'Телепорт до 30 фт, выберите клетку',()=>c.teleport(30),()=>!turn.teleport||'Сначала закончите перемещение',0,bonus)
+ }
+ if(slot(2,10,12)&&sheet.magic.circle>=3){
+  spells('haste','Ускорение',3,()=> 'Скорость ×2, КД +2, преимущество ЛОВ и одна атака оружием в каждый ход',()=>{
+   s.left+=s.speed
+  },()=>!has('Ускорение')||'Уже действует',0,action,true)
+  on('start',()=>{if(has('Ускорение'))s.left+=s.speed})
+  on('save',a=>{if(has('Ускорение')&&a.i===1)a.adv=true})
+  on('target',a=>{if(has('Ускорение')&&!a.ally)a.ac+=2})
+  on('expire',a=>{if(a.key==='Ускорение'){state.lethargy=true;log('После ускорения вы пропускаете следующий ход')}})
+  on('start',()=>{if(state.lethargy){state.lethargy=false;turn.still=true;s.bonus=s.used=true;s.left=0}})
+  menu(add=>{
+   if(has('Ускорение'))for(const mode of ['melee','ranged']){
+    const w=equipment(mode)
+    if(!w.spell)add('haste'+mode,'Ускорение · '+w.name,'Добавочная атака оружием',free,!turn.haste||'Уже использовано',()=>{turn.haste=true;strike(w)},null,w.reach)
+   }
+  })
+ }
+ if(slot(2,10)&&sheet.magic.circle>=4||is(9,2,19)){
+  spells('invisible','Высшая невидимость',4,()=> 'Преимущество на атаки, помеха врагу',()=>{},()=>!has('Невидимость')||'Уже действует',0,action,true)
+ }
+ if(slot(2,10)&&sheet.magic.circle>=6){
+  spells('disintegrate','Распад',6,r=>(3*r-8)+'к6 + 40 силовым · ЛОВ, при успехе нет урона',r=>burst('Распад',1,3*r-8,6,40,false,'силовой'),()=>true,60)
+ }
+ if(slot(2,10,5)&&sheet.magic.circle>=9){
+  spells('kill','Слово силы · смерть',9,()=> 'Мгновенная смерть цели с 100 ОЗ или менее',()=>hurt(s.enemyHP<=100?s.enemyHP:0,'Слово силы'),()=>true,60)
+ }
+ if(slot(1,6)){
+  spells('entangle','Опутывание',1,()=> 'СИЛ · цель опутана, пока не вырвется',()=>{
+   if(!enemySave(0))inflict('Опутан',10,0,dc,'Опутывание')
+   else expire('Опутывание')
+  },()=>true,90,action,true)
+ }
+ if(slot(3,6)&&sheet.magic.circle>=6){
+  spells('heal','Исцеление',6,r=>70+10*(r-6)+' ОЗ',r=>heal(70+10*(r-6)),injured)
+ }
+ if(slot(3)&&sheet.magic.circle>=2){
+  const weapon=()=>spellAttack('Духовное оружие',state.spiritDice,8,power,false,'силовой')
+  spells('spirit','Духовное оружие',2,r=>Math.floor(r/2)+'к8 '+Realm.signed(power)+' силовым, атака бонусным действием',r=>{
+   state.spiritDice=Math.floor(r/2);effect('Духовное оружие',10);weapon()
+  },()=>!has('Духовное оружие')||'Оружие уже призвано',60,bonus)
+  menu(add=>{if(has('Духовное оружие'))add('spiritHit','Духовное оружие','Повторная атака без расхода ячейки',bonus,true,weapon,null,60)})
+ }
+ if(slot(3)&&sheet.magic.circle>=3){
+  spells('guardians','Духовные стражи',3,r=>r+'к8 излучением в 15 фт · МДР вдвое',r=>{state.guardians=r},()=>!has('Духовные стражи')||'Уже действует',0,action,true)
+  const guardians=()=>{if(has('Духовные стражи')&&feet()<=15)burst('Духовные стражи',4,state.guardians,8,0,true,'излучение')}
+  on('enemyStart',guardians);on('approach',guardians)
+ }
+ if(j===1){
+  passive('Избранный враг','Нежить. С 20 уровня МДР к атаке по ней или урону раз за ход.')
+  if(l>=20&&enemy.undead){
+   on('miss',a=>{
+    if(!turn.slayer&&a.hit.d20>1&&a.hit.total+m[4]>=a.ac){
+     turn.slayer=true;a.w.bonus+=m[4];a.hit=Yard.attack({...a.w,fixed:a.hit.d20},a.ac,roll)
+    }
+   })
+   on('hit',a=>{if(!turn.slayer){turn.slayer=true;a.add(0,1,Math.max(0,m[4]))}})
+  }
+ }
+ if((j===1&&l>=14)||(j===9&&l>=2)){
+  menu(add=>add('hide',j===9?'Хитрое действие · засада':'Исчезновение','Скрытность против внимания цели. Доступно в сумраке с расстояния 15 фт.',bonus,
+   state.dim&&feet()>=15||'Нужен сумрак и дистанция от 15 фт',()=>{
+    const advantage=j===9&&k===0&&l>=9&&s.left>=s.speed/2
+    const total=Math.max(j===9&&l>=11&&skill(8)!=null?10:1,d20(advantage,false))+(skill(8)??m[1])
+    turn.hidden=total>10+enemy.saves[4]
+    log('Скрытность '+total+' · '+(turn.hidden?'вас не видно':'вас заметили'))
+   }))
+ }
+ if(is(0,2,3)||is(9,2,3)){
+  menu(add=>add('bolt','Огненный снаряд','Заговор · '+tier+'к10 огнём',action,true,()=>{
+   turn.cantrip=true;spellAttack('Огненный снаряд',tier,10,0,true,'огонь')
+  },null,120))
+ }
+ if([2,10].includes(j)||is(3,2)||is(0,2,3)||is(11,1)||is(5,0,6)||is(12,1,3)){
+  if(sheet.magic.circle>=3)spells('fireball','Огненный шар',3,r=>(5+r)+'к6 огнём · ЛОВ вдвое',r=>{
+   if(state.over&&r<=5){turn.maxDice=true;state.over=false}
+   burst('Огненный шар',1,r+5,6,is(2,4,10)?m[3]:0,true,state.chill?'холод':'огонь')
+   state.chill=false
+  },()=>true,150)
+ }
+ if([2,5,6,10].includes(j)||is(3,4)){
+  spells('thunder','Волна грома',1,r=>(r+1)+'к8 звуком и отталкивание · ТЕЛ',r=>{
+   const passed=enemySave(2);hurt(Math.floor((turn.maxThunder?(r+1)*8:dice(r+1,8))/(passed?2:1)),'Волна грома','звук')
+   turn.maxThunder=false;if(!passed)c.moveEnemy(2)
+  },()=>true,15)
+ }
+ on('save',t=>{
+  if(j===4&&l>=2&&t.i===1)t.adv=true
+  if(j===0&&k===0&&l>=7&&t.name==='Инициатива')t.bonus+=Math.floor(p/2)
+ })
+ on('initiative',a=>{
+  if(j===5&&l>=2)a.bonus+=Math.floor(p/2)
+  if(is(0,0,7))a.bonus+=Math.ceil(p/2)
+  if(j===4&&l>=7)a.adv=true
+ })
+ if(j===0){
+  pool('wind','Второе дыхание',1)
+  if(l>=2)pool('surge','Всплеск',l>=17?2:1)
+  if(l>=9){
+   pool('indomitable','Несгибаемый',l>=17?3:l>=13?2:1)
+   on('failedSave',t=>{if(spend('indomitable')){t.total=roll(20)+t.bonus;log('Несгибаемый · переброс '+t.total)}})
+  }
+  menu(add=>{
+   add('wind','Второе дыхание','Восстановить 1к10 + '+l+' ОЗ',bonus,injured(),()=>{
+    heal(roll(10)+l,'Второе дыхание');c.fire('wind')
+   },['wind'])
+   if(l>=2)add('surge','Всплеск действий','Ещё одно действие за ход',free,s.used&&!s.extra&&!turn.surge||'Сначала завершите основное действие',()=>{
+    s.used=false;turn.surge=true;c.fire('surge')
+   },['surge'])
+  })
+ }
+ if(j===1&&l>=2){
+  spells('mark','Метка охотника',1,()=>'+1к6 к попаданиям оружием',()=>effect('Метка охотника',600),()=>!has('Метка охотника')||'Метка уже наложена',90,bonus,true)
+  on('hit',({w,add})=>{if(w.weapon&&has('Метка охотника'))add(1,6)})
+ }
+ if(j===2){
+  if(!is(2,0,2))spells('armor','Доспехи мага',1,()=> 'Базовый КД 13 + ЛОВ',()=>{s.ac+=3;state.armor=true},()=>!state.armor||'Доспехи уже действуют')
+  passive('Магическое восстановление','Ячейки возвращаются во время отдыха между поединками.')
+  if(l>=18)passive('Мастерство заклинаний','Щит применяется без ячейки на первом круге.')
+  if(l>=20){
+   pool('signature','Фирменное заклинание',1)
+   menu(add=>add('signature','Фирменное заклинание','Огненный шар без ячейки · 8к6, спасбросок ЛОВ',action,!turn.bonusSpell||'Уже было бонусное заклинание',()=>{
+    turn.leveled=true;burst('Огненный шар',1,8,6,0,true,'огонь')
+   },['signature'],150))
+  }
+ }
+ if([2,10].includes(j)||[0,9].includes(j)&&k===2&&l>=3||is(3,8)||is(12,3,3)){
+  spells('missiles','Волшебная стрела',1,r=>(r+2)+' снарядов · каждый 1к4 + 1',r=>{
+   const n=roll(4)+1+(is(2,4,10)?m[3]:0)
+   hurt(n*(r+2),'Волшебная стрела · '+(r+2)+' × '+n,'силовой')
+  },()=>true,120)
+ }
+ if([2,10].includes(j)||[0,9].includes(j)&&k===2&&l>=3||is(11,5)||is(12,2,3)||is(12,1,3)){
+  on('target',a=>{if(!a.ally&&has('Щит'))a.ac+=5})
+  respond('shield','Щит','+5 КД до начала своего хода. При срабатывании расходуется ячейка.','defend',
+   a=>!a.ally&&!a.hit.crit&&a.hit.total<a.ac+5&&!turn.bonusSpell&&!has('Щит')&&(state.freeShield||rank()||j===2&&l>=18),
+   a=>{if(state.freeShield)state.freeShield=false;else if(!(j===2&&l>=18))takeSlot();effect('Щит');a.ac+=5;c.fire('shield')})
+ }
+ if([2,10,11].includes(j)&&l>=5||is(8,8,9)||is(5,0,6)){
+  respond('counter','Контрзаклинание','Потратить ячейку от третьего круга, чтобы остановить заклинание в пределах 60 фт','enemySpell',
+   ()=>feet()<=60&&s.slots.some((v,i)=>v&&(i>=2||sheet.magic.pact)),a=>{
+    const r=sheet.magic.pact?(takeSlot(),sheet.magic.circle):takeSlot(3)
+    a.cancel=r>=a.rank||roll(20)+power+(is(2,0,10)?p:0)>=10+a.rank
+    if(a.cancel)c.fire('counter')
+   })
+ }
+ if([1,3,5,6,8,12].includes(j)&&sheet.magic.circle||is(10,3)||is(11,4)){
+  const cureMod=power
+  const amount=r=>cureMod+(is(3,0)?2+r:0)+(is(12,0,5)?int(m[3]):0)
+  const castHeal=(r,target)=>{
+   const rolls=Array.from({length:r},()=>roll(8))
+   if(is(10,3,6)&&!turn.healing&&rolls.some(n=>n<=3)&&spend('sorcery')){turn.healing=true;for(let i=0;i<rolls.length;i++)if(rolls[i]<=3)rolls[i]=roll(8)}
+   heal((is(3,0,17)?8*r:rolls.reduce((sum,n)=>sum+n,0))+amount(r),'Лечение ран',target)
+   if(target!==s&&is(3,0,6))heal(2+r,'Благословенный целитель')
+   c.fire('healing',{r,target})
+  }
+  spells('cure','Лечение ран',1,r=>r+'к8 '+Realm.signed(amount(r))+' ОЗ',r=>castHeal(r,s),injured)
+  if(s.paired)spells('aid','Лечение союзника',1,r=>r+'к8 '+Realm.signed(amount(r))+' ОЗ',r=>castHeal(r,s.ally),()=>allyAlive()&&s.ally.hp<s.ally.max||'Нет раненого союзника')
+ }
+ if(j===3||j===8&&l>=3){
+  if(l>=2)pool('channel','Божественный канал',j===8?1:l>=18?3:l>=6?2:1)
+  if(j===3&&l>=2)menu(add=>add('turn','Изгнание нежити','Спасбросок МДР. Нежить убегает до первого урона или до минуты.',action,enemy.undead||'Только против нежити',()=>{
+   if(!enemySave(4)){
+    const cr=l>=17?4:l>=14?3:l>=11?2:l>=8?1:l>=5?.5:0
+    if(enemy.cr<=cr)hurt(s.enemyHP,'Уничтожение нежити')
+    else inflict('Изгнан страхом',10)
+   }
+  },['channel'],30))
+  if(j===3){
+   menu(add=>add('flame','Священное пламя',tier+'к8 излучением · спасбросок ЛОВ',action,true,()=>{
+    turn.cantrip=true
+    burst('Священное пламя',1,tier,8,l>=8&&Talents.at(j,k,8)!=='Божественный удар'?m[4]:0,false,'излучение')
+   },null,60))
+   if(l>=8&&Talents.at(j,k,8)==='Божественный удар')on('hit',({w,add})=>{
+    if(w.weapon&&!turn.divine){turn.divine=true;add(l>=14?2:1,8)}
+   })
+   if(l>=10){
+    pool('divine','Вмешательство',1)
+    menu(add=>add('intervention','Божественное вмешательство','Просьба об исцелении. Шанс '+(l===20?100:l)+'%.',action,injured(),()=>{
+     if(l===20||roll(100)<=l)heal(70,'Исцеление')
+     else log('Просьба осталась без ответа')
+    },['divine']))
+   }
+  }
+ }
+ if(j===4){
+  const rageBonus=l>=16?4:l>=9?3:2
+  pool('rage','Ярость',l>=20?Infinity:l>=17?6:l>=12?5:l>=6?4:l>=3?3:2)
+  menu(add=>{
+   if(!has('Ярость'))add('rage','Ярость','+ '+rageBonus+' к урону вблизи. Сопротивление физическому урону, 10 раундов.',bonus,true,()=>{
+    effect('Ярость',10);c.fire('rage')
+   },['rage'])
+   else add('calm','Закончить ярость','Завершить ярость досрочно',bonus,true,()=>expire('Ярость'))
+   if(l>=2)add('reckless','Безрассудная атака','Преимущество вблизи. Враг тоже получает преимущество.',free,!turn.attacked&&!turn.reckless||'До первой атаки',()=>{turn.reckless=true})
+  })
+  on('equip',w=>{if(!w.ranged){if(has('Ярость'))w.damage+=rageBonus;if(turn.reckless)w.advantage=true}})
+  on('target',({w,ally})=>{if(turn.reckless&&!ally)w.advantage=true})
+  on('incoming',a=>{if(has('Ярость')&&a.physical)a.resist=true})
+  on('end',()=>{if(l<15&&has('Ярость')&&!turn.attacked&&!state.wounded)expire('Ярость')})
+  if(l>=11)on('fatal',()=>{
+   if(has('Ярость')&&!s.hp){
+    if(c.save(2,state.relentless??10,'Непреклонная ярость'))s.hp=1
+    state.relentless=(state.relentless??10)+5
+   }
+  })
+ }
+ if(j===5){
+  const die=l>=15?12:l>=10?10:l>=5?8:6
+  pool('bard','Вдохновение',int(m[5]))
+  menu(add=>{
+   add('inspire','Вдохновение барда','Дать союзнику 1к'+die+' к следующей атаке',bonus,allyAlive()&&!state.inspire||'Нужен союзник без вдохновения',()=>{state.inspire=true},['bard'])
+   add('mock','Злая насмешка',tier+'к4 психического урона и помеха · спасбросок МДР',action,true,()=>{
+    turn.cantrip=true
+    if(!enemySave(4)){hurt(dice(tier,4),'Насмешка','психический');turn.mock=true}
+   },null,60)
+  })
+  on('allyAttack',w=>{if(state.inspire){w.bonus+=roll(die);w.inspired=true;state.inspire=false}})
+  if(l>=6)menu(add=>add('countercharm','Контрочарование','Преимущество против испуга и очарования до конца следующего хода',action,true,()=>effect('Контрочарование',2)))
+  on('save',a=>{if(has('Контрочарование')&&['Страх','Очарование'].includes(a.name))a.adv=true})
+ }
+ if(j===6&&l>=2){
+  pool('shape','Дикий облик',l>=20?Infinity:2)
+  const forms=[['Волк',11,13,2,4,3,4,40],['Чёрный медведь',19,11,2,4,3,5,40],['Бурый медведь',34,11,2,6,4,6,40],['Пещерный медведь',42,12,2,6,5,7,40],['Анкилозавр',68,15,4,6,4,7,30],['Земляной элементаль',126,17,2,8,5,8,30]]
+  const max=is(6,1)?(l>=10?5:l>=9?4:l>=6?3:2):l>=8?2:l>=4?1:0
+  function revert(){
+   if(!state.form)return
+   s.formMax=s.form=0;state.form=null;s.ac=sheet.ac;s.speed=sheet.speed;s.left=Math.min(s.speed,s.left)
+  }
+  on('revert',revert)
+  menu(add=>{
+   if(s.form)add('revert','Вернуть обычный облик','Завершить превращение',bonus,true,revert)
+   else forms.slice(0,max+1).forEach(([name,hp,ac,n,d,mod,hit,speed],i)=>{
+    add(i?'shape'+i:'shape','Дикий облик · '+name,hp+' ОЗ · КД '+ac+' · '+n+'к'+d+' + '+mod,is(6,1)?bonus:action,true,()=>{
+     state.form={name,damage:mod,bonus:hit,die:d,dice:n,ranged:false,weapon:true,reach:5}
+     s.formMax=state.maxForm=hp;s.form=hp;s.ac=ac;s.left=Math.max(0,s.left+speed-s.speed);s.speed=speed
+    },['shape',i===5?2:1])
+   })
+  })
+  on('equip',w=>{if(s.form&&!w.ranged)Object.assign(w,state.form)})
+ }
+ if(j===7){
+  if(l>=7)menu(add=>add('calmMind','Спокойствие разума','Снять страх',action,state.afraid||'Вы не испуганы',()=>{state.afraid=false}))
+  const die=2+2*tier
+  const punch=()=>strike({...equipment('melee'),die,name:'Безоружный удар',savage:false,unarmed:true})
+  c.punch=punch
+  if(l>=2)pool('ki','Ци',l)
+  const unarmedReach=()=>has('Астральные руки')?10:5
+  menu(add=>{
+   const after=turn.mode==='melee'&&!s.extra||'Завершите ближнюю атаку'
+   add('second','Безоружный удар','Боевые искусства · 1к'+die,bonus,after,punch,null,unarmedReach())
+   if(l>=2){
+    add('flurry','Шквал ударов','Два безоружных удара после действия Атака',bonus,turn.weapon&&!s.extra||close,()=>{
+     turn.flurry=true;punch();if(!s.result)punch();c.fire('flurry')
+    },['ki'],unarmedReach())
+    add('defense','Терпеливая защита','Уклонение за 1 ци',bonus,true,()=>{s.dodge=true},['ki'])
+    add('step','Поступь ветра · рывок','Добавить скорость к запасу движения',bonus,true,()=>{s.left+=s.speed},['ki'])
+    add('leaveKi','Поступь ветра · отход','Отступить без провокации',bonus,true,()=>{s.disengaged=true},['ki'])
+   }
+   if(l>=5)add('stun','Ошеломляющий удар','Следующее попадание вблизи. Спасбросок ТЕЛ против '+dc+'. 1 ци при попадании.',free,pools.ki&&!turn.stun||'Нужно 1 ци и свободная подготовка',()=>{turn.stun=true})
+   if(l>=18)add('empty','Пустое тело','Невидимость и сопротивление урону, кроме силового, на 1 минуту',action,true,()=>effect('Невидимость',10),['ki',4])
+  })
+  menu(add=>add('fist','Удар кулаком','Безоружная атака · 1к'+die,'attack',true,()=>{
+   turn.mode='melee';turn.weapon=true;punch()
+  },null,unarmedReach()))
+  if(l>=3)respond('missiles','Отражение снарядов','Уменьшить урон от стрелы на 1к10 + ЛОВ + уровень','reduce',a=>!a.ally&&a.w.ranged&&!a.w.spell,a=>{
+   a.hit.damage=Math.max(0,a.hit.damage-roll(10)-m[1]-l)
+   if(!a.hit.damage&&feet()<=60&&spend('ki'))strike({name:'Возврат стрелы',die,damage:m[1],bonus:m[1]+p,ranged:true,weapon:true,disadvantage:feet()>20})
+  })
+  on('after',({w,hit})=>{
+   if(turn.stun&&hit.hit&&w.weapon&&!w.ranged&&spend('ki')){
+    turn.stun=false
+    if(!enemySave(2)){inflict('Ошеломление',2);c.ailments['Ошеломление'].untilTurnEnd=s.round+1}
+   }
+  })
+  if(l>=14)on('failedSave',a=>{if(spend('ki'))a.total=roll(20)+a.bonus})
+  if(l>=18)on('incoming',a=>{if(has('Невидимость')&&a.kind!=='силовой')a.resist=true})
+ }
+ if(j===8){
+  pool('sense','Божественное чувство',int(1+m[5]))
+  menu(add=>add('sense','Божественное чувство','Обнаружить нежить, небесных существ и исчадий в 60 фт',action,true,()=>{
+   log(enemy.undead&&feet()<=60?'Обнаружена нежить · '+feet()+' фт':'Поблизости нет таких существ')
+  },['sense']))
+  if(l>=6)passive('Аура защиты','Бонус Харизмы уже добавлен к спасброскам в листе.')
+  if(l>=14){
+   pool('cleanse','Очищающее касание',int(m[5]))
+   menu(add=>add('cleanse','Очищающее касание','Снять одно действующее на вас заклинание',action,!!s.concentration||state.afraid||'На вас нет доступных чар',()=>{
+    if(state.afraid)state.afraid=false;else expire(s.concentration)
+   },['cleanse']))
+  }
+  if(l>=11)passive('Улучшенная божественная кара','Дополнительно 1к8 за каждое попадание оружием вблизи.')
+  pool('hands','Наложение рук',l*5)
+  menu(add=>{
+   for(const [target,id,label] of [[s,'hands','Наложение рук'],[s.ally,'handsAlly','Помочь союзнику']]){
+    if(!target)continue
+    const n=Math.min(pools.hands,target.max-target.hp)
+    add(id,label,'Восстановить '+n+' ОЗ',action,n>0&&target.hp>0||'Нет подходящей цели',()=>heal(n,label,target),['hands',n])
+   }
+   if(l>=2)s.slots.forEach((count,i)=>{
+    if(count)add(i?'smite'+i:'smite','Божественная кара · '+(i+1)+' круг','При попадании вблизи +'+(Math.min(i+2,5)+Number(enemy.undead))+'к8 излучением',free,state.smite!==i||'Уже подготовлено',()=>{state.smite=i})
+   })
+  })
+  on('hit',({w,add})=>{
+   if(!w.weapon||w.ranged)return
+   if(l>=11)add(1,8)
+   const i=state.smite
+   if(s.slots[i]){turn.smitten=true;s.slots[i]--;add(Math.min(5,i+2)+Number(enemy.undead),8);delete state.smite}
+  })
+ }
+ if(j===9){
+  passive('Скрытая атака','До '+Math.ceil(l/2)+'к6 один раз за ход при преимуществе либо с напарником у цели без помехи.')
+  on('hit',a=>{
+   const {w,add}=a
+   if(turn.sneak||!w.weapon||w.netDis)return
+   if(w.netAdv||allyAlive()&&melee()||is(9,4,3)&&melee()||has('Проницательный бой')){
+    add(Math.ceil(l/2),6);a.sneak=turn.sneak=true;c.fire('sneak')
+   }
+  })
+  if(l>=2)menu(add=>{
+   add('sprint','Хитрое действие · рывок','Дополнительное движение',bonus,true,()=>{s.left+=s.speed})
+   add('slip','Хитрое действие · отход','Безопасно выйти из ближнего боя',bonus,true,()=>{s.disengaged=true})
+   if(l>=3)add('aim','Точный прицел','Преимущество на одну атаку в обмен на движение',bonus,!turn.moved||'Вы уже двигались',()=>{turn.aim=true;s.left=0})
+  })
+  on('swing',w=>{if(turn.aim){w.advantage=true;turn.aim=false}})
+  if(l>=5)respond('uncanny','Невероятное уклонение','Вдвое уменьшить урон от попадания видимого противника','reduce',a=>!a.ally,a=>{a.hit.damage=Math.floor(a.hit.damage/2)})
+  if(l>=18)on('target',a=>{if(!a.ally)a.w.advantage=false})
+  if(l>=20){
+   pool('luck','Удача вора',1)
+   on('miss',a=>{if(spend('luck'))a.hit=Yard.attack({...a.w,fixed:19,forceHit:true,critAt:20},s.enemyAC,roll)})
+  }
+ }
+ if(j===10&&l>=2){
+  pool('sorcery','Чародейство',l)
+  menu(add=>{
+   if(l>=3){
+    add('quick','Ускоренное заклинание','Огненный снаряд бонусным действием',bonus,!turn.leveled||'Уже наложено заклинание уровня 1+',()=>{
+     turn.bonusSpell=true;strike(equipment('ranged'))
+    },['sorcery',2],120)
+    add('heighten','Усиленное воздействие','Помеха на следующий спасбросок от заклинания',free,!turn.heighten||'Уже подготовлено',()=>{turn.heighten=true},['sorcery',3])
+   }
+   if(l>=10)add('empower','Усиленное заклинание','Переброс низких костей урона следующего заклинания со спасброском в этот ход',free,!turn.empower||'Уже подготовлено',()=>{turn.empower=true},['sorcery'])
+   if(l>=17)add('seeking','Ищущее заклинание','Перебросить промах заклинанием за 2 единицы чародейства при промахе',free,!turn.seeking&&pools.sorcery>=2||'Подготовлено или нет ресурса',()=>{turn.seeking=true})
+   for(const [i,count] of s.slots.entries()){
+    const n=i+1
+    if(count)add('convert'+n,'Ячейка '+n+' → чародейство','Восстановить до '+n+' ед.',bonus,pools.sorcery<l||'Запас полон',()=>{
+     s.slots[i]--;pools.sorcery=Math.min(l,pools.sorcery+n)
+    })
+   }
+   for(const [i,cost] of [2,3,5,6,7].entries())if(cost<=l)add('slot'+i,'Создать ячейку · круг '+(i+1),'Гибкое колдовство',bonus,true,()=>{
+    while(s.slots.length<=i)s.slots.push(0)
+    s.slots[i]++
+   },['sorcery',cost])
+  })
+  on('miss',a=>{if(turn.seeking&&a.w.spell&&spend('sorcery',2)){
+   turn.seeking=false;a.hit=Yard.attack({...a.w,fixed:roll(20)},a.ac,roll)
+  }})
+  on('enemySave',a=>{if(turn.heighten){turn.heighten=false;a.dis=true}})
+ }
+ if(j===11){
+  if(l>=2)passive('Мучительный взрыв','ХАР добавляется к урону каждого луча Мистического заряда.')
+  if(l>=3){
+   passive('Дар договора · цепь','Фамильяр помогает отвлечь цель вместо одной вашей атаки.')
+   menu(add=>add('familiar','Атака фамильяра','Приказать бесу ударить жалом · сила яда зависит от спасброска ТЕЛ', 'attack',!turn.imp||'Фамильяр уже атаковал',()=>{
+    turn.imp=true
+    if(strike({name:'Жало беса',die:4,damage:3,bonus:5})?.hit&&!s.result)burst('Яд',2,3,6,0,true,'яд',11)
+   },null,5))
+  }
+  menu(add=>add('hex','Сглаз','Одна ячейка договора · +1к6 некротического урона при каждом попадании',bonus,
+   rank()&&!turn.leveled&&!has('Сглаз')||'Нужна ячейка и свободная цель',()=>{takeSlot();turn.bonusSpell=true;focus('Сглаз',600)},null,90))
+  on('hit',({add})=>{if(has('Сглаз'))add(1,6)})
+  for(const [min,name] of [[11,'Круг смерти'],[13,'Перст смерти'],[15,'Слабоумие'],[17,'Слово силы · смерть']])if(l>=min){
+   pool('arc'+min,name,1)
+   menu(add=>add('arc'+min,'Арканум · '+name,['8к6 некротического урона','7к8 + 30 некротического урона','4к6 психического урона','Смерть при 100 ОЗ и меньше'][(min-11)/2],action,!turn.bonusSpell||'Было бонусное заклинание',()=>{
+    turn.leveled=true
+    if(min===11)burst(name,2,8,6,0,true,'некротический')
+    if(min===13)burst(name,2,7,8,30,true,'некротический')
+    if(min===15){hurt(dice(4,6),name,'психический');if(!s.result&&!enemySave(3))inflict('Нет магии',100)}
+    if(min===17)hurt(s.enemyHP<=100?s.enemyHP:0,name)
+   },['arc'+min],60))
+  }
+ }
+ if(j===12){
+  if(l>=7){
+   pool('genius','Проблеск гениальности',int(m[3]))
+   respond('flash','Проблеск гениальности','Добавить ИНТ к спасброску','failedSave',a=>a.total+m[3]>=a.threshold,a=>{a.total+=m[3]},'genius')
+  }
+  if(l>=11){
+   pool('device','Хранитель заклинания',2*int(m[3]))
+   menu(add=>add('device','Хранитель · Лечение ран','Запас в устройстве · 1к8 + ИНТ',action,injured(),()=>heal(roll(8)+m[3]),['device']))
+  }
+  if(l>=20){
+   pool('infused','Предметы с инфузией',6)
+   on('save',a=>{a.bonus+=pools.infused})
+   respond('soul','Душа изобретения','Завершить инфузию и остаться с 1 ОЗ','fatal',()=>!s.hp,()=>{s.hp=1},'infused')
+  }
+ }
+}

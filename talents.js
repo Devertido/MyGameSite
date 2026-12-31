@@ -94,12 +94,12 @@ const Talents=(()=>{
    'Священное оружие|Аура преданности|Чистота духа|Священный ореол',
    'Гнев природы|Аура опеки|Бессмертный страж|Древний чемпион',
    'Обет вражды|Безжалостный мститель|Душа мести|Ангел-мститель',
+   'Управление нежитью|Аура ненависти|Сверхъестественная стойкость|Ужасный владыка',
    'Вызов чемпиона|Божественная верность|Непоколебимый дух|Великий чемпион',
    'Покоряющее присутствие|Аура покорения|Презрительное возмездие|Непобедимый завоеватель',
    'Обличение жестокости|Аура хранителя|Защитный дух|Посланник искупления',
    'Несравненный атлет|Аура рвения|Славная защита|Живая легенда',
-   'Воля наблюдателя|Аура стража|Бдительный отпор|Оплот смертных',
-   'Управление нежитью|Аура ненависти|Сверхъестественная стойкость|Ужасный владыка'
+   'Воля наблюдателя|Аура стража|Бдительный отпор|Оплот смертных'
   ],[
    'Быстрые руки и лазание|Высокая скрытность|Использование магических предметов|Воровские рефлексы',
    'Ликвидация|Проникновение|Самозванец|Смертельный удар',
@@ -143,46 +143,5 @@ const Talents=(()=>{
   if(job===3&&n===14&&rows[job][sub][3]==='Божественный удар')return 'Божественный удар · 2к8'
   return rows[job][sub][gates[job].indexOf(n)]
  }
- // Arena adaptations. Tactical effects last for the current turn or until the next hit.
- // [level, effect, amount or dice, optional action cost]. Each is available once per duel.
- const moves=[
-  {4:[3,'shot',[2,6]],5:[7,'guard',[1,8]],7:[3,'swing'],8:[3,'strike',[1,6]],9:[3,'strike',[2,6]]},
-  {2:[11,'retry'],4:[3,'strike',[1,6]],7:[11,'shot',[8,6],'action']},
-  {1:[6,'step',30,'action'],2:[2,'edge'],3:[2,'distract',5,'action'],4:[14,'maximise'],5:[10,'dodge'],7:[6,'speed',10],8:[2,'song',10,'bonus'],9:[2,'guard',2],10:[2,'edge'],11:[10,'strike',[1,10]]},
-  {0:[2,'heal','half','action'],1:[6,'distract',60,'action'],2:[2,'shot',[2,10],'action'],4:[1,'shot',[2,8]],5:[6,'dodge','self','action'],6:[2,'precision',10],7:[2,'touch','death'],10:[2,'vulnerable',30,'action'],11:[2,'distract',30,'action'],12:[2,'heal',[2,6],'action'],13:[2,'temp',[1,6],'action']},
-  {2:[3,'swing'],3:[6,'guard',[2,6]],4:[3,'shot',[1,6],'bonus'],7:[3,'shot',[1,8],'bonus']},
-  {0:[3,'guard','bard'],1:[14,'swing',0,'bonus'],2:[3,'temp','bard','bonus'],3:[3,'strike','bard'],4:[3,'strike','whispers'],5:[3,'distract',60,'bonus'],6:[6,'shot',[1,10],'bonus'],7:[3,'heal','bard','bonus']},
-  {0:[2,'recover'],1:[2,'heal',[1,8],'bonus'],2:[2,'heal','dreams','bonus'],3:[2,'temp','bear','bonus'],4:[2,'temp','spores','action'],5:[2,'shot',[1,8],'bonus'],6:[14,'heal','half','free']},
-  {0:[3,'slip'],1:[6,'step',60,'bonus'],2:[3,'shot',[3,10],'action'],3:[6,'distract',30,'action'],4:[3,'shot',[1,6],'action'],5:[3,'step',10],6:[6,'strike','monk'],7:[3,'touch','monk'],8:[3,'shot','monk','bonus'],9:[3,'shot','breath','action']},
-  {0:[3,'precision','cha','action'],1:[3,'distract',10,'action'],3:[3,'heal',[1,6],'bonus'],4:[3,'precision',10],6:[3,'shot',[2,8]],5:[15,'heal',[1,6]],8:[3,'distract',30,'action']},
-  {0:[17,'extraTurn'],5:[3,'edge','self','bonus'],6:[3,'step','half'],7:[13,'step',10,'bonus']},
-  {0:[14,'step',30,'bonus'],1:[1,'edge'],3:[1,'precision',[2,4]],2:[1,'step',10,'bonus'],4:[6,'shot',[2,6],'bonus'],5:[14,'step',30,'bonus'],6:[6,'guard',[3,8]],7:[18,'heal',[3,8],'bonus']},
-  {0:[1,'distract',10,'action'],1:[14,'shot',[10,10]],2:[6,'dodge'],3:[14,'heal',[1,8],'bonus'],4:[14,'shot',[2,8]],6:[1,'shot',[1,8],'bonus'],7:[6,'speed',30,'bonus'],8:[1,'temp',[1,10],'bonus']},
-  {0:[3,'heal',[2,4],'action'],1:[3,'temp',[1,8],'bonus'],2:[9,'strike',[2,6]],3:[3,'temp','level','bonus']}
- ]
- function move(h){
-  const j=h.job,k=h.sub??0,l=h.level??1
-  const entry=moves[j]?.[k]
-  if(!entry||entry[0]>l)return null
-  const [n,type,amount,cost='free']=entry
-  const dice={monk:[1,l>=17?10:l>=11?8:l>=5?6:4],bard:[1,l>=15?12:l>=10?10:l>=5?8:6],
-   whispers:[l>=15?8:l>=10?5:l>=5?3:2,6],dreams:[Math.floor(l/2),6],breath:[l>=11?3:2,l>=17?10:l>=11?8:l>=5?6:4]}
-  const value=dice[amount]??amount
-  const label=Array.isArray(value)?value.join('к'):({half:'половина максимума',death:5+2*l,level:l,bear:5+l,spores:4*l,cha:'модификатор Харизмы'})[value]??value
-  const notes={
-   shot:'Отдельная атака · урон '+label+'.',swing:'Дополнительная атака оружием вблизи.',
-   strike:'Добавить '+label+' к урону следующего попадания.',guard:'Добавить '+label+' к КД против следующего удара.',
-   touch:'Усилить следующий удар вблизи на '+label+'.',distract:'Помеха сопернику на его ход · до '+label+' фт.',
-   dodge:'Помеха на атаку соперника.',edge:'Преимущество на следующую атаку.',
-   vulnerable:'Удвоить урон следующего попадания · до 30 фт.',precision:'Бонус к следующей атаке · '+label+'.',
-   speed:'Скорость +'+label+' фт до конца хода.',step:'Безопасный отход и движение на '+(amount==='half'?'половину скорости':label+' фт')+'.',
-   slip:'Отход без ответного удара.',temp:'Получить временные ОЗ · '+label+'.',
-   heal:'Восстановить ОЗ · '+label+'.',
-   song:'До конца поединка прибавить Интеллект к КД и 10 фт к скорости.',
-   recover:'Вернуть одну израсходованную ячейку I круга.',maximise:'Максимальный урон следующего заговора.',
-   extraTurn:'После первого действия в первом раунде получить ещё один ход.',retry:'Повторить промах выстрелом.'
-  }
-  return {n,type,value,cost,label:at(j,k,n),note:notes[type]}
- }
- return {at,gates,rows,move}
+ return {at,gates,rows}
 })()

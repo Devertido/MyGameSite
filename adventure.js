@@ -39,6 +39,82 @@ const adventure=(()=>{
   $('crLeave').hidden=!done
   if(fight.result==='Победа'&&!fight.key)void victory(fight)
  })
+ function tactics(p,b,dialog){
+  const flags=el(p,'div','','crTurn')
+  for(const [label,spent] of [['Действие',b.used],['Бонус',b.bonus],['Реакция',b.reaction]]){
+   el(flags,'span',(spent?'− ':'● ')+label,spent?'spent':'')
+  }
+  const status=b.status()
+  if(status.length)el(p,'p',status.join(' · '),'crFeature')
+  const amounts=b.resources().split('   ').filter(Boolean)
+  if(amounts.length){
+   const reserves=el(p,'div','','crReserves')
+   for(const text of amounts)el(reserves,'span',text)
+  }
+  const list=b.abilities(),names={action:'Действие',bonus:'Бонусное',free:'Свободное',attack:'Вместо атаки'}
+  const tabs=el(p,'div','','crTabs36'),details=el(p,'div')
+  const controls={}
+  const switchTab=id=>{
+   for(const [key,btn] of Object.entries(controls))btn.setAttribute('aria-pressed',String(key===id))
+   details.replaceChildren()
+   if(id==='react'){
+    el(details,'p','Первая подходящая реакция сработает автоматически. Отключите лишние, чтобы сберечь реакцию и ресурсы до начала вашего хода.')
+    for(const r of b.reactions){
+     const control=button(details,'',()=>{b.tactic('reaction:'+r.id);refresh()})
+     control.classList.add('crChoice','crToggle36')
+     const refresh=()=>{
+      const enabled=b.auto[r.id]!==false
+      control.setAttribute('aria-pressed',String(enabled))
+      control.textContent=r.label
+      el(control,'span',enabled?'Вкл':'Выкл')
+      el(control,'small',r.desc)
+     }
+     refresh()
+    }
+    return
+   }
+   if(id==='passive'){
+    for(const n of b.notes){
+     const note=el(details,'div','','crNote36')
+     el(note,'strong',n.label)
+     el(note,'div',n.text)
+    }
+    return
+   }
+   if(id==='moves'){
+    const actions=row(details)
+    for(const [label,key] of [['Рывок','dash'],['Уклонение','dodge'],['Отход','leave']]){
+     button(actions,label,()=>{dialog.close();field.cancel();field.play(key)}).disabled=b.used
+    }
+    el(details,'p',b.extra?'Осталось атак оружием · '+b.extra:b.used?'Основное действие потрачено.':'Атак за действие · '+b.attacks)
+   }
+   const items=list.filter(a=>id==='moves'?!a.spell:a.spell)
+   const render=rank=>{
+    options.replaceChildren()
+    const subset=items.filter(a=>!rank||a.spell===rank)
+    for(const a of subset.sort((a,b)=>Number(b.available)-Number(a.available))){
+     const btn=button(options,a.label,()=>{dialog.close();field.cancel();field.play(a.id)})
+     btn.classList.add('crChoice')
+     btn.disabled=!a.available
+     el(btn,'small',[names[a.cost],a.price,a.desc].filter(Boolean).join(' · '))
+     if(!a.available)el(btn,'small',a.reason,'crReason')
+    }
+   }
+   const ranks=[...new Set(items.map(a=>a.spell))].sort((x,y)=>x-y)
+   if(id==='magic'&&ranks.length>1){
+    const select=el(el(details,'label','Круг заклинания'),'select')
+    select.add(new Option('Все доступные круги','0'))
+    for(const n of ranks)select.add(new Option(n+' круг',n))
+    select.onchange=()=>render(+select.value)
+   }
+   const options=el(details,'div')
+   render(0)
+  }
+  for(const [key,label,show] of [['moves','Приёмы',true],['magic','Магия',list.some(a=>a.spell)],['react','Реакции',b.reactions.length],['passive','Эффекты',b.notes.length]]){
+   if(show)controls[key]=button(tabs,label,()=>switchTab(key))
+  }
+  switchTab('moves')
+ }
  function fightMenu(log=false){
   const p=$('crInfo'),dialog=$('crSheet')
   p.replaceChildren()
@@ -48,13 +124,17 @@ const adventure=(()=>{
   el(p,'h2',battle?'Поединок · раунд '+battle.round:'Спарринг во дворе')
   if(!battle){
    el(p,'p','Выберите соперника. Первым ходит тот, кто выигрывает инициативу. При равенстве начинаете вы.')
-   for(const archer of [false,true]){
-    const foe=Levels.opponent(active.level,archer)
-    const b=option((archer?'Лучник':'Страж')+' · КД '+foe.ac+' · '+foe.hp+' ОЗ',()=>field.startFight(archer),!archer)
+   const ally=el(p,'label','','crAlly36'),check=el(ally,'input')
+   check.type='checkbox'
+   el(ally,'span','С союзником')
+   const titles=[active.level>=5?'Две атаки мечом вблизи':'Сближается и бьёт мечом','Стреляет издалека, вблизи достаёт кинжал','Ледяные заклинания и страх · сумрак','Нежить · уязвим к дробящему урону · сумрак','Зверь · сбивает с ног укусом','Стихийное существо · не боится огня']
+   titles.forEach((text,type)=>{
+    const foe=Duel.opponent(active.level,type)
+    const b=option(foe.name+' · КД '+foe.ac+' · '+foe.hp+' ОЗ',()=>field.startFight(type,check.checked),!type)
     b.classList.add('crChoice')
-    el(b,'small','Уровень '+active.level+' · +'+foe.reward+' XP за победу')
-   }
-   el(p,'p','Страж сближается и бьёт мечом. Лучник стреляет издалека, вблизи достаёт кинжал.')
+    el(b,'small',text+' · +'+foe.reward+' XP')
+   })
+   el(p,'p','Союзник атакует автоматически с вашей клетки. Некоторые подклассы занимают это место своим спутником. Каждый бой начинается после длительного отдыха.')
   }else if(log){
    el(p,'h3','Журнал · последние события')
    for(const line of battle.log)el(p,'p',line)
@@ -64,31 +144,16 @@ const adventure=(()=>{
    el(p,'p','Вы · '+b.hp+'/'+b.max+' ОЗ · КД '+b.ac+' · '+b.left+' фт')
    el(p,'p',b.foe+' · '+b.enemyHP+'/'+b.enemyMax+' ОЗ · КД '+b.enemyAC+' · '+b.feet()+' фт')
    if(!b.result){
-    el(p,'p','Атак за действие · '+b.attacks+'   /   За победу · '+b.reward+' XP')
-    if(b.resources())el(p,'p',b.resources(),'crFeature')
-    for(const a of b.abilities()){
-     const btn=option(a.label,()=>{field.cancel();field.play(a.id)})
-     btn.classList.add('crChoice')
-     btn.disabled=!a.available
-     el(btn,'small',(a.bonus==='free'?'Не тратит действие':a.bonus?'Бонусное действие':'Действие')+' · '+a.desc)
-    }
-    el(p,'p',b.extra?'Осталось атак оружием · '+b.extra:b.used?'Основное действие потрачено.':'Доступно одно основное действие.')
-   }
-   if(!b.result&&!b.used){
-    el(p,'h3','Действие вместо атаки')
-    const actions=row(p)
-    for(const [label,key] of [['Рывок','dash'],['Уклонение','dodge'],['Отход','leave']]){
-     button(actions,label,()=>{dialog.close();field.cancel();field.play(key)})
-    }
+    tactics(p,b,dialog)
    }
    option('Вернуться на карту',()=>{field.cancel();field.play('exit')}).classList.add('crChoice')
    option('Показать обоих бойцов',()=>field.center()).classList.add('crChoice')
   }
   el(p,'h3','Как сражаться')
-  el(p,'p','Кнопка «Тактика» открывает действия и умения. Доступные приёмы зависят от класса. За ход можно дополнительно использовать одно бонусное действие. Подробности бросков — в журнале.')
+  el(p,'p','Кнопка «Тактика» открывает действия и умения. В разделе «Реакции» можно отключить автоматическое срабатывание. За ход можно дополнительно использовать одно бонусное действие. Подробности бросков — в журнале.')
   el(p,'p','За ход можно пройти расстояние в пределах скорости и совершить действие. Число атак за действие зависит от уровня. Нажмите на клетку, подтвердите путь. Цель — соперник в красной рамке. После атаки можно продолжить движение.')
   el(p,'p','↑ даёт преимущество (лучший из двух бросков), ↓ означает помеху (худший). Стрельба вплотную идёт с помехой. Уход из ближнего боя даёт сопернику ответный удар. Отход предотвращает его, рывок добавляет движение, уклонение даёт врагу помеху.')
-  el(p,'p','Спарринг длится до 0 ОЗ. При выходе из приключения бой сбрасывается. Здоровье, позиция и прогресс на обычной карте сохраняются.')
+  el(p,'p','Это адаптация для дуэли. Доступен набор боевых заклинаний, эффекты по области применяются к одной цели. Спарринг длится до 0 ОЗ. При выходе из приключения бой сбрасывается. Здоровье, позиция и прогресс на обычной карте сохраняются.')
   dialog.showModal();dialog.scrollTop=0
  }
  $('crFight').onclick=()=>fightMenu()
@@ -176,7 +241,7 @@ const adventure=(()=>{
    b.disabled=!!battle&&!battle.result
   }
   el(p,'h3','Умения по уровням')
-  el(p,'p','Золотым выделены умения подкласса. Приёмы арены упрощены для одиночной игры. В бою действуют эффекты из листа и «Тактики». Остальные умения — для справки.')
+  el(p,'p','Золотым выделены умения подкласса. В бою откройте «Тактику», чтобы увидеть условия и стоимость действий, реакции и постоянные эффекты. Часть умений для исследования, группы и нескольких целей остаётся справочной.')
   const buttons=row(p),steps=el(p,'div','','crSteps')
   function show(filter){
    steps.replaceChildren()
@@ -193,8 +258,6 @@ const adventure=(()=>{
     if(items.length)el(step,'p',items.join(' · '))
     if(path){
      el(step,'p',R.pathName(h)+' · '+path,'crFeature')
-     const move=Talents.move({...h,level:n})
-     if(move?.n===n)el(step,'p','Приём арены · '+move.note)
     }
     if(!items.length&&!path)el(step,'p','Рост ОЗ и ресурсов класса')
    }
