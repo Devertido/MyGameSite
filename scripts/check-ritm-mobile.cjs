@@ -93,9 +93,21 @@ async function run(){
   await page.click('#crConfirm')
   await resize(page,portrait)
   await tap(.16)
-  await page.evaluate(()=>{Math.random=()=>.999})
+  await page.evaluate(()=>{
+   Math.random=()=>.999
+   const ctx=document.getElementById('crMap').getContext('2d')
+   const fill=ctx.fillText
+   window.hitLabels=new Set()
+   ctx.fillText=function(label,...args){
+    if(/−|Промах|Блок/.test(label))window.hitLabels.add(label)
+    return fill.call(this,label,...args)
+   }
+  })
   await page.click('#crConfirm')
   assert.match(await page.textContent('#crHint'),/d20/)
+  // Reduced motion retains a stationary number even on a training dummy.
+  assert(await page.evaluate(()=>[...window.hitLabels].some(t=>/^Крит! −[0-9]+$/.test(t))))
+  assert(await page.isEnabled('#crConfirm'))
   for(const screen of screens){
    await resize(page,screen)
    await check(page,screen)
@@ -117,12 +129,21 @@ async function run(){
   assert(await page.isDisabled('#crEnd')&&await page.isDisabled('#crMaps'))
   await page.waitForFunction(()=>!document.getElementById('crEnd').disabled)
   assert.match(await page.textContent('#crScene'),/Раунд 2.*цель 5 фт/)
+  assert(await page.evaluate(()=>window.hitLabels.has('Промах')))
   assert.match(await page.textContent('#crRanged'),/10/)
+  await page.evaluate(()=>{
+   window.hitLabels.clear()
+   const rolls=[.999,.999]
+   Math.random=()=>rolls.shift()??.01
+  })
   await page.click('#crRanged')
+  assert(await page.isDisabled('#crEnd'))
   assert.match(await page.textContent('#crRanged'),/9/)
   await resize(page,landscape)
   assert(await page.isVisible('#crRanged .crAmmo'))
   await resize(page,portrait)
+  await page.waitForFunction(()=>!document.getElementById('crEnd').disabled)
+  assert(await page.evaluate(()=>[...window.hitLabels].some(t=>t.startsWith('Крит!'))))
   await page.click('#crFight')
   await page.getByText('Вернуться на карту',{exact:true}).click()
   await page.emulateMedia({reducedMotion:'reduce'})

@@ -289,7 +289,8 @@ function ClassCombat(c){
  if([2,10].includes(j)||[0,9].includes(j)&&k===2&&l>=3||is(3,8)||is(12,3,3)){
   spells('missiles','Волшебная стрела',1,r=>(r+2)+' снарядов · каждый 1к4 + 1',r=>{
    const n=roll(4)+1+(is(2,4,10)?m[3]:0)
-   hurt(n*(r+2),'Волшебная стрела · '+(r+2)+' × '+n,'силовой')
+   const name='Волшебная стрела',shots=r+2,kind='силовой'
+   hurt(n*shots,name+' · '+shots+' × '+n,kind,{name,shots,kind,spell:true})
   },()=>true,120)
  }
  if([2,10].includes(j)||[0,9].includes(j)&&k===2&&l>=3||is(11,5)||is(12,2,3)||is(12,1,3)){

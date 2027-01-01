@@ -345,12 +345,12 @@ test('a melee enemy goes around another occupied hex and the fight stays in its 
  const origin=area.start,tile=board.get('2,0'),blocked=new Set([board.get('1,0')])
  const h={...R.preset(0),method:'standard',level:3,sub:0}
  const walk=[tile]
- const d=Y.duel(h,R.sheet(h),board,0,n=>n===20?10:1,false,{origin,tile,blocked},0,(fight,next)=>{
+ const d=Y.duel(h,R.sheet(h),board,0,n=>n===20?10:1,false,{origin,tile,blocked},0,{onEnemyStep(fight,next){
   assert.equal(fight.enemy,walk.at(-1))
   assert.equal(F.distance(fight.enemy,next),1)
   assert(!blocked.has(next)&&!next.wall)
   walk.push(next)
- })
+ }})
  assert(d.canSee())
  d.end()
  assert.equal(d.feet(),5)
@@ -373,7 +373,7 @@ test('opening enemy initiative, forced movement and retreat emit each traversed 
   steps.push(next.id)
  }
  const rolls=[1,20,1,20,1]
- const fight=Y.duel(h,sheet,board,0,()=>rolls.shift()??1,false,null,0,track)
+ const fight=Y.duel(h,sheet,board,0,()=>rolls.shift()??1,false,null,0,{onEnemyStep:track})
  assert(!fight.first)
  assert.equal(steps.length,5)
  assert.equal(fight.feet(),5)
@@ -381,7 +381,7 @@ test('opening enemy initiative, forced movement and retreat emit each traversed 
  assert.equal(steps.length,6)
  assert.equal(fight.feet(),10)
  steps.length=0
- const mage=Y.duel(h,sheet,board,2,()=>1,false,{origin:board.get('0,0'),tile:board.get('1,0'),blocked:new Set()},0,track)
+ const mage=Y.duel(h,sheet,board,2,()=>1,false,{origin:board.get('0,0'),tile:board.get('1,0'),blocked:new Set()},0,{onEnemyStep:track})
  mage.end()
  assert(steps.length>1)
  assert(!mage.canSee())

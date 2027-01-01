@@ -7,7 +7,7 @@ const html=readFileSync('index.html','utf8').replace('__RITM_VERSION__',version.
 const illustrated=html.replace(/src="\.\/battlefields\/([a-z]+\.webp)"/g,(_,file)=>
   'src="data:image/webp;base64,'+readFileSync('battlefields/'+file).toString('base64')+'"')
 const styled=illustrated.replace(/<link rel="stylesheet" href="\.\/(themes|mobile)\.css">/g,(_,name)=>'<style>\n'+readFileSync(name+'.css','utf8')+'\n</style>')
-const built=styled.replace(/<script src="\.\/(vault|theme-art|journey|extras|abilities|talents|levels|heroes|yard|duel|class-combat|path-combat|hex-field|settlement|battle-art|crypt-art|adventure)\.js"><\/script>/g,
+const built=styled.replace(/<script src="\.\/(vault|theme-art|journey|extras|abilities|talents|levels|heroes|yard|duel|class-combat|path-combat|hex-field|settlement|combat-effects|battle-art|crypt-art|adventure)\.js"><\/script>/g,
   (_,name)=>'<script>\n'+readFileSync(name+'.js','utf8')+'\n</script>')
 writeFileSync('dist/index.html',built)
 

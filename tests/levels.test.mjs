@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import {readFileSync} from 'node:fs'
-const code=['talents','levels','heroes','yard','duel','class-combat','path-combat','settlement','hex-field'].map(name=>readFileSync(new URL('../'+name+'.js',import.meta.url),'utf8')).join('\n')
-const {Levels:L,Talents:T,Realm:R,Yard:Y,HexField:F}=vm.runInNewContext(code+'\n;({Levels,Talents,Realm,Yard,HexField})')
+const code=['talents','levels','heroes','yard','duel','class-combat','path-combat','settlement','combat-effects','hex-field'].map(name=>readFileSync(new URL('../'+name+'.js',import.meta.url),'utf8')).join('\n')
+const {Levels:L,Talents:T,Realm:R,Yard:Y,HexField:F,CombatFX:FX}=vm.runInNewContext(code+'\n;({Levels,Talents,Realm,Yard,HexField,CombatFX})')
 const id='hero:12345678-1234-1234-1234-123456789012'
 const other='hero:12345678-1234-1234-1234-123456789013'
 const base=(job,sub=0)=>({...R.preset(job),method:'standard',sub})
@@ -339,7 +339,7 @@ test('shadow step requires dim light and a legal unoccupied hex',()=>{
 test('ranged attacks consume one projectile on a miss, including the last shot of a volley',()=>{
  const ranger=at(1,5)
  const stock={count:1,spend(){this.count--;return true}}
- const d=Y.duel(ranger,R.sheet(ranger),board,0,()=>1,false,null,0,null,stock)
+ const d=Y.duel(ranger,R.sheet(ranger),board,0,()=>1,false,null,0,{ammoStore:stock})
  assert.equal(d.ammo,1)
  d.shoot('melee')
  assert.equal(d.ammo,1)
@@ -355,7 +355,7 @@ test('ranged attacks consume one projectile on a miss, including the last shot o
  d.shoot('melee')
  assert.equal(d.extra,0)
  assert.equal(d.ammo,0)
- const blocked=Y.duel(ranger,R.sheet(ranger),board,0,()=>1,false,null,0,null,{count:1,spend(){throw Error()}})
+ const blocked=Y.duel(ranger,R.sheet(ranger),board,0,()=>1,false,null,0,{ammoStore:{count:1,spend(){throw Error()}}})
  blocked.shoot('ranged')
  assert(!blocked.used)
  assert.equal(blocked.enemyHP,blocked.enemyMax)
@@ -413,4 +413,131 @@ test('common manoeuvres respect the bonus action, range and once-per-fight limit
  assert(d.equipment('melee').advantage)
  d.shoot('melee')
  assert(!d.equipment('melee').advantage)
+})
+
+function observedFight(hero,type=0,d20=13){
+ const events=[],initiative=[20,1]
+ const roll=n=>initiative.shift()??(n===20?d20:2)
+ const d=Y.duel(hero,R.sheet(hero),board,type,roll,false,null,0,{
+  onEnemyStep:(s,to)=>events.push({step:to}),
+  onEffect:(s,e)=>events.push({...e,hp:s.hp,enemyHP:s.enemyHP,enemy:s.enemy})
+ })
+ return {d,events}
+}
+test('arrow, thrown weapon and miss captions follow the original attack rolls',()=>{
+ const {d,events}=observedFight(at(1,1),0,20)
+ const stock=d.ammo
+ d.shoot('melee')
+ assert.equal(events.length,0)
+ d.shoot('ranged')
+ assert.equal(events.length,1)
+ const hit=events[0]
+ assert.equal(hit.source,'hero')
+ assert.equal(hit.target,'foe')
+ assert.equal(hit.enemyHP,d.enemyMax)
+ assert.equal(d.enemyHP,Math.max(0,hit.enemyHP-hit.amount))
+ assert.equal(d.ammo,stock-1)
+ assert.equal(FX.plan(hit,6).style,'arrow')
+ assert.equal(FX.caption(hit).text,'Крит! −'+hit.amount)
+ for(const [job,kind] of [[0,'axe'],[3,'javelin'],[5,'dagger'],[7,'dart']]){
+  const {d,events}=observedFight(at(job,1),0,1)
+  d.shoot('ranged')
+  assert.equal(events.length,1)
+  assert.equal(FX.plan(events[0],6).style,kind)
+  assert.equal(FX.caption(events[0]).text,'Промах')
+  assert.equal(d.enemyHP,d.enemyMax)
+ }
+})
+test('guard closes distance before striking, including blocked and lethal hits',()=>{
+ for(const ward of [0,100]){
+  const {d,events}=observedFight(at(1,1),0,20)
+  d.hp=1
+  d.ward=ward
+  d.end()
+  const hit=events.pop()
+  assert.equal(events.length,5)
+  assert.equal(events.at(-1).step,hit.enemy)
+  assert.equal(hit.source,'foe')
+  assert.equal(hit.target,'hero')
+  assert.equal(hit.hp,1)
+  assert.equal(FX.plan(hit,1).style,'slash')
+  if(ward){
+   assert.equal(d.hp,1)
+   assert.equal(FX.caption(hit).text,'Блок')
+  }else{
+   assert.equal(d.result,'Поражение')
+   assert(hit.amount>0)
+   assert(d.log.some(line=>line.includes('Урон '+hit.amount+' ')))
+  }
+ }
+})
+test('each ray carries actual damage after immunity and the correct pre-impact health',()=>{
+ for(const type of [0,5]){
+  const {d,events}=observedFight(at(2,5),type)
+  d.tactic('rays-3')
+  assert.equal(events.length,4)
+  let hp=d.enemyMax
+  for(const hit of events){
+   assert.equal(FX.plan(hit,6).style,'spell')
+   assert.equal(hit.kind,'огонь')
+   assert.equal(hit.enemyHP,hp)
+   assert.equal(hit.amount,type===5?0:4)
+   hp-=hit.amount
+  }
+  assert.equal(d.enemyHP,hp)
+ }
+})
+test('enemy bow and frost magic, healing and instant aura have distinct feedback',()=>{
+ for(const [type,style] of [[1,'arrow'],[2,'spell']]){
+  const {d,events}=observedFight(at(1,1),type)
+  d.end()
+  const hit=events[0]
+  assert.equal(FX.plan(hit,6).style,style)
+  assert.equal(hit.target,'hero')
+  if(type===2)assert.equal(hit.kind,'холод')
+ }
+ const {d,events}=observedFight(at(1,1))
+ d.hp=d.max-2
+ assert(d.drink(()=>true))
+ assert.equal(FX.plan(events[0],0).style,'aura')
+ assert.equal(FX.caption(events[0]).text,'+2')
+ assert.equal(FX.caption({amount:null}),null)
+})
+
+test('magic missile launches a simultaneous volley with a single total',()=>{
+ const {d,events}=observedFight(at(2,5))
+ d.tactic('missiles-2')
+ assert.equal(events.length,1)
+ const [hit]=events
+ assert.equal(hit.shots,4)
+ assert.equal(hit.amount,4*3)
+ assert.equal(hit.kind,'силовой')
+ assert.equal(FX.caption(hit).text,'−12')
+})
+test('an opportunity attack targets the departure hex before the hero steps away',()=>{
+ const h=at(1,1)
+ const impacts=[]
+ const rolls=[20,1]
+ const d=Y.duel(h,R.sheet(h),board,0,()=>rolls.shift()??1,false,null,0,{
+  onEffect:(s,e)=>impacts.push({pos:s.pos,source:e.source})
+ })
+ d.end()
+ const start=d.pos,away=start.edges.find(tile=>tile&&!tile.wall&&F.distance(tile,d.enemy)===2)
+ assert(d.walk(away))
+ assert.equal(d.pos,away)
+ assert.equal(impacts.length,2)
+ assert.equal(impacts[1].pos,start)
+ assert.equal(impacts[1].source,'foe')
+})
+
+test('simultaneous hits stay legible at screen edges in reduced motion',()=>{
+ const points=[]
+ const c={save(){},restore(){},measureText(){return {width:40}},strokeText(){},fillText(t,x,y){points.push({x,y})}}
+ const hits=Array.from({length:4},(_,i)=>({time:0,target:'foe',text:'−'+(i+1)}))
+ FX.labels(c,hits,()=>[2,90],46,320,220,300,true)
+ assert.equal(points.length,4)
+ for(const point of points){
+  assert(point.x>=25&&point.y>=14&&point.y<=206)
+  assert(points.every(b=>b===point||Math.abs(b.y-point.y)>=21))
+ }
 })

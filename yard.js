@@ -44,11 +44,11 @@ const Yard=(()=>{
  }
  // One physical ranged loadout per class. A pack starts with two bundles.
  const bundles={
-  arrows:{name:'Стрелы',empty:'Нет стрел',size:10},
-  axes:{name:'Метательные топоры',empty:'Нет топоров',size:5},
-  javelins:{name:'Метательные копья',empty:'Нет копий',size:5},
-  daggers:{name:'Метательные кинжалы',empty:'Нет кинжалов',size:5},
-  darts:{name:'Дротики',empty:'Нет дротиков',size:5}
+  arrows:{name:'Стрелы',empty:'Нет стрел',size:10,projectile:'arrow'},
+  axes:{name:'Метательные топоры',empty:'Нет топоров',size:5,projectile:'axe'},
+  javelins:{name:'Метательные копья',empty:'Нет копий',size:5,projectile:'javelin'},
+  daggers:{name:'Метательные кинжалы',empty:'Нет кинжалов',size:5,projectile:'dagger'},
+  darts:{name:'Дротики',empty:'Нет дротиков',size:5,projectile:'dart'}
  }
  const archer=hero=>hero.job===0&&hero.sub===4&&hero.level>=3
  function ammunition(hero){
@@ -88,8 +88,9 @@ const Yard=(()=>{
   if(spell&&j===12&&k===0&&l>=5)damage+=Math.max(1,int)
   if(!ranged&&j===0&&champion&&l>=10||!ranged&&j===8&&l>=2)damage+=2
   if(!ranged&&j===8&&k===3&&l>=7)damage+=Math.max(1,cha)
+  const ammo=ranged?ammunition(hero):null
   return {name,die:j===7&&!ranged?Math.max(die,2+2*tier):die,normal,reach,ranged,spell,bonus,damage,
-   ammo:ranged?ammunition(hero):null,
+   ammo,projectile:ammo?.projectile||(ranged&&!spell?'dagger':undefined),
    critAt:champion&&l>=3?(l>=15?18:19):20,
    dice:spell&&j!==11?tier:1,beams:spell&&j===11?tier:1,
    brutal:j===4&&!ranged?Number(l>=9)+Number(l>=13)+Number(l>=17):0,

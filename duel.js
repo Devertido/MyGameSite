@@ -8,7 +8,7 @@ const Duel=(()=>{
   return {...base,name:types[i],type:i,cr:[.25,.5,1,2,3,4][Math.min(5,Math.floor((level-1)/4))],undead:i===3,caster:i===2,beast:i===4,elemental:i===5,humanoid:i<=2,
    saves:i===2?[0,2,1,3,2,1]:i===1?[1,2,1,0,1,0]:[2,1,2,0,i===3?-1:1,0]}
  }
- function start(hero,sheet,board,type=0,roll=n=>1+Math.floor(Math.random()*n),paired=false,encounter=null,meal=0,onEnemyStep=null,ammoStore=null){
+ function start(hero,sheet,board,type=0,roll=n=>1+Math.floor(Math.random()*n),paired=false,encounter=null,meal=0,{onEnemyStep,ammoStore,onEffect}={}){
   const l=sheet.level||1,p=sheet.proficiency||2,j=hero.job,k=hero.sub??0,m=sheet.mods
   const enemy=opponent(l,type),melee=()=>feet()===5
   const dcIndex=[0,4,3,4,0,5,4,4,5,1,5,5,3][j]
@@ -31,6 +31,17 @@ const Duel=(()=>{
   const occupied=t=>encounter?.blocked.has(t)
   const visible=t=>!encounter||HexField.sees(board,s.pos,t,Realm.vision(hero),encounter.torch)
   const canSee=()=>visible(s.enemy)
+  // Emit before HP changes. The board can replay several hits in order without
+  // rolling again or reading the translated combat log.
+  let effects=0
+  function emit(source,target,weapon,amount,miss=false){
+   effects++
+   if(!onEffect)return
+   const seen=canSee()
+   if(!seen&&(source==='foe'||target==='foe'))return
+   const {name,kind,spell,ranged,crit,heal,projectile,shots}=weapon
+   onEffect(s,{source,target,name,kind,spell,ranged,crit,heal,projectile,shots,amount,miss,seen})
+  }
   const dice=(n,die)=>Array.from({length:n},()=>roll(die)).reduce((a,b)=>a+b,0)
   const int=n=>Math.max(1,n)
   const d20=(adv,dis)=>{const r=roll(20);return !!adv===!!dis?r:adv?Math.max(r,roll(20)):Math.min(r,roll(20))}
@@ -98,13 +109,14 @@ const Duel=(()=>{
    if(test.total>=threshold)fire('saved',test)
    return test.total>=threshold
   }
-  function hurt(n,label,kind=''){
+  function hurt(n,label,kind='',weapon){
    if(s.result||afflicted('Изгнание'))return
    const packet=fire('damageOut',{n,kind,label})
    if(kind==='огонь'&&afflicted('Масло')&&!turn.oil){packet.n+=5;turn.oil=true}
    if(enemy.undead&&kind==='яд'||enemy.elemental&&['огонь','яд'].includes(kind))packet.n=0
    let dealt=Math.max(0,Math.floor(packet.n))
    if(enemy.undead&&kind==='дробящий')dealt*=2
+   emit(weapon?.ally?'ally':'hero','foe',weapon||{name:label,kind,spell:true},dealt)
    s.enemyHP=Math.max(0,s.enemyHP-dealt)
    if(label)log(label+' · урон '+dealt+(kind?' · '+kind:''))
    if(dealt){
@@ -131,6 +143,7 @@ const Duel=(()=>{
   function heal(n,name='Лечение',target=s){
    if(!target||target.hp<=0&&!(target===s&&state.undying))return
    const amount=Math.min(Math.max(0,n),target.max-target.hp)
+   if(amount)emit('hero',target===s?'hero':'ally',{name,spell:true,heal:true},amount)
    target.hp+=amount
    if(target===s&&target.hp>0)state.undying=false
    log(name+' · '+(target===s?'герой':target.name)+' +'+amount+' ОЗ')
@@ -149,16 +162,19 @@ const Duel=(()=>{
    return true
   }
   function temp(n){s.temp=Math.max(s.temp,n,0);log('Временные ОЗ · '+s.temp)}
-  function receive(n,kind='рубящий',source=enemy.name){
-   if(!n||s.result)return
+  function receive(n,kind='рубящий',source=enemy.name,weapon={name:source,spell:true,kind}){
+   if(s.result)return
+   const impact=()=>emit('foe','hero',weapon,n)
+   if(!n){impact();return 0}
    const absorbed=Math.min(s.ward,n)
    s.ward-=absorbed;n-=absorbed
    if(absorbed)log('Барьер поглотил '+absorbed)
-   if(!n)return
+   if(!n){impact();return 0}
    const packet=fire('incoming',{n,kind,physical:['рубящий','колющий','дробящий'].includes(kind)})
    if(packet.immune)n=0
    else n=Math.max(0,Math.floor(packet.n/(packet.resist?2:1)))
-   if(!n){log(source+' · весь урон предотвращён');return}
+   impact()
+   if(!n){log(source+' · весь урон предотвращён');return 0}
    state.wounded=true
    const shield=Math.min(s.temp,n);s.temp-=shield
    const form=Math.min(s.form,n-shield);s.form-=form
@@ -168,7 +184,7 @@ const Duel=(()=>{
     if(hero.race===3&&!s.spent){s.hp=1;s.spent=true;log('Стойкость полуорка')}
     else fire('fatal',{n,kind})
    }
-   if(!s.hp&&!state.undying&&!s.result){s.result='Поражение';return}
+   if(!s.hp&&!state.undying&&!s.result){s.result='Поражение';return n}
    if(s.concentration&&!save(2,Math.max(10,Math.floor(n/2)),'Концентрация')){
     const lost=s.concentration;expire(lost);log('Потеря концентрации · '+lost)
    }
@@ -188,7 +204,8 @@ const Duel=(()=>{
    fire('allyAttack',w)
    const hit=Yard.attack(w,s.enemyAC,roll)
    log(a.name+' · '+Yard.outcome(w,s.enemyAC,hit))
-   if(hit.hit)hurt(hit.damage)
+   if(hit.hit)hurt(hit.damage,null,'',{...w,crit:hit.crit,ranged:!melee()})
+   else emit('ally','foe',{...w,ranged:!melee()},0,true)
    fire('allyHit',{w,hit})
   }
   // Emit the actual route, including forced moves and changes of direction.
@@ -263,9 +280,9 @@ const Duel=(()=>{
      hit.dice.push(...extra);hit.damage+=extra.reduce((a,b)=>a+b,flat);w.damage+=flat
     }
     fire('hit',{w,hit,add})
-    applied=hurt(hit.damage,null,w.kind)??0
+    applied=hurt(hit.damage,null,w.kind,{...w,crit:hit.crit})??0
     hit.damage=applied
-   }
+   }else emit('hero','foe',w,0,true)
    log(w.name+' · '+Yard.outcome(w,s.enemyAC,hit))
    turn.hidden=false
    if(!s.result)fire('after',{w,hit,applied})
@@ -340,7 +357,9 @@ const Duel=(()=>{
      else s.extra--
     }
     log(a.label)
+    const before=effects
     a.run()
+    if(a.spell!=null&&before===effects)emit('hero',a.range?'foe':'hero',{name:a.label,spell:true},null)
     return
    }
    if(s.used)return
@@ -383,17 +402,22 @@ const Duel=(()=>{
    if(a.hit){fire('defend',test);a=test.hit}
    if(s.result)return
    if(test.cancel||!a.crit&&a.total<test.ac){a.hit=false;a.damage=0}
-   if(!a.hit){a.damage=0;a.crit=false;fire('evaded',test)}
+   if(!a.hit){
+    a.damage=0;a.crit=false
+    emit('foe',test.ally?'ally':'hero',w,0,true)
+    fire('evaded',test)
+   }
    if(s.result)return
    const label=(opportunity?'Ответный удар':enemy.name)+(test.ally?' → '+s.ally.name:'')+' · '+w.name
    if(a.hit)fire('reduce',test)
    if(s.result)return
    if(test.ally){
+    if(a.hit)emit('foe','ally',{...w,crit:a.crit},a.damage)
     const n=Math.max(0,a.damage-s.ally.temp)
     s.ally.temp=Math.max(0,s.ally.temp-a.damage)
     s.ally.hp=Math.max(0,s.ally.hp-n)
    }else if(a.hit){
-    a.damage=receive(a.damage,w.kind,w.name)??0
+    a.damage=receive(a.damage,w.kind,w.name,{...w,crit:a.crit})??0
    }
    log(label+' · '+Yard.outcome(w,test.ac,a))
    if(!s.result&&a.hit){

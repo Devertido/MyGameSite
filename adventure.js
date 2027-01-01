@@ -4,12 +4,12 @@ const adventure=(()=>{
  const R=Realm,page=$('crPage'),scroll=$('crScroll'),status=$('crStatus')
  const visible=()=>!$('crypt').hidden&&!document.body.classList.contains('locked')&&!document.hidden
  let battle=null
- const field=HexField.view($('crMap'),(n,area,known,message,action,fight,moving,trainingWeapon,enemyRound)=>{
+ const field=HexField.view($('crMap'),(n,area,known,message,action,fight,moving,trainingWeapon,cue)=>{
   battle=fight
   pins.hidden=!area.town||moving
   $('crPack').disabled=moving||!!fight?.saving
   $('crPack').classList.toggle('lit',field.inventory().lit)
-  $('crScene').textContent=enemyRound?'Раунд '+enemyRound+' · Перемещение':
+  $('crScene').textContent=cue?.round?'Раунд '+cue.round+' · '+(cue.fx?(cue.fx.spell?'Магия':'Атака'):'Перемещение'):
    fight?'Раунд '+fight.round+' · '+(fight.result||'Ход '+fight.left+'/'+fight.speed+' фт'+(fight.canSee()?' · цель '+fight.feet()+' фт':' · нет обзора')):
    area.name+(area.tint===3||area.art?' · 5 фт за клетку':' · '+Math.floor(100*known/area.board.size)+'%')
   $('crCount').hidden=area.tint===3||!!fight
@@ -21,18 +21,19 @@ const adventure=(()=>{
   $('crGuide').disabled=moving
   $('crZoom').hidden=!!action||!!fight
   $('crConfirm').textContent=action||''
-  $('crConfirm').disabled=action==='Вне досягаемости'||action==='Не хватает хода'
+  $('crCancel').disabled=$('crSwitch').disabled=!!cue
+  $('crConfirm').disabled=moving||action==='Вне досягаемости'||action==='Не хватает хода'
   $('crSwitch').hidden=!trainingWeapon
   $('crSwitch').textContent=trainingWeapon?.ranged?'В ближний':'В дальний'
-  $('crMagic').hidden=!fight?.magic||!!fight.result
+  $('crMagic').hidden=!fight?.magic||!cue&&!!fight.result
   $('crMagic').disabled=moving
   $('crFight').textContent=fight?'Тактика':area.town?'Места':area.tint===3?'⚔ Бой':'Враги'
   $('crFight').disabled=moving
   $('crMaps').textContent=fight?'Журнал':'Карты'
-  $('crMaps').disabled=$('crDetails').disabled=!!enemyRound
+  $('crMaps').disabled=$('crDetails').disabled=!!cue
   $('crFighting').hidden=!fight||!!action
   if(!fight)return
-  const done=!enemyRound&&!!fight.result
+  const done=!cue&&!!fight.result
   for(const mode of ['melee','ranged']){
    const w=fight.equipment(mode)
    const b=$(mode==='melee'?'crMelee':'crRanged')
