@@ -323,7 +323,8 @@ const adventure=(()=>{
   return s
  }
  function portrait(p,h){
-  const a=el(p,'canvas');a.width=a.height=36;drawPawn(a,h)
+  const a=el(p,'canvas','','crPawn')
+  drawPawn(a,h)
  }
  const unlocked=r=>!r.cost||ownItem(r.id)
  function offer(p,r){

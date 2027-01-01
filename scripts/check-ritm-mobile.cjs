@@ -73,9 +73,36 @@ async function run(){
   }
   await resize(page,portrait)
   await page.getByRole('button',{name:'Создать героя'}).click()
+  assert(await page.locator('#crPage .crPawn').evaluate(el=>
+   el.width===288&&el.height===288&&el.clientWidth===54&&getComputedStyle(el).imageRendering==='auto'))
+  // Every race/class combination and opponent fits within its transparent sprite.
+  await page.evaluate(()=>{
+   const canvas=document.createElement('canvas'),side=288
+   const ctx=canvas.getContext('2d',{willReadFrequently:true})
+   function checkToken(label){
+    const pixels=ctx.getImageData(0,0,side,side).data
+    const alpha=(x,y)=>pixels[(x+y*side)*4+3]
+    if(canvas.width!==side||canvas.height!==side||!alpha(135,120))throw Error('Missing sprite '+label)
+    for(let i=0;i<side;i++){
+     if(alpha(i,0)||alpha(i,side-1)||alpha(0,i)||alpha(side-1,i))throw Error('Clipped sprite '+label)
+    }
+   }
+   for(let job=0;job<Realm.classes.length;job++)for(let race=0;race<Realm.races.length;race++){
+    drawPawn(canvas,{job,race})
+    checkToken(job+' / '+race)
+   }
+   for(let type=0;type<6;type++){
+    drawFoe(canvas,type)
+    checkToken('enemy '+type)
+   }
+  })
   await page.fill('#crName','Щ'.repeat(32))
   await page.getByRole('button',{name:'Создать и войти'}).click()
   await page.waitForSelector('#crMap')
+  await page.waitForFunction(()=>{
+   const map=document.getElementById('crMap')
+   return map.width===map.clientWidth*Math.min(3,devicePixelRatio)&&map.height===map.clientHeight*Math.min(3,devicePixelRatio)
+  },null,{timeout:3000})
   const sound=page.getByRole('button',{name:'Звук в игре'})
   assert.equal(await sound.getAttribute('aria-pressed'),'true')
   await sound.tap()

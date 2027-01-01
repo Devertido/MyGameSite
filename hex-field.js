@@ -279,7 +279,6 @@ const HexField=(()=>{
  }
  function view(canvas,info,won=()=>false,markers=()=>{},sounds){
   const c=canvas.getContext('2d'),avatar=document.createElement('canvas')
-  avatar.width=avatar.height=36
   let hero,store,place=start,seen=0,zoom=1,cx=0,cy=0,w=0,h=0,size=0,focus=true
   let path=[],begin=0,frame=0,drag=null,hover=null
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -458,10 +457,16 @@ const HexField=(()=>{
   function sprite(type){
    if(!sprites.has(type)){
     const icon=document.createElement('canvas')
-    icon.width=icon.height=36
     drawFoe(icon,type);sprites.set(type,icon)
    }
    return sprites.get(type)
+  }
+  function paintToken(image,x,y,side){
+   c.save()
+   c.imageSmoothingEnabled=true
+   c.imageSmoothingQuality='high'
+   c.drawImage(image,x,y,side,side)
+   c.restore()
   }
   function visibleFoes(){
    if(area.tint===3)return []
@@ -604,8 +609,9 @@ const HexField=(()=>{
   function resize(){
    if(!hero||!canvas.clientWidth||!canvas.clientHeight)return
    if(drag){fingers.clear();drag=null}
-   const dpr=Math.min(devicePixelRatio||1,2)
    w=canvas.clientWidth;h=canvas.clientHeight
+   // Retain 3x density on phones without allocating a 3x desktop map.
+   const dpr=Math.min(devicePixelRatio||1,w*h<=480000?3:2)
    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
    c.setTransform(dpr,0,0,dpr,0,0);c.imageSmoothingEnabled=false
    draw(performance.now())
@@ -828,7 +834,7 @@ const HexField=(()=>{
    hex(px,py,size*.92,'#418c8a4d','#94f9d8',2)
    const head=py-u*.61-Math.sin(t*Math.PI)*size*.12+(motion?.hy||0)
    const bodyX=px+(motion?.hx||0)
-   c.drawImage(avatar,bodyX-u*.5,head,u,u)
+   paintToken(avatar,bodyX-u*.5,head,u,u)
    if(pack.lit&&size>=10){
     if(!handTorch){handTorch=document.createElement('canvas');drawItem(handTorch,'torch')}
     const side=Math.round(Math.max(14,u*.56)),x=Math.round(bodyX+u*.24),y=Math.round(head+u*.08)
@@ -853,7 +859,7 @@ const HexField=(()=>{
      const unit=Duel.opponent(sheet.level,foe.type)
      if(chosen)glow(x,y,size*1.8,'#ffbf5177')
      hex(x,y,size*.91,chosen?'#c95828b0':'#ab26334f',chosen?'#ffdf85':'#ff7462',chosen?3:1.7)
-     c.drawImage(sprite(foe.type),x-u*.5,y-u*.61,u,u)
+     paintToken(sprite(foe.type),x-u*.5,y-u*.61,u,u)
      if(!duel)healthBar(x,y-u*.61,unit.hp,unit.hp,false)
     }
     c.restore()
@@ -868,7 +874,7 @@ const HexField=(()=>{
      c.restore()
     }
     hex(x,y,size*.92,'#b3182866','#ff614d',3)
-    c.drawImage(sprite(duel.enemyType),x-u*.5+(motion?.ex||0),top+(motion?.ey||0),u,u)
+    paintToken(sprite(duel.enemyType),x-u*.5+(motion?.ex||0),top+(motion?.ey||0),u,u)
     if(x>=0&&x<=w&&y>=0&&y<h+size)healthBar(x,top,bars.enemyHP,duel.enemyMax,false)
    }
    if(motion)CombatFX.paint(c,motion)
