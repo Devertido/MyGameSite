@@ -15,21 +15,32 @@ body dialog[id][open]{
  max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 16px);
 }
 #crypt:not([hidden]){
- --game-top:var(--safe-t);
  padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
  overscroll-behavior:none;
 }
-@media(max-width:600px) and (orientation:portrait){
- #crypt:not([hidden]){
-  --game-top:calc(var(--safe-t) + 3mm);
-  border-top:var(--game-top) solid #f5f7f4;
-  padding-top:0;
+/* The game background extends behind the status bar. Controls remain in the safe area. */
+@media(display-mode:standalone){
+ body::after{
+  content:"";position:fixed;inset:0 0 auto;height:var(--safe-t);
+  background:#176d59;pointer-events:none;z-index:9;
  }
 }
+#crTopXp{display:none}
+@media(max-width:600px) and (orientation:portrait){
+ #crypt #crTopXp{
+  display:block;position:absolute;left:5%;width:90%;top:var(--safe-t);
+  transform:translateY(-100%);height:clamp(0px,calc(var(--safe-t) - 36px),4px);
+  pointer-events:none;appearance:none;-webkit-appearance:none;
+  margin:0;border:0;border-radius:4px;overflow:hidden;background:#101d33;
+  accent-color:#72e2c0;
+ }
+ #crTopXp::-webkit-progress-bar{background:#101d33}
+ #crTopXp::-webkit-progress-value{background:linear-gradient(90deg,#2da690,#95f6ca);border-radius:4px}
+}
 #crypt #crSheet[open]{
- top:var(--game-top);
+ top:var(--safe-t);
  max-width:calc(100vw - var(--safe-l) - var(--safe-r) - 16px);
- max-height:calc(100dvh - var(--game-top) - var(--safe-b) - 16px);
+ max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 16px);
  padding-top:0;
 }
 #crSheet>button:first-child{

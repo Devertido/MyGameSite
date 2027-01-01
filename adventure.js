@@ -338,14 +338,18 @@ const adventure=(()=>{
  function current(id,h){
   return Levels.build(h,id==='legacy'?h.growthId:id,journey?.xp??0,records.profile)
  }
+ function levelMeter(bar,{total,base,next}){
+  bar.max=next?next-base:1
+  bar.value=next?total-base:1
+ }
  function progressBox(p,h,detail=false){
-  const {total,base,next,habitXP,combat,wins}=h.progress
+  const {total,next,habitXP,combat,wins}=h.progress
   const card=el(p,'div','','crXp')
   const top=row(card)
   el(top,'b','Уровень '+h.level+' / 20')
   el(top,'span',total.toLocaleString('ru-RU')+' XP')
   const bar=el(card,'progress')
-  bar.max=next?next-base:1;bar.value=next?total-base:1
+  levelMeter(bar,h.progress)
   bar.setAttribute('aria-label','Опыт до следующего уровня')
   el(card,'small',next?'До уровня '+(h.level+1)+' ещё '+(next-total).toLocaleString('ru-RU')+' XP':'Максимальный уровень')
   if(detail){
@@ -458,6 +462,7 @@ const adventure=(()=>{
  function updateActive(){
   if(!active)return
   active=current(activeId,active)
+  levelMeter($('crTopXp'),active.progress)
   $('crDetails').textContent=active.name+' · Ур. '+active.level+' · '+R.classes[active.job].name+(pendingBoost(active).length?' ↑':' ›')
   field.upgrade(active,R.sheet(active,scores))
  }
@@ -941,8 +946,10 @@ const adventure=(()=>{
   if(i>=0)field.move(i)
  })
  const root=document.documentElement
+ const themeColor=document.querySelector('meta[name=theme-color]'),homeColor=themeColor.content
  let ownsFullscreen=false
  function exitScreen(){
+  themeColor.content=homeColor
   sounds.pause()
   reset()
   if(!ownsFullscreen)return
@@ -956,6 +963,7 @@ const adventure=(()=>{
  $('crHome').onclick=home
  $('mainNav').addEventListener('click',event=>{
   if($('crypt').hidden){exitScreen();return}
+  themeColor.content='#243856'
   sounds.unlock()
   $('crypt').scrollTop=0
   refresh()

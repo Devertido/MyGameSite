@@ -21,9 +21,11 @@ async function resize(page,[width,height,top=0,side=0,bottom=0]){
  },{t:top,b:bottom,l:side,r:side})
 }
 
-const topStrip=(w,h)=>w<=600&&h>=w?3*96/25.4:0
 async function check(page,[w,h,top=0,side=0,bottom=0]){
- top+=Math.floor(topStrip(w,h))
+ const xp=await page.locator('#crTopXp').boundingBox()
+ if(top>=40&&w<=600&&w<h){
+  assert(xp&&xp.height===4&&Math.abs(xp.y+xp.height-top)<1,'XP inside status area '+w)
+ }else assert(!xp||!xp.height,'no XP over controls '+w)
  const controls=await page.locator('.crTop button:visible,#crWorld button:visible,#crHint,#crScene,#crMap').evaluateAll(items=>
   items.map(el=>{
    const {left,top,right,bottom,width,height}=el.getBoundingClientRect()
@@ -51,6 +53,9 @@ async function run(){
    ?r.fulfill({path:path.join(__dirname,'../dist/index.html'),contentType:'text/html'})
    :r.abort())
   await page.goto('https://ritm.test/')
+  const tint=()=>page.locator('meta[name=theme-color]').getAttribute('content')
+  const homeTint=await tint()
+  assert.equal(await page.locator('meta[name=apple-mobile-web-app-status-bar-style]').getAttribute('content'),'black-translucent')
   for(const screen of screens){
    await resize(page,screen)
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'home '+screen)
@@ -58,11 +63,13 @@ async function run(){
   const portrait=screens[5],landscape=screens[18]
   await resize(page,portrait)
   await page.click('[aria-controls=crypt]')
+  assert.equal(await tint(),'#243856')
+  assert.equal(await page.locator('#crypt').evaluate(el=>getComputedStyle(el).borderTopWidth),'0px')
   for(const screen of screens){
    await resize(page,screen)
-   const [w,h,safe=0]=screen
+   const [,,safe=0]=screen
    const bar=await page.locator('.crTop').boundingBox()
-   assert(Math.abs(bar.y-safe-topStrip(w,h))<1,'hero menu top inset '+screen)
+   assert(Math.abs(bar.y-safe)<1,'hero menu top inset '+screen)
   }
   await resize(page,portrait)
   await page.getByRole('button',{name:'Создать героя'}).click()
@@ -215,6 +222,7 @@ async function run(){
   assert(await page.isDisabled('#crRanged'))
   await page.click('#crHome')
   assert(await page.isVisible('#home'))
+  assert.equal(await tint(),homeTint)
   assert.deepEqual(errors,[])
   console.log('Mobile checks passed on',screens.length,'viewport configurations')
  }finally{await browser.close()}
