@@ -344,13 +344,48 @@ test('a melee enemy goes around another occupied hex and the fight stays in its 
  const area=F.maps[1],board=area.board
  const origin=area.start,tile=board.get('2,0'),blocked=new Set([board.get('1,0')])
  const h={...R.preset(0),method:'standard',level:3,sub:0}
- const d=Y.duel(h,R.sheet(h),board,0,n=>n===20?10:1,false,{origin,tile,blocked})
+ const walk=[tile]
+ const d=Y.duel(h,R.sheet(h),board,0,n=>n===20?10:1,false,{origin,tile,blocked},0,(fight,next)=>{
+  assert.equal(fight.enemy,walk.at(-1))
+  assert.equal(F.distance(fight.enemy,next),1)
+  assert(!blocked.has(next)&&!next.wall)
+  walk.push(next)
+ })
  assert(d.canSee())
  d.end()
  assert.equal(d.feet(),5)
  assert(!blocked.has(d.enemy)&&!d.enemy.wall)
  assert.equal(board.get(d.enemy.id),d.enemy)
+ assert.equal(walk.at(-1),d.enemy)
+ assert(walk.length>=3)
  assert.equal(d.pos,origin)
+})
+test('opening enemy initiative, forced movement and retreat emit each traversed hex',()=>{
+ const h={...R.preset(0),method:'standard'},sheet=R.sheet(h)
+ const board=Y.board(true)
+ for(const t of board.values())t.edges=[...board.values()].filter(b=>F.distance(t,b)===1)
+ const steps=[]
+ function track(fight,next,fromSeen,toSeen){
+  assert.equal(fromSeen,!fight.encounter||F.distance(fight.pos,fight.enemy)<=5)
+  assert.equal(toSeen,!fight.encounter||F.distance(fight.pos,next)<=5)
+  assert.equal(F.distance(fight.enemy,next),1)
+  assert(!next.wall&&next!==fight.pos)
+  steps.push(next.id)
+ }
+ const rolls=[1,20,1,20,1]
+ const fight=Y.duel(h,sheet,board,0,()=>rolls.shift()??1,false,null,0,track)
+ assert(!fight.first)
+ assert.equal(steps.length,5)
+ assert.equal(fight.feet(),5)
+ fight.tactic('shove')
+ assert.equal(steps.length,6)
+ assert.equal(fight.feet(),10)
+ steps.length=0
+ const mage=Y.duel(h,sheet,board,2,()=>1,false,{origin:board.get('0,0'),tile:board.get('1,0'),blocked:new Set()},0,track)
+ mage.end()
+ assert(steps.length>1)
+ assert(!mage.canSee())
+ assert.equal(steps.at(-1),mage.enemy.id)
 })
 test('generated halls have a reachable distant stair and three optional crystals, even with all enemies present',()=>{
  const ids=new Set(),layouts=new Set()

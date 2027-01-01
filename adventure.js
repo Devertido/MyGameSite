@@ -4,12 +4,13 @@ const adventure=(()=>{
  const R=Realm,page=$('crPage'),scroll=$('crScroll'),status=$('crStatus')
  const visible=()=>!$('crypt').hidden&&!document.body.classList.contains('locked')&&!document.hidden
  let battle=null
- const field=HexField.view($('crMap'),(n,area,known,message,action,fight,moving,trainingWeapon)=>{
+ const field=HexField.view($('crMap'),(n,area,known,message,action,fight,moving,trainingWeapon,enemyRound)=>{
   battle=fight
   pins.hidden=!area.town||moving
   $('crPack').disabled=moving||!!fight?.saving
   $('crPack').classList.toggle('lit',field.inventory().lit)
-  $('crScene').textContent=fight?'Раунд '+fight.round+' · '+(fight.result||'Ход '+fight.left+'/'+fight.speed+' фт'+(fight.canSee()?' · цель '+fight.feet()+' фт':' · нет обзора')):
+  $('crScene').textContent=enemyRound?'Раунд '+enemyRound+' · Перемещение':
+   fight?'Раунд '+fight.round+' · '+(fight.result||'Ход '+fight.left+'/'+fight.speed+' фт'+(fight.canSee()?' · цель '+fight.feet()+' фт':' · нет обзора')):
    area.name+(area.tint===3||area.art?' · 5 фт за клетку':' · '+Math.floor(100*known/area.board.size)+'%')
   $('crCount').hidden=area.tint===3||!!fight
   $('crCount').textContent=area.town?field.inventory().town.silver+' сер.':'◆ '+n+' / 3'
@@ -26,9 +27,10 @@ const adventure=(()=>{
   $('crFight').textContent=fight?'Тактика':area.town?'Места':area.tint===3?'⚔ Бой':'Враги'
   $('crFight').disabled=moving
   $('crMaps').textContent=fight?'Журнал':'Карты'
+  $('crMaps').disabled=$('crDetails').disabled=!!enemyRound
   $('crFighting').hidden=!fight||!!action
   if(!fight)return
-  const done=!!fight.result
+  const done=!enemyRound&&!!fight.result
   for(const mode of ['melee','ranged']){
    const w=fight.equipment(mode)
    const b=$(mode==='melee'?'crMelee':'crRanged')
@@ -43,7 +45,7 @@ const adventure=(()=>{
   $('crEnd').textContent=!done?'Конец хода':victoryOnMap?'Продолжить':fight.encounter?'Повторить':'Ещё бой'
   $('crLevelUp').hidden=!fight.awarded
   $('crLeave').hidden=!done||!!victoryOnMap
-  if(fight.result==='Победа'&&!fight.key)void victory(fight)
+  if(done&&fight.result==='Победа'&&!fight.key)void victory(fight)
  },winId=>!!valueOfField(Levels.prefix(active.progress.id,'win')+winId),placeSigns)
  function tactics(p,b,dialog){
   const flags=el(p,'div','','crTurn')

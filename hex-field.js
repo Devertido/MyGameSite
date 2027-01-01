@@ -282,6 +282,16 @@ const HexField=(()=>{
   let hero,store,place=start,seen=0,zoom=1,cx=0,cy=0,w=0,h=0,size=0,focus=true
   let path=[],begin=0,frame=0,drag=null,hover=null
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const enemySteps=[],stepTime=155
+  // The rules resolve synchronously. Keep the HP and visibility at departure
+  // until the token arrives, even when the opening attack decides the fight.
+  function trackEnemy(fight,to,fromSeen,toSeen){
+   if(reduced.matches||!fromSeen&&!toSeen)return
+   enemySteps.push({from:fight.enemy,to,fromSeen,toSeen,round:fight.round,
+    hp:fight.form||fight.hp,max:fight.form?fight.formMax:fight.max,enemyHP:fight.enemyHP})
+  }
+  const moving=()=>!!(path.length||enemySteps.length)
+  const between=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t})
   const screen=t=>[w/2+(t.x-cx)*size,h/2+(t.y-cy)*size]
   const clamp=(value,limit)=>Math.max(-limit,Math.min(value,limit))
   let preview=[],target,weapon,mods,terrain,heroHP
@@ -355,7 +365,7 @@ const HexField=(()=>{
     reason:!pack.potions?'Зелья закончились':!duel?'Можно выпить в бою':duel.potionReason()}
   }
   function toggleTorch(){
-   if(!hero||path.length||duel?.saving||duel?.result)return
+   if(!hero||moving()||duel?.saving||duel?.result)return
    try{
     storePack({...readPack(player),lit:!pack.lit})
    }catch{return note('Не удалось сохранить инвентарь.')}
@@ -368,7 +378,7 @@ const HexField=(()=>{
    draw(performance.now())
   }
   function drink(){
-   if(!hero||!duel||path.length||duel.saving)return
+   if(!hero||!duel||moving()||duel.saving)return
    try{
     const used=duel.drink(()=>{
      const next=readPack(player)
@@ -437,7 +447,7 @@ const HexField=(()=>{
    const blocked=new Set(roster.keys())
    blocked.delete(foe.tile)
    const encounter={origin:place,tile:foe.tile,winId:foe.winId,foe,blocked,get torch(){return lightSource()}}
-   duel=Yard.duel(hero,sheet,area.board,foe.type,undefined,paired,encounter,supper())
+   duel=Yard.duel(hero,sheet,area.board,foe.type,undefined,paired,encounter,supper(),trackEnemy)
    focus=true;zoom=1;hover=null
    cancel()
   }
@@ -451,10 +461,10 @@ const HexField=(()=>{
    }catch{fight.log.unshift('Не удалось сохранить положение на карте.')}
   }
   function startFight(type=0,paired=false){
-   if(!hero||path.length||area.tint!==3)return
+   if(!hero||moving()||area.tint!==3)return
    if(!duel)returnTo=maps.indexOf(area)
    area=scene('Поединок',Yard.board(true),3)
-   duel=Yard.duel(hero,sheet,area.board,type,undefined,paired,null,supper())
+   duel=Yard.duel(hero,sheet,area.board,type,undefined,paired,null,supper(),trackEnemy)
    place=duel.pos;zoom=1;focus=true;hover=null
    explored=new Set(area.board.values())
    cancel()
@@ -464,7 +474,7 @@ const HexField=(()=>{
    reveal()
   }
   function play(action){
-   if(!duel||path.length||preview.length||duel.saving)return
+   if(!duel||moving()||preview.length||duel.saving)return
    if(action==='exit'||action==='retry'){
     if(!duel.encounter){
      if(action==='exit')loadMap(returnTo)
@@ -524,6 +534,7 @@ const HexField=(()=>{
    const [loc,n,known,seed]=readMap(player,index)
    if(index===runIndex&&!validSeed(seed))return loadMap(3)
    selected=duel=null;pendingLoot=0
+   enemySteps.length=0
    cancelAnimationFrame(frame);fingers.clear();drag=null
    target=null;preview=[]
    area=index===runIndex?generate(seed):atlas.get(index)
@@ -607,12 +618,19 @@ const HexField=(()=>{
    if(!hero||!w||!h)return
    size=Math.max(fit(),baseSize()*zoom)
    if(zoom===0)size=fit()
-   const dest=path[0]||place,t=path.length?Math.max(0,Math.min(1,(time-begin)/125)):0
-   const position={x:place.x+(dest.x-place.x)*t,y:place.y+(dest.y-place.y)*t}
+   const step=enemySteps[0]
+   const phase=Math.max(0,Math.min(1,(time-begin)/(step?stepTime:125)))
+   const t=!step&&path.length?phase:0
+   const position=between(place,path[0]||place,t)
+   let foePosition
+   if(step){
+    // Change visibility at the hex boundary, without showing a hidden endpoint.
+    if(phase<.5?step.fromSeen:step.toSeen)foePosition=between(step.from,step.to,phase)
+   }else if(duel?.canSee())foePosition=duel.enemy
    if(focus){
     cx=position.x;cy=position.y
     // A half-hex dead zone keeps both outside targets visible on the first step.
-    const aim=duel?.canSee()?duel.enemy:selected?.tile
+    const aim=foePosition||selected?.tile
     if(aim&&zoom===1){
      cx=(position.x+aim.x)/2;cy=(position.y+aim.y)/2
      size=Math.min(duel?Math.max(size,Math.min(w,h)/9):size,(w-20)/(Math.abs(position.x-aim.x)+2),(h-44)/(Math.abs(position.y-aim.y)+2.5))
@@ -789,13 +807,21 @@ const HexField=(()=>{
     }
     c.restore()
    }
-   if(duel&&duel.canSee()&&!(duel.encounter&&duel.result==='Победа')){
-    const [x,y]=screen(duel.enemy)
+   if(foePosition&&(step||!duel.encounter||duel.result!=='Победа')){
+    const [x,y]=screen(foePosition)
+    const top=y-u*.61-(step?Math.sin(phase*Math.PI)*size*.12:0)
+    if(step?.fromSeen){
+     const [sx,sy]=screen(step.from)
+     c.save();c.globalAlpha=(1-phase)*.5
+     hex(sx,sy,size*.8,'#bf463c44','#ff9a72',1.5)
+     c.restore()
+    }
     hex(x,y,size*.92,'#b3182866','#ff614d',3)
-    c.drawImage(sprite(duel.enemyType),x-u*.5,y-u*.61,u,u)
-    if(x>=0&&x<=w&&y>=0&&y<h+size)healthBar(x,y-u*.61,duel.enemyHP,duel.enemyMax,false)
+    c.drawImage(sprite(duel.enemyType),x-u*.5,top,u,u)
+    if(x>=0&&x<=w&&y>=0&&y<h+size)healthBar(x,top,step?.enemyHP??duel.enemyHP,duel.enemyMax,false)
    }
-   if(px>=0&&px<=w&&py>=0&&py<h+size)healthBar(px,head,duel?duel.form||duel.hp:heroHP,duel?duel.formMax||duel.max:heroHP,true)
+   const healthState=step||duel
+   if(px>=0&&px<=w&&py>=0&&py<h+size)healthBar(px,head,healthState?healthState.form||healthState.hp:heroHP,healthState?healthState.formMax||healthState.max:heroHP,true)
   }
   function runHint(){
    if(place===area.exit)return exitPrompt?'Золотая лестница · выход завершит поход.':'Вы у лестницы. Нажмите «К выходу», чтобы вернуться во двор.'
@@ -804,6 +830,10 @@ const HexField=(()=>{
   }
   function note(message){
    if(duel){
+    if(enemySteps.length){
+     info(0,area,0,duel.foe+' перемещается…','',duel,true,null,enemySteps[0].round)
+     return
+    }
     const jump=duel.turn.teleport
     const cost=jump&&preview.length?distance(place,preview[0])*5:preview.length*5
     const action=preview.length?(jump?cost>jump?'Вне досягаемости':'Прыжок · '+cost+' фт':cost>duel.left?'Не хватает хода':'Идти · '+cost+' фт'):''
@@ -821,10 +851,15 @@ const HexField=(()=>{
   function cancel(message){
    exitPrompt=false
    selected=null;preview=[];target=null;weapon=null
-   note(message);draw(performance.now())
+   note(message)
+   if(enemySteps.length){
+    begin=performance.now()
+    cancelAnimationFrame(frame)
+    tick(begin)
+   }else draw(performance.now())
   }
   function go(t,style){
-   if(!hero||path.length||duel?.result)return
+   if(!hero||moving()||duel?.result)return
    if(duel&&duel.canSee()&&duel.enemy===t)return cancel(duel.foe+' · КД '+duel.enemyAC+' · '+duel.enemyHP+' ОЗ · '+duel.feet()+' фт')
    selected=null;preview=[];target=null;hover=null
    if(!explored.has(t))return cancel(area.art||area.tint===3?'Выберите клетку внутри карты.':'Сначала подойдите ближе к краю тумана.')
@@ -856,6 +891,7 @@ const HexField=(()=>{
   }
   let reaction
   function confirm(){
+   if(!hero||moving())return
    if(selected){engage(selected);return}
    if(duel?.turn.teleport&&preview.length){
     if(duel.jump(preview[0])){
@@ -865,7 +901,6 @@ const HexField=(()=>{
     }else cancel('Выберите другую клетку для прыжка.')
     return
    }
-   if(!hero||path.length)return
    if(target){
     if(!inRange())return
     if(!health(target)){
@@ -918,9 +953,14 @@ const HexField=(()=>{
   }
   function tick(time){
    if(!hero)return
-   if(time-begin>=125&&path.length){arrive();begin=time}
+   if(enemySteps.length){
+    if(time-begin>=stepTime){
+     enemySteps.shift();begin=time
+     if(!enemySteps.length)note(path.length?'В пути…':undefined)
+    }
+   }else if(time-begin>=125&&path.length){arrive();begin=time}
    draw(time)
-   frame=path.length?requestAnimationFrame(tick):0
+   frame=moving()?requestAnimationFrame(tick):0
   }
   function locate(e){
    const b=canvas.getBoundingClientRect()
@@ -1027,7 +1067,7 @@ const HexField=(()=>{
     }
    },
    change:loadMap,
-   close(){roster.clear();selected=duel=null;sheet=null;hero=null;pack=null;mods=null;preview=[];target=null;player=null;fingers.clear();cancelAnimationFrame(frame);path=[];drag=null;c.clearRect(0,0,w,h)},
+   close(){roster.clear();selected=duel=null;sheet=null;hero=null;pack=null;mods=null;preview=[];target=null;player=null;fingers.clear();cancelAnimationFrame(frame);path=[];enemySteps.length=0;drag=null;c.clearRect(0,0,w,h)},
    scale(d){if(!d)zoom=0;else adjust(size*(d>0?1.3:1/1.3));draw(performance.now())},
    center(){focus=true;zoom=1;draw(performance.now())},
    move(i){const [a,b]=dirs[i];go(area.board.get(key(place.q+a,place.r+b)))}

@@ -104,6 +104,22 @@ async function run(){
    const img=document.getElementById('art-'+id)
    return img.naturalWidth>0&&img.src.startsWith('data:image/webp')
   }),null,{timeout:5000})
+  await resize(page,portrait)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.click('#crFight')
+  await page.evaluate(()=>{
+   const rolls=[.98,.01]
+   Math.random=()=>rolls.shift()??.01
+  })
+  await page.getByText(/^Страж · КД/).click()
+  await page.click('#crEnd')
+  assert.match(await page.textContent('#crScene'),/Перемещение/)
+  assert(await page.isDisabled('#crEnd')&&await page.isDisabled('#crMaps'))
+  await page.waitForFunction(()=>!document.getElementById('crEnd').disabled)
+  assert.match(await page.textContent('#crScene'),/Раунд 2.*цель 5 фт/)
+  await page.click('#crFight')
+  await page.getByText('Вернуться на карту',{exact:true}).click()
+  await page.emulateMedia({reducedMotion:'reduce'})
   await page.click('#crMaps')
   assert(await page.isChecked('#crGrid'))
   await page.uncheck('#crGrid')
