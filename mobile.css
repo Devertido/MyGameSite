@@ -93,7 +93,7 @@ body dialog[id][open]{
 /* A side rail leaves the full safe height for the board when the phone rotates. */
 @media(orientation:landscape) and (max-height:500px) and (max-width:1024px){
  #crypt:not([hidden]):has(#crWorld:not([hidden])){
-  display:grid;grid-template-columns:minmax(0,1fr) clamp(216px,29vw,260px);
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(268px,32vw,296px);
   grid-template-rows:auto auto auto minmax(0,1fr) auto;
  }
  #crWorld:not([hidden]){display:contents}
@@ -237,7 +237,11 @@ body dialog[id][open]{
  #crypt #crZoom:has(#crGuide:not([hidden])) button{min-width:0}
 }
 
-#crypt #crPack{display:flex;align-items:center;justify-content:center;gap:7px;min-width:44px;padding:6px 10px;margin-left:auto;position:relative}
+#crypt #crSound{display:grid;place-items:center;width:44px;flex:none;padding:0;margin-left:auto;color:#99f0d6}
+#crypt #crSound[aria-pressed=false]{color:#becadb;background:#162238}
+#crSound[aria-pressed=true] .crSilent,#crSound[aria-pressed=false] .crWaves{display:none}
+#crypt #crCoins{margin-left:0}
+#crypt #crPack{display:flex;align-items:center;justify-content:center;gap:7px;min-width:44px;padding:6px 10px;position:relative}
 #crypt #crPack:not([hidden])+#crMaps{margin-left:0}
 #crypt #crPackIcon{width:26px;height:26px;background:none;border-radius:0}
 #crypt #crPack.lit{border-color:#f5ba5a;background:radial-gradient(circle at 40% 20%,#775133,#362a2d)}
@@ -275,7 +279,7 @@ body dialog[id][open]{
  #crypt .crIcon canvas{width:28px;height:28px}
  #crypt #crInfo button.crItem:not(:disabled) span{padding:8px 6px}
 }
-@media(max-width:392px){
+@media(max-width:460px){
  #crypt .crTop:has(#crPack:not([hidden])) #crHome span{display:none}
  #crypt .crTop:has(#crPack:not([hidden])) #crHome{width:44px;font-size:20px}
 }

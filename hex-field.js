@@ -277,7 +277,7 @@ const HexField=(()=>{
   for(const index of [...atlas.keys(),runIndex])localStorage.removeItem(mapKey(id,index))
   localStorage.removeItem('ritm-scene-'+id)
  }
- function view(canvas,info,won=()=>false,markers=()=>{}){
+ function view(canvas,info,won=()=>false,markers=()=>{},sounds){
   const c=canvas.getContext('2d'),avatar=document.createElement('canvas')
   avatar.width=avatar.height=36
   let hero,store,place=start,seen=0,zoom=1,cx=0,cy=0,w=0,h=0,size=0,focus=true
@@ -292,7 +292,8 @@ const HexField=(()=>{
     hp:fight.form||fight.hp,max:fight.form?fight.formMax:fight.max,enemyHP:fight.enemyHP}
   }
   function trackEnemy(fight,to,fromSeen,toSeen){
-   if(reduced.matches||!fromSeen&&!toSeen)return
+   if(!fromSeen&&!toSeen)return
+   if(reduced.matches){sounds?.step(true);return}
    sequence.push({...capture(fight),from:fight.enemy,to,fromSeen,toSeen,duration:155})
   }
   function showNumber(fx,time){
@@ -305,6 +306,7 @@ const HexField=(()=>{
    if(!w||!h)return
    const fx=CombatFX.plan({...event,from,to},distance(from,to))
    if(reduced.matches){
+    sounds?.instant(fx)
     showNumber(fx,performance.now())
     if(!frame&&labels.length)frame=requestAnimationFrame(tick)
     return
@@ -569,6 +571,7 @@ const HexField=(()=>{
   }
   const combatView={onEnemyStep:trackEnemy,onEffect:trackHit,ammoStore:ammunition}
   function resetMotion(){
+   sounds?.stop()
    cancelAnimationFrame(frame);frame=0
    sequence.length=labels.length=0;finalMessage=undefined
   }
@@ -1015,6 +1018,7 @@ const HexField=(()=>{
   function arrive(){
    if(duel){
     place=path.shift()
+    sounds?.step()
     if(duel.encounter)stepOnMap()
     startStep()
     return
@@ -1025,6 +1029,7 @@ const HexField=(()=>{
     path=[];selectFoe(foe);return
    }
    place=path.shift()
+   sounds?.step()
    stepOnMap()
    exitPrompt=place===area.exit
    const near=!exitPrompt&&visibleFoes().find(e=>distance(place,e.tile)===1&&distance(previous,e.tile)>1)
@@ -1039,11 +1044,17 @@ const HexField=(()=>{
    while(labels.length&&time-labels[0].time>=900)labels.shift()
    const cue=sequence[0]
    if(cue){
+    if(cue.fx&&!cue.started){
+     cue.started=true
+     sounds?.launch(cue.fx)
+    }
     if(cue.fx&&!cue.landed&&time-begin>=cue.fx.impact){
      cue.landed=true
+     sounds?.impact(cue.fx)
      showNumber(cue.fx,time)
     }
     if(time-begin>=cue.duration){
+     if(!cue.fx)sounds?.step(true)
      sequence.shift();begin=time
      if(!sequence.length||cue.fx||sequence[0].fx)note(path.length?'В пути…':finalMessage)
     }

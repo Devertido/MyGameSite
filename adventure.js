@@ -3,6 +3,7 @@ const adventure=(()=>{
  const traits=['Черта характера','Вторая черта','Идеал','Привязанность','Слабость']
  const R=Realm,page=$('crPage'),scroll=$('crScroll'),status=$('crStatus')
  const visible=()=>!$('crypt').hidden&&!document.body.classList.contains('locked')&&!document.hidden
+ const sounds=GameAudio.create($('crypt'),$('crSound'),visible)
  let battle=null
  const field=HexField.view($('crMap'),(n,area,known,message,action,fight,moving,trainingWeapon,cue)=>{
   battle=fight
@@ -56,7 +57,7 @@ const adventure=(()=>{
   $('crLevelUp').hidden=!fight.awarded
   $('crLeave').hidden=!done||!!victoryOnMap
   if(done&&fight.result==='Победа'&&!fight.key)void victory(fight)
- },winId=>!!valueOfField(Levels.prefix(active.progress.id,'win')+winId),placeSigns)
+ },winId=>!!valueOfField(Levels.prefix(active.progress.id,'win')+winId),placeSigns,sounds)
  function tactics(p,b,dialog,tab){
   const flags=el(p,'div','','crTurn')
   for(const [label,spent] of [['Действие',b.used],['Бонус',b.bonus],['Реакция',b.reaction]]){
@@ -942,6 +943,7 @@ const adventure=(()=>{
  const root=document.documentElement
  let ownsFullscreen=false
  function exitScreen(){
+  sounds.pause()
   reset()
   if(!ownsFullscreen)return
   ownsFullscreen=false
@@ -954,6 +956,7 @@ const adventure=(()=>{
  $('crHome').onclick=home
  $('mainNav').addEventListener('click',event=>{
   if($('crypt').hidden){exitScreen();return}
+  sounds.unlock()
   $('crypt').scrollTop=0
   refresh()
   $('crHome').focus({preventScroll:true})

@@ -69,6 +69,12 @@ async function run(){
   await page.fill('#crName','Щ'.repeat(32))
   await page.getByRole('button',{name:'Создать и войти'}).click()
   await page.waitForSelector('#crMap')
+  const sound=page.getByRole('button',{name:'Звук в игре'})
+  assert.equal(await sound.getAttribute('aria-pressed'),'true')
+  await sound.tap()
+  assert.equal(await sound.getAttribute('aria-pressed'),'false')
+  await sound.tap()
+  assert.equal(await sound.getAttribute('aria-pressed'),'true')
   await page.click('#crPack')
   assert(await page.isDisabled('#crPotion'))
   for(const screen of screens){
