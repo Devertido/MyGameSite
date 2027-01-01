@@ -8,7 +8,7 @@ const Duel=(()=>{
   return {...base,name:types[i],type:i,cr:[.25,.5,1,2,3,4][Math.min(5,Math.floor((level-1)/4))],undead:i===3,caster:i===2,beast:i===4,elemental:i===5,humanoid:i<=2,
    saves:i===2?[0,2,1,3,2,1]:i===1?[1,2,1,0,1,0]:[2,1,2,0,i===3?-1:1,0]}
  }
- function start(hero,sheet,board,type=0,roll=n=>1+Math.floor(Math.random()*n),paired=false,encounter=null){
+ function start(hero,sheet,board,type=0,roll=n=>1+Math.floor(Math.random()*n),paired=false,encounter=null,meal=0){
   const l=sheet.level||1,p=sheet.proficiency||2,j=hero.job,k=hero.sub??0,m=sheet.mods
   const enemy=opponent(l,type),melee=()=>feet()===5
   const dcIndex=[0,4,3,4,0,5,4,4,5,1,5,5,3][j]
@@ -506,6 +506,7 @@ const Duel=(()=>{
    const [label,...parts]=text.split(' · ')
    if(!notes.some(n=>n.label===label)&&parts.length)passive(label,parts.join(' · '))
   }
+  if(meal){temp(meal);log('Ужин в таверне · +'+meal+' временных ОЗ')}
   const init=fire('initiative',{bonus:m[1]})
   const initiative=d20(init.adv,false)+init.bonus,other=roll(20)+(s.archer?2:1)
   s.first=initiative>=other

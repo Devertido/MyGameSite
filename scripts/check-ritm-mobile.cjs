@@ -25,7 +25,7 @@ async function check(page,[w,h,top=0,side=0,bottom=0]){
  const controls=await page.locator('.crTop button:visible,#crWorld button:visible,#crHint,#crScene,#crMap').evaluateAll(items=>
   items.map(el=>{
    const {left,top,right,bottom,width,height}=el.getBoundingClientRect()
-   return {id:el.id,left,top,right,bottom,width,height,button:el.tagName==='BUTTON',
+   return {id:el.id||el.dataset.place,left,top,right,bottom,width,height,button:el.tagName==='BUTTON',
     clipped:el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1}
   }))
  for(const box of controls){
@@ -91,7 +91,7 @@ async function run(){
    await resize(page,screen)
    await check(page,screen)
   }
-  await page.waitForFunction(()=>['court','forest','bridge','floors'].every(id=>{
+  await page.waitForFunction(()=>['court','forest','bridge','floors','town','villagers'].every(id=>{
    const img=document.getElementById('art-'+id)
    return img.naturalWidth>0&&img.src.startsWith('data:image/webp')
   }),null,{timeout:5000})
@@ -114,6 +114,27 @@ async function run(){
    await resize(page,screen)
    await check(page,screen)
   }
+  await page.click('#crMaps')
+  await page.locator('.crPlace').filter({hasText:'Тихая Пристань'}).click()
+  for(const screen of screens){
+   await resize(page,screen)
+   await check(page,screen)
+   assert.equal(await page.locator('#crTownPins button:visible').count(),3)
+  }
+  await resize(page,portrait)
+  await page.click('[data-place=board]')
+  await page.click('[data-action=take][data-job=delivery]')
+  await page.click('#crSheet>button')
+  await page.click('[data-place=shop]')
+  await page.click('[data-action=pickup]')
+  await page.click('#crSheet>button')
+  await page.click('[data-place=inn]')
+  await page.click('[data-action=deliver]')
+  await page.click('#crSheet>button')
+  await page.click('#crFight')
+  await page.click('[data-action=claim][data-job=delivery]')
+  assert.match(await page.innerText('.crPurse'),/Серебро 23/)
+  await page.click('#crSheet>button')
   await page.click('#crHome')
   assert(await page.isVisible('#home'))
   assert.deepEqual(errors,[])

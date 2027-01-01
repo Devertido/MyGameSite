@@ -6,12 +6,13 @@ const adventure=(()=>{
  let battle=null
  const field=HexField.view($('crMap'),(n,area,known,message,action,fight,moving,trainingWeapon)=>{
   battle=fight
+  pins.hidden=!area.town||moving
   $('crPack').disabled=moving||!!fight?.saving
   $('crPack').classList.toggle('lit',field.inventory().lit)
   $('crScene').textContent=fight?'Раунд '+fight.round+' · '+(fight.result||'Ход '+fight.left+'/'+fight.speed+' фт'+(fight.canSee()?' · цель '+fight.feet()+' фт':' · нет обзора')):
    area.name+(area.tint===3||area.art?' · 5 фт за клетку':' · '+Math.floor(100*known/area.board.size)+'%')
   $('crCount').hidden=area.tint===3||!!fight
-  $('crCount').textContent='◆ '+n+' / 3'
+  $('crCount').textContent=area.town?field.inventory().town.silver+' сер.':'◆ '+n+' / 3'
   $('crHint').textContent=fight?.awardText||message
   $('crHint').scrollTop=0
   $('crActions').hidden=!action
@@ -22,7 +23,7 @@ const adventure=(()=>{
   $('crConfirm').disabled=action==='Вне досягаемости'||action==='Не хватает хода'
   $('crSwitch').hidden=!trainingWeapon
   $('crSwitch').textContent=trainingWeapon?.ranged?'В ближний':'В дальний'
-  $('crFight').textContent=fight?'Тактика':area.tint===3?'⚔ Бой':'Враги'
+  $('crFight').textContent=fight?'Тактика':area.town?'Места':area.tint===3?'⚔ Бой':'Враги'
   $('crFight').disabled=moving
   $('crMaps').textContent=fight?'Журнал':'Карты'
   $('crFighting').hidden=!fight||!!action
@@ -43,7 +44,7 @@ const adventure=(()=>{
   $('crLevelUp').hidden=!fight.awarded
   $('crLeave').hidden=!done||!!victoryOnMap
   if(fight.result==='Победа'&&!fight.key)void victory(fight)
- },winId=>!!valueOfField(Levels.prefix(active.progress.id,'win')+winId))
+ },winId=>!!valueOfField(Levels.prefix(active.progress.id,'win')+winId),placeSigns)
  function tactics(p,b,dialog){
   const flags=el(p,'div','','crTurn')
   for(const [label,spent] of [['Действие',b.used],['Бонус',b.bonus],['Реакция',b.reaction]]){
@@ -180,7 +181,103 @@ const adventure=(()=>{
   el(p,'p','Это адаптация для дуэли. Доступен набор боевых заклинаний, эффекты по области применяются к одной цели. Спарринг длится до 0 ОЗ. При выходе из приключения бой сбрасывается. Здоровье, позиция и прогресс на обычной карте сохраняются.')
   dialog.showModal();dialog.scrollTop=0
  }
- $('crFight').onclick=()=>fightMenu()
+ const pins=$('crTownPins')
+ const destinations={shop:['Торговец',325,223],inn:['Таверна',1170,217],board:['Задания',685,850]}
+ function placeSigns(left,top,size,w,h){
+  for(const pin of pins.children){
+   const [,px,py]=destinations[pin.dataset.place]
+   const x=left+(px-768)*size/36,y=top+(py-496)*size/36
+   pin.hidden=x< -20||x>w+20||y<0||y>h+28
+   const half=w<420?57:65
+   pin.style.left=Math.max(half,Math.min(w-half,x))+'px'
+   pin.style.top=Math.max(52,Math.min(h-6,y+(pin.dataset.place==='board'?50:0)))+'px'
+  }
+ }
+ for(const pin of pins.children)pin.onclick=()=>village(pin.dataset.place)
+ function journal(parent,town,act){
+  for(const job of Settlement.jobs){
+   const n=town.progress[job.id],done=n===-1,ready=n===job.goal
+   if(!act&&(n===undefined||done))continue
+   const entry=el(parent,'div','','crContract'+(ready?' ready':''))
+   const head=el(entry,'div','','crJobTitle')
+   el(head,'b',job.name)
+   el(head,'span',done?'Получено':n===undefined?'+'+job.pay+' сер.':n+' / '+job.goal)
+   if(!done||job.repeat)el(entry,'p',n===undefined||done?job.description:Settlement.hint(job,n))
+   if(!act)continue
+   if(ready)act(entry,'Забрать '+job.pay+' сер.','claim',job.id)
+   else if(n===undefined||done&&job.repeat)act(entry,done?'Взять снова · +'+job.pay+' сер.':'Взять задание','take',job.id)
+   else if(!done)el(entry,'small','В работе · награда '+job.pay+' сер.')
+  }
+ }
+ function village(tab='board',notice=''){
+  if(!active||battle||field.scene!==HexField.town.tint||!visible())return
+  const dialog=$('crSheet'),root=$('crInfo')
+  const bag=field.inventory(),t=bag.town,cost=Settlement.prices
+  const scroll=notice?dialog.scrollTop:0
+  root.replaceChildren()
+  const p=el(root,'div','','crVillage')
+  el(p,'h2',HexField.town.name)
+  el(p,'p',active.name+' · Серебро '+t.silver+' · Зелья '+bag.potions,'crPurse')
+  const tabs=el(p,'div','','crVillageTabs')
+  for(const [id,[title]] of Object.entries(destinations)){
+   const b=button(tabs,title,()=>village(id),tab===id)
+   b.setAttribute('aria-pressed',String(tab===id))
+  }
+  if(notice)el(p,'div',notice,'crReceipt').setAttribute('role','status')
+  function act(parent,label,action,id='',disabled=false){
+   const control=button(parent,label,()=>{
+    if(!control.isConnected||!visible())return
+    const result=field.trade(action,id)
+    if(result)village(tab,result)
+   },action!=='sell')
+   control.dataset.action=action
+   if(id)control.dataset.job=id
+   control.disabled=!!disabled
+   return control
+  }
+  function person(name,line){
+   const card=el(p,'div','','crKeeper')
+   const frame=el(card,'div','','crPortrait')
+   const portrait=el(frame,'img')
+   portrait.alt='';portrait.src=$('art-villagers').src
+   if(tab==='inn')portrait.className='inn'
+   const body=el(card,'div')
+   el(body,'b',name);el(body,'p',line)
+  }
+  if(tab==='board'){
+   el(p,'h3','Доска заданий')
+   journal(p,t,act)
+  }else if(tab==='shop'){
+   person('Фарид · торговец',t.progress.delivery===0?'Пряности для Миры уже собраны. Успеешь отнести к ужину?':'Зелья беру и продаю. А с фонарём дальше видно в темноте.')
+   if(t.progress.delivery===0)act(p,'Забрать пряности','pickup')
+   const wares=el(p,'div','','crContract')
+   el(wares,'b','Лечебное зелье')
+   el(wares,'p','Восстанавливает 2к4 + 2 ОЗ в бою.')
+   const controls=el(wares,'div','','crTrade')
+   act(controls,'Купить · '+cost.buy+' сер.','buy','',t.silver<cost.buy)
+   act(controls,'Продать · '+cost.sell+' сер.','sell','',!bag.potions)
+   const lamp=el(p,'div','','crContract')
+   el(lamp,'b','Шахтёрский фонарь')
+   el(lamp,'p','Заменяет факел. Освещает до 50 футов вместо 40.')
+   if(t.lantern)el(lamp,'small','Уже в рюкзаке')
+   else act(lamp,'Купить · '+cost.lantern+' сер.','lantern','',t.silver<cost.lantern)
+  }else{
+   person('Мира · хозяйка таверны',t.progress.delivery===1?'Пахнет корицей и гвоздикой! Это от Фарида?':'Запечённая рыба, травы и горячий хлеб. С дороги самое то!')
+   if(t.progress.delivery===1)act(p,'Передать пряности','deliver')
+   const meal=el(p,'div','','crContract')
+   el(meal,'b','Ужин у очага')
+   el(meal,'p','Даёт 5 временных ОЗ в начале следующего боя. Они примут урон первыми.')
+   if(t.meal)el(meal,'small','Вы сыты · бонус готов')
+   else act(meal,'Поужинать · '+cost.meal+' сер.','meal','',t.silver<cost.meal)
+   el(p,'h3','Слухи у камина')
+   el(p,'p','За обратную дорогу из Блуждающих залов платят каждый раз. Только не забудьте сначала взять заказ на доске.')
+  }
+  el(p,'p','Серебро и задания хранятся у героя на этом устройстве. Монеты «Ритма» остаются в кошельке привычек.','crLocal')
+  if(!dialog.open)dialog.showModal()
+  dialog.scrollTop=scroll
+  if(notice&&scroll>0)p.querySelector('.crReceipt').scrollIntoView({block:'nearest'})
+ }
+ $('crFight').onclick=()=>field.scene===HexField.town.tint?village():fightMenu()
  $('crMelee').onclick=()=>field.play('melee')
  $('crRanged').onclick=()=>field.play('ranged')
  $('crEnd').onclick=()=>battle?.result==='Победа'&&!battle.awarded?victory(battle):field.play(battle?.result?'retry':'end')
@@ -366,7 +463,7 @@ const adventure=(()=>{
   }
   $('crLevelUp').hidden=false
   fight.awarded=true
-  const gained=field.award(fight)
+  const gained=field.award(fight,!previous)
   updateActive()
   const notice=(gained?'Зелье +'+gained+' · ':'')+(previous?'Опыт уже получен':'+'+fight.reward+' XP')+' · '+(active.level>fight.level?'Новый уровень '+active.level+'! Откройте «Развитие».':'Всего '+active.progress.total+' XP')
   fight.awardText=notice
@@ -388,7 +485,9 @@ const adventure=(()=>{
   const p=el(root,'div','','crInventory')
   const bag=field.inventory(),sheet=R.sheet(active,scores)
   el(p,'h2','Инвентарь')
-  el(p,'p',active.name+' · '+(battle?.hp??sheet.hp)+'/'+(battle?.max??sheet.hp)+' ОЗ','crOwner')
+  el(p,'p',active.name+' · '+(battle?.hp??sheet.hp)+'/'+(battle?.max??sheet.hp)+' ОЗ · '+bag.town.silver+' сер.','crOwner')
+  if(bag.town.meal)el(p,'p','Ужин в таверне · +5 временных ОЗ в следующем бою','crReceipt')
+  if(battle?.temp)el(p,'p','Временные ОЗ · '+battle.temp,'crReceipt')
   function item(icon,name,desc,use){
    const control=use?button(p,'',()=>{
     dialog.close()
@@ -403,7 +502,7 @@ const adventure=(()=>{
    el(body,'b',name);el(body,'small',desc)
    return control
   }
-  const torch=item('torch','Факел',bag.lit?'Горит · свет до 40 фт':'Погашен · без расхода топлива',field.toggleTorch)
+  const torch=item('torch',bag.town.lantern?'Фонарь':'Факел',bag.lit?'Горит · свет до '+(bag.town.lantern?50:40)+' фт':'Погашен · без расхода топлива',field.toggleTorch)
   torch.id='crTorch'
   torch.disabled=!!battle?.result
   torch.classList.toggle('lit',bag.lit)
@@ -418,6 +517,10 @@ const adventure=(()=>{
    const crystals=item('shard','Кристаллы карты','Каждый новый кристалл даёт зелье'+(battle?.encounter?' после победы.':'.'))
    el(crystals,'span',count+' / 3')
   }
+  if(Object.values(bag.town.progress).some(n=>n>=0)){
+   el(p,'h3','Задания')
+   journal(p,bag.town)
+  }
   el(p,'h3','Боевой набор')
   for(const mode of ['melee','ranged']){
    const w=battle?battle.equipment(mode):Yard.weapon(active,sheet.mods,5,mode)
@@ -426,7 +529,7 @@ const adventure=(()=>{
   const gear=el(p,'details')
   el(gear,'summary','Снаряжение класса')
   el(gear,'p',R.classes[active.job].gear)
-  el(p,'p','Запас зелий и состояние факела сохраняются для этого героя на устройстве.','crLocal')
+  el(p,'p','Инвентарь, серебро и задания сохраняются для этого героя на устройстве.','crLocal')
   dialog.showModal();dialog.scrollTop=0
  }
  drawItem($('crPackIcon'),'bag')
@@ -778,7 +881,7 @@ const adventure=(()=>{
   el(fresh,'small','Выход по золотой лестнице')
   if(run)el(p,'p','Кнопка «К выходу» подскажет путь. Чтобы прервать поход и вернуться позже, выберите другую карту.','crNote36')
   const descriptions=['Древнее святилище','15 залов · каменные галереи','25 залов · ледяные переходы','Тренировка · 5 манекенов']
-  for(const area of [...HexField.outdoors,...HexField.maps]){
+  for(const area of [HexField.town,...HexField.outdoors,...HexField.maps]){
    const i=area.tint
    const current=field.scene===i
    const b=button(p,'',()=>{
@@ -794,10 +897,10 @@ const adventure=(()=>{
    const total=HexField.homes(area).length
    const enemies=HexField.spawn(area,area.start,id=>!!valueOfField(Levels.prefix(active.progress.id,'win')+id))
    const count=enemies.size?'Враги · '+enemies.size+' из '+total:'Все враги побеждены'
-   el(label,'small',(area.art?area.count+' клеток':descriptions[i])+(total?' · '+count:''))
+   el(label,'small',area.town?'Поселение · Торговец, таверна и задания':(area.art?area.count+' клеток':descriptions[i])+(total?' · '+count:''))
   }
   el(p,'p','Сетка отмечает доступную для движения местность. Выберите клетку и подтвердите путь. Для боя коснитесь противника и нажмите «Вступить в бой». Побеждённые враги исчезают для этого героя. Во дворе нажмите на манекен для атаки. Перетаскивайте карту и меняйте масштаб двумя пальцами или колесом мыши.')
-  el(p,'p','В подземельях затемнённые места уже разведаны. Стены закрывают обзор. Факел из рюкзака освещает до 8 клеток. '+(R.vision(active)?'Тёмное зрение действует на '+R.vision(active)+' клеток.':'Вы видите на 5 клеток и дальше в свете факелов.'))
+  el(p,'p','В подземельях затемнённые места уже разведаны. Стены закрывают обзор. Факел освещает до 8 клеток, фонарь — до 10. '+(R.vision(active)?'Тёмное зрение действует на '+R.vision(active)+' клеток.':'Вы видите на 5 клеток и дальше в свете факелов.'))
   el(p,'p','Разведка и положение каждого героя сохраняются на этом устройстве отдельно для каждой карты.')
   $('crSheet').showModal();$('crSheet').scrollTop=0
  }

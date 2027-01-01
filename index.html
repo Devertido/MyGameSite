@@ -121,6 +121,7 @@ header{position:relative;padding-top:12px}
 <h2>Достижения и награды <small id="trophies"></small></h2>
 <p>Одна отметка приносит 10 очков опыта (XP). Каждые 100 XP дают уровень. Учитываются все сохранённые отметки. При отмене отметки или удалении привычки прогресс пересчитывается.</p>
 <p>В «Приключениях» действуют уровни D&D 5e от 1 до 20. Все герои получают опыт за сохранённые привычки. Победа в поединке даёт дополнительные XP только этому герою. На карточке героя нажмите «Развитие», чтобы изучить доступные умения и распределить очки. Правила адаптированы для дуэлей по 5-й редакции 2014 года. Используется подборка заклинаний. Умения для исследования и часть групповых эффектов остаются в листе для справки.</p>
+<p>В меню «Карты» откройте «Тихую Пристань». Нажмите на вывеску или «Места». На доске берите задания и забирайте награду. В рюкзаке можно посмотреть прогресс. У торговца есть зелья и фонарь, а ужин в таверне даёт 5 временных ОЗ на следующий бой. Каждый герой начинает с 15 серебряными. Этот запас и задания сохраняются на устройстве отдельно от монет за привычки.</p>
 <p>На «Солнечной поляне» и «Каменном мосту» сетка показывает, где можно ходить. Одна клетка — 5 футов. Реку можно пересечь только по мосту. В меню «Карты» можно скрыть сетку. Выберите клетку и подтвердите движение, чтобы пройти по подсвеченному пути.</p>
 <p>В меню «Карты» выберите «Новое подземелье». В каждом походе вас ждут 9–14 залов. Кнопка «К выходу» показывает часть пути по разведанным клеткам. Подтвердите движение, чтобы пройти этот участок. Встаньте на золотую лестницу и нажмите «Выйти во двор», чтобы завершить поход. Собирать все кристаллы необязательно. Для каждого героя на этом устройстве сохраняется один незавершённый поход, даже при смене карты.</p>
 <p>Нажмите на рюкзак вверху карты, чтобы открыть инвентарь. Зажжённый факел движется вместе с героем. Яркий свет достигает 20 футов, слабый — 40. Стены не пропускают свет. У каждого героя на старте два лечебных зелья. В бою зелье восстанавливает 2к4 + 2 ОЗ и расходует действие. Новый кристалл добавляет одно зелье, а найденный во время боя приносит зелье после победы. Инвентарь хранится на этом устройстве.</p>
@@ -309,7 +310,14 @@ header{position:relative;padding-top:12px}
 <div id="crScroll"><div id="crPage"></div></div>
 <div id="crWorld" hidden>
 <div class="crRow"><button id="crDetails"></button><strong id="crCount"></strong><button id="crSwitch" hidden></button><button id="crFight">⚔ Бой</button></div>
-<div id="crScene"></div><canvas id="crMap" aria-label="Игровая карта. Нажмите на клетку для перемещения"></canvas>
+<div id="crScene"></div>
+<div id="crStage">
+<canvas id="crMap" aria-label="Игровая карта. Нажмите на клетку для перемещения"></canvas>
+<div id="crTownPins" hidden>
+<button data-place="shop"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11v10h18V11M2 8l2-5h16l2 5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0ZM8 4 7 8m5-4v4m4-4 1 4M9 21v-6h6v6"/></svg>Торговец</button>
+<button data-place="inn"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8v12h12V8m1 1h2a3 3 0 0 1 3 3v1a4 4 0 0 1-4 4h-2M8 11v6m4-6v6M5 8a2.5 2.5 0 1 1 .6-5A4 4 0 0 1 12 3a3 3 0 1 1 3 5Z"/></svg>Таверна</button>
+<button data-place="board"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h13c4 0 4 5 3 5h-4M5 3a2 2 0 0 0-2 2v12h11v2a2 2 0 0 0 4 0V5a2 2 0 0 1 2-2M3 17a4 4 0 0 0 4 4h9M7 8h7m-7 4h5"/></svg>Задания</button>
+</div></div>
 <div id="crHint" role="status"></div>
 <div hidden class="crRow crTools" id="crActions"><button id="crConfirm" class="crGold">Идти</button><button id="crCancel">Отмена</button></div>
 <div hidden class="crRow crTools" id="crFighting"><button id="crMelee">Ближний</button><button id="crRanged">Дальний</button><button id="crLeave" hidden>На карту</button><button id="crLevelUp" hidden>Развитие</button><button id="crEnd" class="crGold">Конец хода</button></div>
@@ -896,12 +904,15 @@ setInterval(()=>{const d=day(new Date());if(+d!==+today){if(year===today.getFull
 <script src="./class-combat.js"></script>
 <script src="./path-combat.js"></script>
 <div hidden aria-hidden="true">
+<img id="art-villagers" alt="" src="./battlefields/villagers.webp">
+<img id="art-town" alt="" src="./battlefields/town.webp">
 <img id="art-forest" alt="" src="./battlefields/forest.webp">
 <img id="art-bridge" alt="" src="./battlefields/bridge.webp">
 <img id="art-court" alt="" src="./battlefields/court.webp">
 <img id="art-floors" alt="" src="./battlefields/floors.webp">
 </div>
 <script src="./battle-art.js"></script>
+<script src="./settlement.js"></script>
 <script src="./hex-field.js"></script>
 <script src="./crypt-art.js"></script>
 <script src="./adventure.js"></script>

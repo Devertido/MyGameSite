@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 const source=name=>readFileSync(new URL('../'+name+'.js',import.meta.url),'utf8')
-const {Realm:R,HexField:F,Yard:Y,Levels:L,Duel}=vm.runInNewContext(source('talents')+'\n'+source('levels')+'\n'+source('yard')+'\n'+source('duel')+'\n'+source('class-combat')+'\n'+source('path-combat')+'\n'+source('heroes')+'\n'+source('hex-field')+'\n;({Realm,HexField,Yard,Levels,Duel})')
+const {Realm:R,HexField:F,Yard:Y,Levels:L,Duel}=vm.runInNewContext(source('talents')+'\n'+source('levels')+'\n'+source('yard')+'\n'+source('duel')+'\n'+source('class-combat')+'\n'+source('path-combat')+'\n'+source('heroes')+'\n'+source('settlement')+'\n'+source('hex-field')+'\n;({Realm,HexField,Yard,Levels,Duel})')
 test('all starter combinations are legal and distinct',()=>{
  for(const job of R.classes.keys())for(const race of R.races.keys())for(const bg of R.backgrounds.keys()){
   const h={...R.preset(job,race),bg,name:'Искра'}
@@ -391,7 +391,7 @@ test('a saved seed restores the layout, lighting, enemies and victory keys',()=>
 })
 function testField(records){
  const localStorage={getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v),removeItem:k=>records.delete(k)}
- return vm.runInNewContext(source('hex-field')+'\n;HexField',{
+ return vm.runInNewContext(source('settlement')+'\n'+source('hex-field')+'\n;HexField',{
   Yard:Y,Realm:R,Duel,localStorage,performance,crypto:{getRandomValues:arr=>arr.fill(0)},
   matchMedia:()=>({matches:true}),cancelAnimationFrame(){},drawPawn(){},
   document:{createElement:()=>({})},ResizeObserver:class{observe(){}}
@@ -407,6 +407,8 @@ test('guided movement needs confirmation, restores after a reload and exits only
  view.newDungeon()
  const other=records.get('ritm-map-B:4')
  open('A')
+ view.change(field.town.tint)
+ view.trade('take','escape')
  view.newDungeon()
  const first=records.get('ritm-map-A:4')
  assert.equal(JSON.parse(first)[3],0)
@@ -438,6 +440,13 @@ test('guided movement needs confirmation, restores after a reload and exits only
  view.confirm()
  assert.equal(view.scene,3)
  assert.equal(view.savedRun(),null)
+ assert.equal(view.inventory().town.progress.escape,1)
+ view.change(field.town.tint)
+ view.trade('claim','escape')
+ view.trade('claim','escape')
+ assert.equal(view.inventory().town.silver,33)
+ view.trade('take','escape')
+ assert.equal(view.inventory().town.progress.escape,0)
  assert.equal(records.get('ritm-map-B:4'),other)
  field.forget('B')
  assert(!records.has('ritm-map-B:4'))
@@ -453,6 +462,7 @@ test('a carried torch reaches 40 feet from the current hex, respects walls and n
  assert(!F.sight(board,cell(0),0).has(cell(6)))
  assert(F.sight(board,cell(0),0,true).has(cell(8)))
  assert(!F.sight(board,cell(0),0,true).has(cell(9)))
+ assert(F.sight(board,cell(0),0,'lantern').has(cell(10)))
  assert(F.sight(board,cell(1),0,true).has(cell(9)))
  assert(F.sight(board,cell(0),12,true).has(cell(10)))
  cell(5).wall=true
@@ -587,4 +597,105 @@ test('outdoor positions and grid preference survive switching maps and opening t
  assert.equal(JSON.parse(records.get('ritm-map-A:5'))[0],'1,0')
  field.forget('A')
  assert(!records.has('ritm-map-A:5')&&!records.has('ritm-map-A:6'))
+})
+test('the peaceful village is connected, with a separate wallet and journal per hero',()=>{
+ const records=new Map([['ritm-pack-A',JSON.stringify({potions:4,lit:true})]])
+ const field=testField(records),town=field.town
+ assert.equal(field.spawn(town,town.start).size,0)
+ for(const cell of town.board.values()){
+  if(cell.wall||cell===town.start)continue
+  assert.equal(field.route(town.start,cell).at(-1),cell)
+ }
+ const hero={...R.preset(),method:'standard'}
+ let fight
+ const view=field.view({getContext:()=>({clearRect(){}})},(n,area,size,hint,next,b)=>{fight=b})
+ const open=id=>view.open(id,hero,R.sheet(hero))
+ const wallet=()=>view.inventory().town
+ open('A')
+ assert.equal(view.inventory().potions,4)
+ assert(view.inventory().lit)
+ assert.equal(view.trade('buy'),undefined)
+ view.change(town.tint)
+ assert.equal(view.inventory().crystals,null)
+ assert.equal(wallet().silver,15)
+ view.trade('lantern')
+ assert(!wallet().lantern)
+ view.trade('take','delivery')
+ view.trade('deliver')
+ assert.equal(wallet().progress.delivery,0)
+ view.trade('pickup')
+ view.close()
+ open('B')
+ assert.equal(wallet().progress.delivery,undefined)
+ open('A')
+ assert.equal(view.scene,town.tint)
+ assert.equal(wallet().progress.delivery,1)
+ view.trade('claim','delivery')
+ assert.equal(wallet().silver,15)
+ view.trade('deliver')
+ view.trade('claim','delivery')
+ view.trade('claim','delivery')
+ view.trade('take','delivery')
+ assert.equal(wallet().progress.delivery,-1)
+ assert.equal(wallet().silver,23)
+ view.trade('sell')
+ assert.equal(view.inventory().potions,3)
+ view.trade('lantern')
+ view.trade('buy')
+ assert(wallet().lantern)
+ assert.equal(wallet().silver,1)
+ assert.equal(view.inventory().potions,3)
+ open('B')
+ view.change(town.tint)
+ view.trade('buy')
+ assert.equal(view.inventory().potions,3)
+ view.trade('meal')
+ view.trade('meal')
+ assert.equal(wallet().silver,5)
+ view.change(3)
+ assert(wallet().meal)
+ view.startFight()
+ assert(fight.log.some(line=>line.includes('Ужин в таверне')))
+ assert(!wallet().meal)
+ view.play('retry')
+ assert(!fight.log.some(line=>line.includes('Ужин в таверне')))
+ open('A')
+ assert(wallet().lantern)
+ assert.equal(wallet().silver,1)
+ field.forget('A')
+ assert(!records.has('ritm-map-A:'+town.tint))
+})
+test('quest counters advance only for new crystals and newly rewarded encounters',()=>{
+ const records=new Map(),field=testField(records)
+ const hero={...R.preset(),method:'standard'}
+ let fight
+ const view=field.view({getContext:()=>({clearRect(){}})},(n,area,size,hint,next,b)=>{fight=b})
+ const log=()=>view.inventory().town.progress
+ view.open('A',hero,R.sheet(hero))
+ view.change(field.town.tint)
+ for(const id of ['gems','patrol'])view.trade('take',id)
+ view.change(0)
+ for(const dir of [1,2,2,2,2,2]){
+  view.move(dir)
+  view.confirm()
+ }
+ assert.equal(log().gems,1)
+ view.change(3)
+ view.startFight()
+ fight.awarded=true
+ view.award(fight)
+ assert.equal(log().patrol,0)
+ view.play('exit')
+ view.change(0)
+ assert.equal(log().gems,1)
+ for(const [i,expected] of [[0,0],[1,1],[2,2]]){
+  view.change(field.outdoors[0].tint)
+  view.choose(view.enemies()[0].tile)
+  view.confirm()
+  assert(fight.encounter)
+  fight.awarded=true
+  view.award(fight,i>0)
+  view.award(fight,i>0)
+  assert.equal(log().patrol,expected)
+ }
 })

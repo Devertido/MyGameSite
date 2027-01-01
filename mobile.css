@@ -278,3 +278,49 @@ body dialog[id][open]{
  #crypt #crInfo .crPlace canvas{width:52px;height:52px}
  #crypt #crInfo .crPlace small{font-size:13px}
 }
+/* The labels and painted square share the camera, including in landscape. */
+#crypt #crStage{flex:1;min-height:0;min-width:0;position:relative;overflow:hidden}
+#crypt #crStage #crMap{position:absolute;inset:0;width:100%;height:100%}
+@media(orientation:landscape) and (max-height:500px) and (max-width:1024px){
+ #crypt #crStage{grid-area:1/1/-1/2;height:100%;width:100%}
+}
+#crTownPins{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#crypt #crTownPins button{
+ --ink:#ffe0a0;position:absolute;transform:translate(-50%,-100%);pointer-events:auto;
+ display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
+ color:var(--ink);background:linear-gradient(#233450,#111b2b);padding:6px 10px;min-height:44px;
+ border:1px solid var(--ink);border-radius:12px;font-size:clamp(12px,3.15vw,15px);
+ box-shadow:0 3px 12px #0c122cb3,inset 0 0 0 3px #121c2e
+}
+#crypt #crTownPins button[data-place=shop]{--ink:#96f5d7}
+#crypt #crTownPins button[data-place=inn]{--ink:#ffbd91}
+#crypt #crTownPins button:hover{background:#304866}
+#crTownPins button:after{content:'';position:absolute;bottom:6px;width:8px;height:8px;transform:rotate(45deg);box-shadow:8px 8px var(--ink)}
+#crTownPins [data-place=board]:after{bottom:auto;top:6px;box-shadow:-8px -8px var(--ink)}
+#crTownPins svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7}
+#crypt #crInfo .crVillage h2{margin:0}
+#crypt #crInfo .crPurse{color:#ffda8e;margin:3px 0 14px}
+#crypt #crInfo .crVillageTabs,#crypt #crInfo .crTrade{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+#crypt #crInfo .crVillage button{font-size:14px;line-height:1.25;padding:8px 9px;min-width:0}
+#crypt #crInfo .crVillageTabs{margin:0 0 16px}
+#crypt #crInfo .crVillageTabs button{padding:6px 2px}
+#crypt #crInfo .crReceipt{margin:10px 0 14px;padding:10px 12px;border-radius:10px;background:#183f40;color:#b8f6df;font-size:14px}
+#crypt #crInfo .crKeeper{display:flex;align-items:center;gap:14px;margin:14px 0}
+#crypt .crPortrait{flex:none;width:clamp(74px,22vw,98px);aspect-ratio:1;overflow:hidden;border-radius:24% 24% 10% 10%;border:1px solid #ac8855}
+#crypt .crPortrait img{display:block;height:100%;width:200%;max-width:none}
+#crypt .crPortrait img.inn{transform:translateX(-50%)}
+#crypt #crInfo .crKeeper p{color:#e0d3b9;margin:4px 0 0}
+#crypt #crInfo .crKeeper b{color:#ffda8e}
+#crypt #crInfo .crContract{border:1px solid #394e67;border-radius:14px;margin:10px 0;padding:12px;background:linear-gradient(120deg,#213450,#192841)}
+#crypt #crInfo .crContract.ready{border-color:#72c3ad;background:linear-gradient(115deg,#1e4347,#152b3d)}
+#crypt #crInfo .crContract p{margin:5px 0 9px}
+#crypt #crInfo .crContract small{color:#92e7d4;font-size:14px}
+#crypt #crInfo .crJobTitle{display:flex;gap:6px;justify-content:space-between;align-items:baseline}
+#crypt #crInfo .crJobTitle span{font-size:14px;color:#ffda8e;white-space:nowrap}
+#crypt #crInfo .crVillage .crLocal{margin-top:18px}
+@media(max-width:375px){
+ #crypt #crInfo .crVillageTabs button{font-size:13px}
+ #crypt #crInfo .crTrade button{font-size:13px;padding:5px 2px}
+ #crypt #crInfo .crKeeper{gap:9px}
+ #crypt #crInfo .crKeeper p{font-size:14px}
+}

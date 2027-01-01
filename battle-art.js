@@ -3,7 +3,7 @@
 // used for hit tests, pathfinding or collision detection.
 const BattleArt=(()=>{
  const images={}
- for(const id of ['court','forest','bridge','floors'])images[id]=document.getElementById('art-'+id)
+ for(const id of ['court','forest','bridge','town','floors'])images[id]=document.getElementById('art-'+id)
  const ready=img=>img?.complete&&img.naturalWidth>0
  const floors=new Map()
  function watch(draw){

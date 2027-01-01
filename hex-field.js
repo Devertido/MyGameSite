@@ -120,7 +120,12 @@ const HexField=(()=>{
    [-10,-5,5,10],[-10,-6,5,9],[-10,-5,6,9],[-9,-6,6,7],[]
   ],[[-7,-6],[8,-5],[7,6]],[[0,0,0],[-8,3,4],[-6,-4,3],[6,0,1],[7,-3,0],[8,4,4]])
  ]
- const atlas=new Map([...maps,...outdoors].map(a=>[a.tint,a]))
+ const town=landscape('Тихая Пристань',7,'town',-1,[
+  [],[],[],[],[-4,2],[-6,2],[-7,3],[-12,8],[-11,8],
+  [-8,5],[-7,4],[-9,3],[-5,-3,0,1],[],[],[],[]
+ ],[],[])
+ town.town=true
+ const atlas=new Map([...maps,...outdoors,town].map(a=>[a.tint,a]))
  const runIndex=4,runName='Блуждающие залы'
  // The seed is the save file for the layout. Use only this PRNG for generation.
  function generate(runSeed){
@@ -218,7 +223,7 @@ const HexField=(()=>{
  }
  function sees(board,origin,t,dark,torch=false){
   const d=distance(origin,t)
-  return d<=Math.max(12,dark)&&(t.daylight||d<=(torch?8:5)||d<=dark||t.light>0)&&clear(board,origin,t)
+  return d<=Math.max(12,dark)&&(t.daylight||d<=(torch==='lantern'?10:torch?8:5)||d<=dark||t.light>0)&&clear(board,origin,t)
  }
  function sight(board,origin,dark,torch=false){
   const lit=new Set()
@@ -264,14 +269,14 @@ const HexField=(()=>{
   const potions=data?.potions
   const claimed=Array.from({length:atlas.size+1},(_,i)=>Number(data?.claimed?.[i])&7)
   return {lit:data?.lit===true,potions:Number.isSafeInteger(potions)&&potions>=0?potions:2,
-   claimed,seed:validSeed(data?.seed)?data.seed:null}
+   town:Settlement.restore(data?.town),claimed,seed:validSeed(data?.seed)?data.seed:null}
  }
  function forget(id){
   localStorage.removeItem(packKey(id))
   for(const index of [...atlas.keys(),runIndex])localStorage.removeItem(mapKey(id,index))
   localStorage.removeItem('ritm-scene-'+id)
  }
- function view(canvas,info,won=()=>false){
+ function view(canvas,info,won=()=>false,markers=()=>{}){
   const c=canvas.getContext('2d'),avatar=document.createElement('canvas')
   avatar.width=avatar.height=36
   let hero,store,place=start,seen=0,zoom=1,cx=0,cy=0,w=0,h=0,size=0,focus=true
@@ -319,11 +324,34 @@ const HexField=(()=>{
    const gained=crystalCount(seen&~next.claimed[i])
    next.claimed[i]|=seen
    next.potions+=gained
+   Settlement.advance(next.town,'gems',gained)
    storePack(next)
    return gained
   }
+  function trade(action,id){
+   if(!hero||!area.town||duel||path.length)return
+   const next=readPack(player)
+   const result=Settlement.transact(next,action,id)
+   if(!result)return 'Предложение изменилось. Проверьте запас и цену.'
+   try{storePack(next)}
+   catch{return 'Не удалось сохранить покупку или задание. Изменения отменены.'}
+   note()
+   return result
+  }
+  function progress(id){
+   const next=readPack(player)
+   if(Settlement.advance(next.town,id))storePack(next)
+  }
+  function supper(){
+   const next=readPack(player)
+   if(!next.town.meal)return 0
+   next.town.meal=false
+   try{storePack(next);return 5}
+   catch{return 0}
+  }
+  const lightSource=()=>pack.lit&&(pack.town.lantern?'lantern':true)
   function inventory(){
-   return {lit:pack.lit,potions:pack.potions,crystals:area.tint===3?null:seen,
+   return {lit:pack.lit,potions:pack.potions,town:pack.town,crystals:area.tint===3||area.town?null:seen,
     reason:!pack.potions?'Зелья закончились':!duel?'Можно выпить в бою':duel.potionReason()}
   }
   function toggleTorch(){
@@ -334,7 +362,7 @@ const HexField=(()=>{
    reveal()
    if(selected&&!vision.has(selected.tile))selected=null
    if(duel&&preview.length)preview=[]
-   const message=pack.lit?'Факел зажжён · свет до 40 фт.':'Факел погашен.'
+   const message=pack.town.lantern?(pack.lit?'Фонарь зажжён · свет до 50 фт.':'Фонарь погашен.'):(pack.lit?'Факел зажжён · свет до 40 фт.':'Факел погашен.')
    if(!duel)persist(message)
    else note(message)
    draw(performance.now())
@@ -353,7 +381,7 @@ const HexField=(()=>{
    }catch{note('Не удалось сохранить инвентарь.')}
   }
   function reveal(){
-   vision=area.tint===3?new Set(area.board.values()):sight(area.board,place,Realm.vision(hero),pack.lit)
+   vision=area.tint===3?new Set(area.board.values()):sight(area.board,place,Realm.vision(hero),lightSource())
    for(const t of area.art?area.board.values():vision)explored.add(t)
   }
   function saveMap(){
@@ -408,22 +436,25 @@ const HexField=(()=>{
    if(won(foe.winId)){roster.delete(foe.tile);cancel('Этот противник уже побеждён.');return}
    const blocked=new Set(roster.keys())
    blocked.delete(foe.tile)
-   const encounter={origin:place,tile:foe.tile,winId:foe.winId,foe,blocked,get torch(){return pack.lit}}
-   duel=Yard.duel(hero,sheet,area.board,foe.type,undefined,paired,encounter)
+   const encounter={origin:place,tile:foe.tile,winId:foe.winId,foe,blocked,get torch(){return lightSource()}}
+   duel=Yard.duel(hero,sheet,area.board,foe.type,undefined,paired,encounter,supper())
    focus=true;zoom=1;hover=null
    cancel()
   }
-  function award(fight){
-   if(!fight.encounter||fight!==duel||!fight.awarded)return
+  function award(fight,fresh=true){
+   if(!fight.encounter||fight!==duel||!fight.awarded||!roster.has(fight.encounter.tile))return
    roster.delete(fight.encounter.tile)
    // Save the victorious position only after the victory record is durable.
-   try{return saveMap()}catch{fight.log.unshift('Не удалось сохранить положение на карте.')}
+   try{
+    if(fresh)progress('patrol')
+    return saveMap()
+   }catch{fight.log.unshift('Не удалось сохранить положение на карте.')}
   }
   function startFight(type=0,paired=false){
    if(!hero||path.length||area.tint!==3)return
    if(!duel)returnTo=maps.indexOf(area)
    area=scene('Поединок',Yard.board(true),3)
-   duel=Yard.duel(hero,sheet,area.board,type,undefined,paired)
+   duel=Yard.duel(hero,sheet,area.board,type,undefined,paired,null,supper())
    place=duel.pos;zoom=1;focus=true;hover=null
    explored=new Set(area.board.values())
    cancel()
@@ -468,7 +499,10 @@ const HexField=(()=>{
   function finishRun(){
    const n=crystalCount()
    try{
-    if(savedSeed(player)===area.runSeed)localStorage.removeItem(store)
+    if(savedSeed(player)===area.runSeed){
+     progress('escape')
+     localStorage.removeItem(store)
+    }
    }catch{return note('Не удалось завершить поход. Попробуйте ещё раз.')}
    loadMap(3)
    note('Вы вернулись во двор замка. Поход завершён · кристаллы '+n+' из 3.')
@@ -510,7 +544,7 @@ const HexField=(()=>{
   const fit=()=>area.tint===3?Math.min(w/29.5,h/20):Math.min(w/(2*area.width),h/(2*area.height))
   // Frame the five training posts, including their health bars, on a narrow screen.
   const narrowYard=()=>area.tint===3&&w<=500&&w<h
-  const baseSize=()=>area.art?Math.max(21,Math.min(w/22,h/19)):narrowYard()?Math.max(21,w/16.25):Math.max(26,Math.min(w/13,h/13))
+  const baseSize=()=>area.town?Math.min(w/25,h/25):area.art?Math.max(21,Math.min(w/22,h/19)):narrowYard()?Math.max(21,w/16.25):Math.max(26,Math.min(w/13,h/13))
   function resize(){
    if(!hero||!canvas.clientWidth||!canvas.clientHeight)return
    if(drag){fingers.clear();drag=null}
@@ -602,6 +636,7 @@ const HexField=(()=>{
     c.fillStyle=i%3?'#99c6fa44':'#9e79ff77';c.fillRect((i*593)%w,(i*i*373)%h,1.5,1.5)
    }
    const left=w/2-cx*size,top=h/2-cy*size
+   if(area.town)markers(left,top,size,w,h)
    if(area.tint===3||area.art){
     if(!BattleArt.picture(c,area,left,top,size)&&area.tint===3){
      terrain??=Yard.terrain()
@@ -632,9 +667,10 @@ const HexField=(()=>{
    const painted=!mapMode&&BattleArt.dungeon(c,area,left,top,size,visible,corners)
    const cold=area.tint===2,moss=!!area.exit
    // The gradient follows the animated pawn. Clip it to visible hexes to keep the fog intact.
+   const reach=pack.town.lantern?10:8
    let firelight
    if(pack.lit&&!mapMode){
-    firelight=c.createRadialGradient(px,py,0,px,py,size*root3*8.6)
+    firelight=c.createRadialGradient(px,py,0,px,py,size*root3*(reach+.6))
     firelight.addColorStop(0,'#ffe28f9b')
     firelight.addColorStop(.41,'#ffa53951')
     firelight.addColorStop(.67,'#f8873424')
@@ -655,7 +691,7 @@ const HexField=(()=>{
        fire.addColorStop(0,'#ffbb57a6');fire.addColorStop(.42,'#ff823034');fire.addColorStop(1,'#ff663300')
        c.fillStyle=fire;c.fill()
       }
-      if(firelight&&d<=8){c.fillStyle=firelight;c.fill()}
+      if(firelight&&d<=reach){c.fillStyle=firelight;c.fill()}
       else if(d<4)glow(px,py,size*5.5,'#69eedb22')
       c.restore()
      }
@@ -677,7 +713,7 @@ const HexField=(()=>{
      c.fillRect(-.65,-.28,1.3,.055)
      c.fillRect(tile.seed%2?.25:-.25,-.85,.05,.57)
      c.fillRect(tile.seed%2?-.25:.25,-.25,.05,.57)
-     if(firelight&&live&&distance(place,tile)<=8)hex(0,-.27,.96,'#ff963428','#ffca7b',.045)
+     if(firelight&&live&&distance(place,tile)<=reach)hex(0,-.27,.96,'#ff963428','#ffca7b',.045)
      if(moss&&live&&tile.seed%3){
       const x=tile.seed%2?-.37:.37
       for(let i=0;i<4;i++){
@@ -775,7 +811,7 @@ const HexField=(()=>{
     return
    }
    const n=crystalCount()
-   const hint=message||(area.art?(seen===7?'Все кристаллы собраны. Выберите следующую локацию в «Картах».':
+   const hint=message||(area.town?(path.length?'В пути…':'Нажмите на вывеску или выберите «Места».'):area.art?(seen===7?'Все кристаллы собраны. Выберите следующую локацию в «Картах».':
     area.art==='bridge'?'Перейдите реку по мосту и найдите три кристалла.':'Найдите три кристалла на поляне и у руин.'):
     area.exit?runHint():area.tint===3?'Выберите клетку или манекен с мишенью.':
     place.gate&&seen===7?'Врата зажглись. Путь пройден!':seen===7?'Вернитесь к золотым вратам на севере.':visibleFoes().length?'Нажмите на противника в красной рамке или выберите «Враги».':'Найдите три кристалла и северные врата.')
@@ -944,7 +980,7 @@ const HexField=(()=>{
   new ResizeObserver(resize).observe(canvas)
   if(typeof BattleArt!=='undefined')BattleArt.watch(()=>draw(performance.now()))
   return {
-   confirm,cancel,startFight,play,enemies,award,guide,newDungeon,inventory,toggleTorch,drink,
+   confirm,cancel,startFight,play,enemies,award,guide,newDungeon,inventory,toggleTorch,drink,trade,
    get scene(){return area.tint},
    get grid(){return grid},
    set grid(enabled){
@@ -997,5 +1033,5 @@ const HexField=(()=>{
    move(i){const [a,b]=dirs[i];go(area.board.get(key(place.q+a,place.r+b)))}
   }
  }
- return {generate,runIndex,runName,outdoors,homes,spawn,sees,distance,forget,view,route,tiles,start,maps,sight,clear}
+ return {generate,runIndex,runName,outdoors,town,homes,spawn,sees,distance,forget,view,route,tiles,start,maps,sight,clear}
 })()

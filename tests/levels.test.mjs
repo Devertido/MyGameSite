@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import {readFileSync} from 'node:fs'
-const code=['talents','levels','heroes','yard','duel','class-combat','path-combat','hex-field'].map(name=>readFileSync(new URL('../'+name+'.js',import.meta.url),'utf8')).join('\n')
+const code=['talents','levels','heroes','yard','duel','class-combat','path-combat','settlement','hex-field'].map(name=>readFileSync(new URL('../'+name+'.js',import.meta.url),'utf8')).join('\n')
 const {Levels:L,Talents:T,Realm:R,Yard:Y,HexField:F}=vm.runInNewContext(code+'\n;({Levels,Talents,Realm,Yard,HexField})')
 const id='hero:12345678-1234-1234-1234-123456789012'
 const other='hero:12345678-1234-1234-1234-123456789013'
