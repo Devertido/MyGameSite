@@ -263,12 +263,13 @@ const HexField=(()=>{
  const validSeed=n=>Number.isInteger(n)&&n>=0&&n<=0xffffffff
  const savedSeed=id=>readMap(id,runIndex)[3]
  const packKey=id=>'ritm-pack-'+id
- function readPack(id){
+ function readPack(id,hero){
   let data
   try{data=JSON.parse(localStorage.getItem(packKey(id)))}catch{}
-  const potions=data?.potions
+  const potions=data?.potions,bundle=Yard.ammunition(hero)
   const claimed=Array.from({length:atlas.size+1},(_,i)=>Number(data?.claimed?.[i])&7)
   return {lit:data?.lit===true,potions:Number.isSafeInteger(potions)&&potions>=0?potions:2,
+   ammoKind:bundle?.name,ammo:bundle?.name===data?.ammoKind&&Number.isSafeInteger(data?.ammo)&&data.ammo>=0?data.ammo:(bundle?.size??0)*2,
    town:Settlement.restore(data?.town),claimed,seed:validSeed(data?.seed)?data.seed:null}
  }
  function forget(id){
@@ -318,6 +319,17 @@ const HexField=(()=>{
   }
   let area=maps[1],vision=new Set(),explored=new Set(),player
   let pack,pendingLoot=0
+  const snapshot=()=>readPack(player,hero)
+  const ammunition={
+   get count(){return pack.ammo},
+   spend(){
+    const next=snapshot()
+    if(!next.ammo){pack=next;return false}
+    next.ammo--
+    storePack(next)
+    return true
+   }
+  }
   function storePack(next){
    localStorage.setItem(packKey(player),JSON.stringify(next))
    pack=next
@@ -327,7 +339,7 @@ const HexField=(()=>{
    if(!seen||area.tint===3)return 0
    const i=area.tint
    if((!area.exit||area.runSeed===pack.seed)&&!(seen&~pack.claimed[i]))return 0
-   const next=readPack(player)
+   const next=snapshot()
    if(area.exit&&next.seed!==area.runSeed){
     next.claimed[i]=0;next.seed=area.runSeed
    }
@@ -340,8 +352,8 @@ const HexField=(()=>{
   }
   function trade(action,id){
    if(!hero||!area.town||duel||path.length)return
-   const next=readPack(player)
-   const result=Settlement.transact(next,action,id)
+   const next=snapshot()
+   const result=Settlement.transact(next,action,id,Yard.ammunition(hero))
    if(!result)return 'Предложение изменилось. Проверьте запас и цену.'
    try{storePack(next)}
    catch{return 'Не удалось сохранить покупку или задание. Изменения отменены.'}
@@ -349,11 +361,11 @@ const HexField=(()=>{
    return result
   }
   function progress(id){
-   const next=readPack(player)
+   const next=snapshot()
    if(Settlement.advance(next.town,id))storePack(next)
   }
   function supper(){
-   const next=readPack(player)
+   const next=snapshot()
    if(!next.town.meal)return 0
    next.town.meal=false
    try{storePack(next);return 5}
@@ -361,13 +373,13 @@ const HexField=(()=>{
   }
   const lightSource=()=>pack.lit&&(pack.town.lantern?'lantern':true)
   function inventory(){
-   return {lit:pack.lit,potions:pack.potions,town:pack.town,crystals:area.tint===3||area.town?null:seen,
+   return {lit:pack.lit,potions:pack.potions,town:pack.town,ammo:pack.ammo,bundle:Yard.ammunition(hero),crystals:area.tint===3||area.town?null:seen,
     reason:!pack.potions?'Зелья закончились':!duel?'Можно выпить в бою':duel.potionReason()}
   }
   function toggleTorch(){
    if(!hero||moving()||duel?.saving||duel?.result)return
    try{
-    storePack({...readPack(player),lit:!pack.lit})
+    storePack({...snapshot(),lit:!pack.lit})
    }catch{return note('Не удалось сохранить инвентарь.')}
    reveal()
    if(selected&&!vision.has(selected.tile))selected=null
@@ -381,7 +393,7 @@ const HexField=(()=>{
    if(!hero||!duel||moving()||duel.saving)return
    try{
     const used=duel.drink(()=>{
-     const next=readPack(player)
+     const next=snapshot()
      if(!next.potions)return false
      next.potions--;storePack(next)
      return true
@@ -447,7 +459,7 @@ const HexField=(()=>{
    const blocked=new Set(roster.keys())
    blocked.delete(foe.tile)
    const encounter={origin:place,tile:foe.tile,winId:foe.winId,foe,blocked,get torch(){return lightSource()}}
-   duel=Yard.duel(hero,sheet,area.board,foe.type,undefined,paired,encounter,supper(),trackEnemy)
+   duel=Yard.duel(hero,sheet,area.board,foe.type,undefined,paired,encounter,supper(),trackEnemy,ammunition)
    focus=true;zoom=1;hover=null
    cancel()
   }
@@ -464,7 +476,7 @@ const HexField=(()=>{
    if(!hero||moving()||area.tint!==3)return
    if(!duel)returnTo=maps.indexOf(area)
    area=scene('Поединок',Yard.board(true),3)
-   duel=Yard.duel(hero,sheet,area.board,type,undefined,paired,null,supper(),trackEnemy)
+   duel=Yard.duel(hero,sheet,area.board,type,undefined,paired,null,supper(),trackEnemy,ammunition)
    place=duel.pos;zoom=1;focus=true;hover=null
    explored=new Set(area.board.values())
    cancel()
@@ -1046,7 +1058,7 @@ const HexField=(()=>{
    switchAttack(){if(target)go(target,weapon.ranged?'melee':'ranged')},
    open(id,h,modifiers){
     paired=false;sheet=modifiers;mods=modifiers.mods;heroHP=modifiers.hp;dummyHP.clear()
-    hero=h;player=id;pack=readPack(id);drawPawn(avatar,h)
+    hero=h;player=id;pack=snapshot();drawPawn(avatar,h)
     let index=3
     try{
      const last=localStorage.getItem('ritm-scene-'+id)
@@ -1058,6 +1070,7 @@ const HexField=(()=>{
    upgrade(h,next){
     if(!hero)return
     hero=h;sheet=next;mods=next.mods;heroHP=next.hp
+    if(!duel&&pack.ammoKind!==Yard.ammunition(hero)?.name)pack=snapshot()
     if(!duel){
      for(const [tile,foe] of roster)if(won(foe.winId))roster.delete(tile)
      if(selected&&!roster.has(selected.tile))cancel('Противник уже побеждён.')

@@ -1,7 +1,7 @@
 'use strict'
 // Local to the hero's pack. Silver never debits the habit tracker's wallet.
 const Settlement=(()=>{
- const prices={buy:6,sell:2,meal:4,lantern:24}
+ const prices={buy:6,sell:2,meal:4,lantern:24,restock:3}
  const jobs=[
   {id:'delivery',name:'К ужину',goal:2,pay:8,description:'Заберите у торговца пряности и отнесите их в таверну.'},
   {id:'patrol',name:'Дорога домой',goal:2,pay:12,description:'Победите двух врагов на картах. Спарринги во дворе не считаются.'},
@@ -29,7 +29,7 @@ const Settlement=(()=>{
   return job.description
  }
  // Apply to a fresh snapshot and persist the item and payment in one write.
- function transact(pack,action,id){
+ function transact(pack,action,id,bundle){
   const t=pack.town,p=t.progress
   if(action==='take'||action==='claim'){
    const job=jobs.find(j=>j.id===id)
@@ -56,6 +56,10 @@ const Settlement=(()=>{
    return 'Зелье продано за '+prices.sell+' серебряных.'
   }
   if(!Object.hasOwn(prices,action)||t.silver<prices[action])return
+  if(action==='restock'&&bundle&&Number.isSafeInteger(pack.ammo+bundle.size)){
+   pack.ammo+=bundle.size;t.silver-=prices.restock
+   return bundle.name+' · +'+bundle.size+'. В запасе '+pack.ammo+'.'
+  }
   if(action==='buy'){
    pack.potions++;t.silver-=prices.buy
    return 'Лечебное зелье в рюкзаке.'

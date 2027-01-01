@@ -112,7 +112,7 @@ body dialog[id][open]{
  #crypt .crTools{grid-area:5/2;justify-content:space-between}
  #crypt .crRow button{padding-inline:5px;font-size:14px}
  #crypt .crTools svg{display:inline-block}
- #crypt .crTools span{display:none}
+ #crypt .crTools span:not(.crAmmo){display:none}
  #crypt #crConfirm{white-space:normal;line-height:1.1;padding:3px;min-width:0}
  #crypt #crCancel{flex-basis:34%}
  #crypt .crTools button{flex:1}
@@ -150,12 +150,20 @@ body dialog[id][open]{
 }
 
 #crypt #crFight{color:#ffda8e;border-color:#947747}
+#crypt #crMagic{color:#e2d5ff;background:#372957;border-color:#8c74bd}
+#crypt #crFighting .crAmmo{white-space:nowrap;color:#b2f1e2;font-variant-numeric:tabular-nums}
+#crypt #crFighting .crAmmo::before{content:' ·'}
+#crypt #crFighting .crAmmo.low{color:#ffcc84}
+@media(max-width:360px),(orientation:landscape) and (max-height:500px) and (max-width:1024px){
+ #crypt #crFighting .crAmmo{display:block}
+ #crypt #crFighting .crAmmo::before{content:none}
+}
 #crypt #crSwitch{color:#a4f7de}
 #crypt #crFighting button{flex:1;white-space:normal;font-size:14px;padding:4px;line-height:1.15}
 #crypt #crFighting button:disabled{opacity:.5}
 #crypt #crInfo .crChoice{overflow-wrap:anywhere}
 @media(max-width:380px),(orientation:landscape) and (max-height:500px){
- #crypt #crFight,#crypt #crSwitch{padding-inline:5px;font-size:13px;white-space:nowrap}
+ #crypt #crFight,#crypt #crSwitch,#crypt #crMagic{padding-inline:5px;font-size:13px;white-space:nowrap}
  #crypt #crFighting button{font-size:13px;padding:3px}
 }
 @media(orientation:landscape) and (max-height:500px) and (max-width:1024px){

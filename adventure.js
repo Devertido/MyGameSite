@@ -24,6 +24,8 @@ const adventure=(()=>{
   $('crConfirm').disabled=action==='Вне досягаемости'||action==='Не хватает хода'
   $('crSwitch').hidden=!trainingWeapon
   $('crSwitch').textContent=trainingWeapon?.ranged?'В ближний':'В дальний'
+  $('crMagic').hidden=!fight?.magic||!!fight.result
+  $('crMagic').disabled=moving
   $('crFight').textContent=fight?'Тактика':area.town?'Места':area.tint===3?'⚔ Бой':'Враги'
   $('crFight').disabled=moving
   $('crMaps').textContent=fight?'Журнал':'Карты'
@@ -38,6 +40,13 @@ const adventure=(()=>{
    b.disabled=moving||!fight.canShoot(mode)
    b.title=w.name+' · '+w.reach+' фт · '+R.signed(w.bonus)+' к атаке'
    b.textContent=(mode==='melee'?'Ближний':'Дальний')+(fight.feet()<=w.reach&&fight.dis(w)?' ↓':w.advantage?' ↑':'')+(fight.extra&&!w.spell?' ×'+fight.extra:'')
+   if(w.ammo){
+    b.title+=' · '+w.ammo.name+' · '+fight.ammo
+    if(fight.ammo){
+     const stock=el(b,'span',' '+fight.ammo,'crAmmo')
+     stock.classList.toggle('low',fight.ammo<=3)
+    }else b.textContent=w.ammo.empty
+   }
   }
   $('crLeave').disabled=!!fight.saving
   $('crEnd').disabled=moving||!!fight.saving
@@ -47,7 +56,7 @@ const adventure=(()=>{
   $('crLeave').hidden=!done||!!victoryOnMap
   if(done&&fight.result==='Победа'&&!fight.key)void victory(fight)
  },winId=>!!valueOfField(Levels.prefix(active.progress.id,'win')+winId),placeSigns)
- function tactics(p,b,dialog){
+ function tactics(p,b,dialog,tab){
   const flags=el(p,'div','','crTurn')
   for(const [label,spent] of [['Действие',b.used],['Бонус',b.bonus],['Реакция',b.reaction]]){
    el(flags,'span',(spent?'− ':'● ')+label,spent?'spent':'')
@@ -96,34 +105,34 @@ const adventure=(()=>{
     }
     el(details,'p',b.extra?'Осталось атак оружием · '+b.extra:b.used?'Основное действие потрачено.':'Атак за действие · '+b.attacks)
    }
-   const items=list.filter(a=>id==='moves'?!a.spell:a.spell)
+   const items=list.filter(a=>id==='moves'?a.spell==null:a.spell!=null)
    const render=rank=>{
     options.replaceChildren()
-    const subset=items.filter(a=>!rank||a.spell===rank)
+    const subset=items.filter(a=>rank<0||a.spell===rank)
     for(const a of subset.sort((a,b)=>Number(b.available)-Number(a.available))){
      const btn=button(options,a.label,()=>{dialog.close();field.cancel();field.play(a.id)})
      btn.classList.add('crChoice')
      btn.disabled=!a.available
-     el(btn,'small',[names[a.cost],a.price,a.desc].filter(Boolean).join(' · '))
+     el(btn,'small',[a.spell===0?'Заговор без ячейки':'',names[a.cost],a.range?a.range+' фт':'',a.price,a.desc].filter(Boolean).join(' · '))
      if(!a.available)el(btn,'small',a.reason,'crReason')
     }
    }
    const ranks=[...new Set(items.map(a=>a.spell))].sort((x,y)=>x-y)
    if(id==='magic'&&ranks.length>1){
     const select=el(el(details,'label','Круг заклинания'),'select')
-    select.add(new Option('Все доступные круги','0'))
-    for(const n of ranks)select.add(new Option(n+' круг',n))
+    select.add(new Option('Все заклинания','-1'))
+    for(const n of ranks)select.add(new Option(n===0?'Заговоры · без ячеек':n+' круг',n))
     select.onchange=()=>render(+select.value)
    }
    const options=el(details,'div')
-   render(0)
+   render(-1)
   }
-  for(const [key,label,show] of [['moves','Приёмы',true],['magic','Магия',list.some(a=>a.spell)],['react','Реакции',b.reactions.length],['passive','Эффекты',b.notes.length]]){
+  for(const [key,label,show] of [['moves','Приёмы',true],['magic','Магия',list.some(a=>a.spell!=null)],['react','Реакции',b.reactions.length],['passive','Эффекты',b.notes.length]]){
    if(show)controls[key]=button(tabs,label,()=>switchTab(key))
   }
-  switchTab('moves')
+  switchTab(controls[tab]?tab:'moves')
  }
- function fightMenu(log=false){
+ function fightMenu(log=false,tab='moves'){
   const p=$('crInfo'),dialog=$('crSheet')
   p.replaceChildren()
   function option(label,fn,gold=false){
@@ -171,7 +180,7 @@ const adventure=(()=>{
    el(p,'p','Вы · '+b.hp+'/'+b.max+' ОЗ · КД '+b.ac+' · '+b.left+' фт')
    el(p,'p',b.canSee()?b.foe+' · '+b.enemyHP+'/'+b.enemyMax+' ОЗ · КД '+b.enemyAC+' · '+b.feet()+' фт':b.foe+' · вне поля зрения')
    if(!b.result){
-    tactics(p,b,dialog)
+    tactics(p,b,dialog,tab)
    }
    option(b.encounter&&!b.result?'Отступить':'Вернуться на карту',()=>{field.cancel();field.play('exit')}).classList.add('crChoice')
    option('Показать обоих бойцов',()=>field.center()).classList.add('crChoice')
@@ -252,6 +261,12 @@ const adventure=(()=>{
   }else if(tab==='shop'){
    person('Фарид · торговец',t.progress.delivery===0?'Пряности для Миры уже собраны. Успеешь отнести к ужину?':'Зелья беру и продаю. А с фонарём дальше видно в темноте.')
    if(t.progress.delivery===0)act(p,'Забрать пряности','pickup')
+   if(bag.bundle){
+    const ammo=el(p,'div','','crContract')
+    el(ammo,'b',bag.bundle.name+' · в запасе '+bag.ammo)
+    el(ammo,'p','Один боеприпас за атаку, в том числе при промахе.')
+    act(ammo,'Купить '+bag.bundle.size+' шт. · '+cost.restock+' сер.','restock','',t.silver<cost.restock)
+   }
    const wares=el(p,'div','','crContract')
    el(wares,'b','Лечебное зелье')
    el(wares,'p','Восстанавливает 2к4 + 2 ОЗ в бою.')
@@ -280,6 +295,7 @@ const adventure=(()=>{
   if(notice&&scroll>0)p.querySelector('.crReceipt').scrollIntoView({block:'nearest'})
  }
  $('crFight').onclick=()=>field.scene===HexField.town.tint?village():fightMenu()
+ $('crMagic').onclick=()=>fightMenu(false,'magic')
  $('crMelee').onclick=()=>field.play('melee')
  $('crRanged').onclick=()=>field.play('ranged')
  $('crEnd').onclick=()=>battle?.result==='Победа'&&!battle.awarded?victory(battle):field.play(battle?.result?'retry':'end')
@@ -514,6 +530,10 @@ const adventure=(()=>{
   potion.disabled=!!bag.reason
   if(bag.reason)el(potion.children[1],'small',bag.reason,'crReason')
   el(potion,'span',bag.reason?'× '+bag.potions:'Выпить · '+bag.potions)
+  if(bag.bundle){
+   const ammo=item('ammo',bag.bundle.name,'Запас у торговца в Тихой Пристани. Тренировка на манекенах бесплатна.')
+   el(ammo,'span','× '+bag.ammo)
+  }
   if(bag.crystals!==null){
    const count=[1,2,4].filter(bit=>bag.crystals&bit).length
    const crystals=item('shard','Кристаллы карты','Каждый новый кристалл даёт зелье'+(battle?.encounter?' после победы.':'.'))

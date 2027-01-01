@@ -61,7 +61,7 @@ function PathCombat(c){
    if(l>=10)response(10,'Парирование · кость превосходства + ЛОВ','reduce',a=>!a.ally&&!a.w.ranged,a=>{a.hit.damage=Math.max(0,a.hit.damage-m[1]-roll(d))},'super')
   }
   if(k===2){
-   button(7,'Атаковать оружием после заговора',bonus,()=>strike(equipment(melee()?'melee':'ranged')),()=>turn.cantrip||l>=18&&turn.leveled||'Сначала примените магию')
+   button(7,'Атаковать оружием после заговора',bonus,()=>strike(equipment(melee()?'melee':'ranged')),()=>(turn.cantrip||l>=18&&turn.leveled)?c.readyWeapon():'Сначала примените магию')
    one(10,'Попадание оружием даёт помеху следующему спасброску от вашей магии.',()=>{
     on('hit',a=>{if(a.w.weapon)effect('Мистический удар',2)})
     on('enemySave',a=>{if(has('Мистический удар')){a.dis=true;expire('Мистический удар')}})
@@ -76,7 +76,6 @@ function PathCombat(c){
   if(k===4&&l>=3){
    pool('arcane','Чародейские выстрелы',2)
    menu(add=>add('arcane','Сковывающая стрела','Выстрел из лука · +'+(l>=18?4:2)+'к6 ядом и замедление',free,pools.arcane&&!state.arrow||'Нужен заряд',()=>{state.arrow=true}))
-   on('equip',w=>{if(w.ranged)Object.assign(w,{name:'Длинный лук',damage:m[1],bonus:p+m[1],die:8,normal:150,reach:600,disadvantage:Realm.small(hero)})})
    on('hit',a=>{if(a.w.ranged&&state.arrow&&spend('arcane')){state.arrow=false;a.add(l>=18?4:2,6);inflict('Колючки',10)}})
   }
   if(k===5){
@@ -159,7 +158,7 @@ function PathCombat(c){
    hitOnce(3,'Урон по добыче.',a=>a.add(1,6),a=>a.w.weapon&&has('Добыча'))
    if(l>=7)on('save',a=>{if(has('Добыча'))a.bonus+=roll(6)})
    response(11,'Прервать заклинание при провале спасброска МДР','enemySpell',()=>feet()<=60,a=>{a.cancel=!enemySave(4)},limit(11)[0])
-   response(15,'Атака по добыче перед спасброском','save',()=>has('Добыча'),a=>{if(strike(equipment(melee()?'melee':'ranged'))?.hit)a.bonus+=100})
+   response(15,'Атака по добыче перед спасброском','save',()=>has('Добыча')&&c.readyWeapon()===true,a=>{if(strike(equipment(melee()?'melee':'ranged'))?.hit)a.bonus+=100})
   }
   if(k===5){
    hitOnce(3,'Психический урон раз за ход.',a=>a.add(1,l>=11?6:4),a=>a.w.weapon)
@@ -312,7 +311,7 @@ function PathCombat(c){
   }
   if(k===6){
    pool('prayer','Боевой священник',int(m[4]))
-   menu(add=>add('war',name(1),'Дополнительная атака оружием',bonus,afterAttack(),()=>strike(equipment(melee()?'melee':'ranged')),['prayer']))
+   menu(add=>add('war',name(1),'Дополнительная атака оружием',bonus,afterAttack()===true?c.readyWeapon():afterAttack(),()=>strike(equipment(melee()?'melee':'ranged')),['prayer']))
    if(l>=2)on('miss',a=>{if(a.hit.d20!==1&&a.hit.total+10>=s.enemyAC&&spend('channel'))extraRoll(a,10)})
    response(6,'+10 к атаке спутника','allyAttack',()=>true,w=>{w.bonus+=10},'channel')
    if(l>=17)on('incoming',a=>{if(a.physical)a.resist=true})
@@ -435,7 +434,7 @@ function PathCombat(c){
   if(k===1){
    on('allyAttack',w=>{if(turn.valour)w.extra=[d]})
    button(3,'Усилить урон следующего удара спутника на 1к'+d,bonus,()=>{turn.valour=true},ally,bard)
-   button(14,'Атака оружием после заклинания',bonus,()=>strike(equipment(melee()?'melee':'ranged')),()=>turn.leveled||turn.cantrip||'Сначала примените магию')
+   button(14,'Атака оружием после заклинания',bonus,()=>strike(equipment(melee()?'melee':'ranged')),()=>(turn.leveled||turn.cantrip)?c.readyWeapon():'Сначала примените магию')
   }
   if(k===2){
    button(3,'Временные ОЗ и движение без провокации',bonus,()=>{const n=l>=15?14:l>=10?11:l>=5?8:5;temp(n);if(allyAlive())s.ally.temp=Math.max(n,s.ally.temp);s.disengaged=true;s.left+=s.speed},()=>true,bard)
@@ -743,7 +742,7 @@ function PathCombat(c){
    one(13,'Преимущество на инициативу, при попадании союзник атакует с преимуществом',()=>{
     on('initiative',a=>{a.adv=true});on('hit',()=>{if(s.round===1)turn.help=true})
    })
-   button(17,'Ещё одна атака. Одна скрытая атака по этой цели.',bonus,()=>strike(equipment(turn.mode)),afterAttack)
+   button(17,'Ещё одна атака. Одна скрытая атака по этой цели.',bonus,()=>strike(equipment(turn.mode)),()=>afterAttack()===true?c.readyWeapon(turn.mode):afterAttack())
   }
   if(k===7){
    one(3,'Стенания до 17 уровня требуют второй цели')

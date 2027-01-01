@@ -8,13 +8,16 @@ const Duel=(()=>{
   return {...base,name:types[i],type:i,cr:[.25,.5,1,2,3,4][Math.min(5,Math.floor((level-1)/4))],undead:i===3,caster:i===2,beast:i===4,elemental:i===5,humanoid:i<=2,
    saves:i===2?[0,2,1,3,2,1]:i===1?[1,2,1,0,1,0]:[2,1,2,0,i===3?-1:1,0]}
  }
- function start(hero,sheet,board,type=0,roll=n=>1+Math.floor(Math.random()*n),paired=false,encounter=null,meal=0,onEnemyStep=null){
+ function start(hero,sheet,board,type=0,roll=n=>1+Math.floor(Math.random()*n),paired=false,encounter=null,meal=0,onEnemyStep=null,ammoStore=null){
   const l=sheet.level||1,p=sheet.proficiency||2,j=hero.job,k=hero.sub??0,m=sheet.mods
   const enemy=opponent(l,type),melee=()=>feet()===5
   const dcIndex=[0,4,3,4,0,5,4,4,5,1,5,5,3][j]
   const power=m[(j===0||j===9)&&k===2?3:dcIndex],dc=8+p+power,tier=Levels.tier(l)
   const is=(job,sub,n=1)=>j===job&&k===sub&&l>=n
+  const bundle=Yard.ammunition(hero)
+  let reserve=(bundle?.size??0)*2
   const s={level:l,foe:enemy.name,enemyType:enemy.type,archer:enemy.type===1,paired,reward:enemy.reward,round:1,
+   get ammo(){return ammoStore?.count??reserve},magic:sheet.magic.circle>0,
    hp:sheet.hp,max:sheet.hp,ac:sheet.ac,enemyHP:enemy.hp,enemyMax:enemy.hp,enemyAC:enemy.ac,
    encounter,pos:encounter?.origin??board.get('-3,0'),enemy:encounter?.tile??board.get('3,0'),log:[],result:'',attacks:sheet.attacks,
    speed:sheet.speed,left:sheet.speed,used:false,extra:0,reacted:false,disengaged:false,dodge:false,
@@ -77,7 +80,7 @@ const Duel=(()=>{
    for(const [name,a] of Object.entries(ailments))if(a.source===key)delete ailments[name]
   })
   const helpless=()=>afflicted('Ошеломление')||afflicted('Паралич')||afflicted('Недееспособность')||afflicted('Изгнание')
-  const noReaction=()=>helpless()||afflicted('Без реакции')||afflicted('Очарование')||s.reacted
+  const noReaction=()=>has('Удар зефира')||helpless()||afflicted('Без реакции')||afflicted('Очарование')||s.reacted
   function enemySave(i,threshold=dc,dis=false){
    const test=fire('enemySave',{i,dis:dis||i===1&&afflicted('Опутан'),bonus:enemy.saves[i]+Math.floor((l-1)/5),threshold})
    const natural=test.fixed??d20(test.adv,test.dis)
@@ -219,8 +222,25 @@ const Duel=(()=>{
    return w
   }
   const dis=w=>!w.ignoreDis&&!!(w.disadvantage||w.ranged&&melee()&&!helpless()&&!afflicted('Ослепление')&&!w.projected||afflicted('Невидимость цели'))
-  function strike(w){
+  function readyWeapon(mode=melee()?'melee':'ranged'){
+   const w=equipment(mode)
+   if(w.ammo&&!s.ammo)return w.ammo.empty
+   return canSee()&&feet()<=w.reach||'Цель вне досягаемости'
+  }
+  function spendAmmo(w){
+   if(!w.ammo)return true
+   try{
+    if(s.ammo>0){
+     if(!ammoStore){reserve--;return true}
+     if(ammoStore.spend())return true
+    }
+    log(w.ammo.empty+' · пополните запас у торговца в Тихой Пристани.')
+   }catch{log('Не удалось сохранить боеприпасы. Выстрел отменён.')}
+   return false
+  }
+  function strike(w,prepaid=false){
    if(s.result||afflicted('Изгнание')||!canSee())return
+   if(!prepaid&&!spendAmmo(w))return
    w.extra=[...(w.extra||[])]
    w.weapon??=false
    w.ranged=!!w.ranged
@@ -256,11 +276,12 @@ const Duel=(()=>{
   }
   function canShoot(mode){
    const w=equipment(mode)
-   return !s.result&&canSee()&&!afflicted('Изгнание')&&feet()<=w.reach&&(!s.used||s.extra>0&&(!w.spell||turn.canReplace))&&!(w.spell&&s.form&&l<18)
+   return !s.result&&(!w.ammo||s.ammo>0)&&canSee()&&!afflicted('Изгнание')&&feet()<=w.reach&&(!s.used||s.extra>0&&(!w.spell||turn.canReplace))&&!(w.spell&&s.form&&l<18)
   }
   function shoot(mode){
    if(!canShoot(mode))return
    const w=equipment(mode)
+   if(!spendAmmo(w))return
    if(!s.used&&!w.spell){
     const action=fire('attackAction',{count:s.attacks})
     s.extra=action.count-1
@@ -271,7 +292,7 @@ const Duel=(()=>{
    s.used=true;turn.attacked=true
    if(w.spell)turn.cantrip=true
    else{turn.weapon=true;turn.mode=mode}
-   for(let i=0;i<w.beams&&!s.result;i++)strike({...w})
+   for(let i=0;i<w.beams&&!s.result;i++)strike({...w},true)
   }
   const producers=[],reactions=[],notes=[]
   function menu(fn){producers.push(fn)}
@@ -295,7 +316,7 @@ const Duel=(()=>{
     else if(range&&!canSee())reason='Цель вне поля зрения'
     else if(range&&feet()>range)reason='Нужно подойти на '+range+' фт'
     else if(condition!==true)reason=condition||'Условия не выполнены'
-    entries.push({id,spell,label,desc,cost,reason,available:!reason,resource,n,run,remaining:pools[resource],price:resource?names[resource]+' · '+n+' из '+(pools[resource]===Infinity?'∞':pools[resource]):''})
+    entries.push({id,spell,label,desc,cost,range,reason,available:!reason,resource,n,run,remaining:pools[resource],price:resource?names[resource]+' · '+n+' из '+(pools[resource]===Infinity?'∞':pools[resource]):''})
    }
    for(const fill of producers)fill(add)
    if(allyAlive()&&!s.ally.free)add('pet',s.ally.name,'Приказать спутнику атаковать','bonus',!canSee()?'Цель вне поля зрения':!turn.pet||'Спутник уже атаковал',()=>{turn.pet=true;assist()})
@@ -340,7 +361,7 @@ const Duel=(()=>{
      const name=blast?'Ледяной взрыв':'Шёпот ужаса'
      const success=save(blast?1:4,8+enemy.bonus,name,true)
      if(s.result)return
-     if(mental&&!success&&!has('Аура отваги')&&!state.fearless){
+     if(mental&&!success&&!has('Аура отваги')&&!has('Героизм')&&!state.fearless){
       state.afraid=true;log('Страх · помеха на атаки до конца следующего хода')
      }
      const evade=blast&&state.evasion
@@ -472,6 +493,7 @@ const Duel=(()=>{
   }
   function resources(){
    const items=[]
+   if(bundle)items.push(bundle.name+' · '+s.ammo)
    if(s.slots.length)items.push((sheet.magic.pact?'Договор · '+sheet.magic.circle+' круг × ':'Ячейки · ')+s.slots.join(' / '))
    for(const [key,n] of Object.entries(pools))items.push(names[key]+' · '+(n===Infinity?'∞':n))
    if(s.ward)items.push('Барьер · '+s.ward)
@@ -489,12 +511,14 @@ const Duel=(()=>{
   }
   function status(){
    const items=Object.keys(until).map(label=>label+' ('+(until[label]-s.round)+')')
+   if(state.study)items.push(state.study)
+   if(turn.feint)items.push('Финт подготовлен')
    if(Object.keys(ailments).length)items.push('Цель · '+Object.keys(ailments).join(', '))
    return items
   }
   const ctx={s,enemy,hero,sheet,l,j,k,p,m,power,dc,tier,is,log,roll,dice,d20,int,feet:()=>canSee()?feet():Infinity,melee,fire,on,state,turn,pools,pool,spend,rank,takeSlot,
    reaction,respond,menu,passive,effect,has,expire,focus,inflict,afflicted,ailments,helpless,enemySave,save,hurt,burst,receive,heal,temp,
-   companion,assist,allyAlive,moveEnemy,teleport,equipment,dis,strike,spellAttack}
+   companion,assist,allyAlive,moveEnemy,teleport,equipment,readyWeapon,dis,strike,spellAttack}
   Object.assign(s,{feet,canSee,potionReason,drink,walk,equipment,dis,canShoot,shoot,abilities,resources,status,tactic,end,auto,reactions,notes,turn,jump,risk:()=>!s.disengaged&&!noReaction()&&!has('Невидимость')})
   if(j===9&&k===1&&l>=3&&!paired){enemy.surprised=roll(20)+m[1]+p>10+enemy.saves[4];if(enemy.surprised)log('Засада удалась')}
   if(paired)companion('Союзник',8+4*l,6,p+2,2,12+p,true)

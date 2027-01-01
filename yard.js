@@ -42,6 +42,20 @@ const Yard=(()=>{
   if(j===12&&l>=2)out.push('Инфузия · улучшенная фокусировка +'+(l>=10?2:1))
   return out
  }
+ // One physical ranged loadout per class. A pack starts with two bundles.
+ const bundles={
+  arrows:{name:'Стрелы',empty:'Нет стрел',size:10},
+  axes:{name:'Метательные топоры',empty:'Нет топоров',size:5},
+  javelins:{name:'Метательные копья',empty:'Нет копий',size:5},
+  daggers:{name:'Метательные кинжалы',empty:'Нет кинжалов',size:5},
+  darts:{name:'Дротики',empty:'Нет дротиков',size:5}
+ }
+ const archer=hero=>hero.job===0&&hero.sub===4&&hero.level>=3
+ function ammunition(hero){
+  if(archer(hero))return bundles.arrows
+  if(hero.job===9&&hero.sub===8&&hero.level>=3)return null
+  return bundles[({0:'axes',1:'arrows',3:'javelins',4:'javelins',5:'daggers',7:'darts',8:'javelins',9:'arrows'})[hero.job]]||null
+ }
  function weapon(hero,mods,feet,mode){
   const [str,dex,,int,wis,cha]=mods
   const finesse=Math.max(str,dex),hex=hero.job===11&&hero.sub===5
@@ -58,6 +72,7 @@ const Yard=(()=>{
    ['Короткий лук',6,dex,80,320],['Огненный снаряд',10,cha,120],['Мистический заряд',10,cha,120],
    ['Огненный снаряд',10,int,120]
   ]
+  if(archer(hero))distance[0]=distance[1]
   if(hero.job===9&&hero.sub===8&&hero.level>=3)distance[9]=['Психический клинок',6,finesse,60]
   const [name,die,mod,normal=5,reach=normal]=(ranged?distance:melee)[hero.job]
   const small=[7,8,9,10].includes(hero.race)
@@ -74,11 +89,12 @@ const Yard=(()=>{
   if(!ranged&&j===0&&champion&&l>=10||!ranged&&j===8&&l>=2)damage+=2
   if(!ranged&&j===8&&k===3&&l>=7)damage+=Math.max(1,cha)
   return {name,die:j===7&&!ranged?Math.max(die,2+2*tier):die,normal,reach,ranged,spell,bonus,damage,
+   ammo:ranged?ammunition(hero):null,
    critAt:champion&&l>=3?(l>=15?18:19):20,
    dice:spell&&j!==11?tier:1,beams:spell&&j===11?tier:1,
    brutal:j===4&&!ranged?Number(l>=9)+Number(l>=13)+Number(l>=17):0,
    savage:hero.race===3&&!ranged,lucky:[7,8].includes(hero.race),
-   disadvantage:ranged&&feet>normal||(small&&(ranged?hero.job===1:hero.job===4))}
+   disadvantage:ranged&&feet>normal||(small&&(ranged?hero.job===1||archer(hero):hero.job===4))}
  }
  function attack(w,ac,roll=n=>1+Math.floor(Math.random()*n),disadvantage=false){
   const rolls=[w.fixed??roll(20)]
@@ -170,5 +186,5 @@ const Yard=(()=>{
   box(-.27,-.65,.54,.13,'#ad2e29')
   for(const [r,col] of [[.5,'#4e281f'],[.44,'#f4ca73'],[.36,'#ac3125'],[.26,'#fff0bd'],[.14,'#bc3520']])disk(0,-.09,r,col)
  }
- return {board,weapon,attack,terrain,dummy,duel,outcome,effects}
+ return {board,weapon,ammunition,attack,terrain,dummy,duel,outcome,effects}
 })()

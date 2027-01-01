@@ -109,6 +109,10 @@ function drawItem(canvas,type){
    '...iwivvvgg','...aiwwivvg..a','..aaiwwiiggga','..auuaiwvggaa',
    '...uuuaivvgu','....guauuug','....nngggn','...guik',
    '..iugk','..ugn','.vgk','.gk'],
+  ammo:[
+   '......iw......i','...iw.ii....iiw','..iwi..o....sis','..si...o..ito','...to..o.ito',
+   '....to.oito','...kyyyyyyyk','...kywyyyyok','....kotbbok','....ktyybok',
+   '....ktoyybk','....ktobyyk','....ktobbok','....ktyyyok','.....kkkkk'],
   bow:[
    '...yyo......iww','....ktyyk..iiww','....s.ktyyiisk','....s...iiyyk',
    '....s..iiktyok','....s.iik.kyok','....siik...kok','....iik....ktk',
