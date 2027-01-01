@@ -21,7 +21,9 @@ async function resize(page,[width,height,top=0,side=0,bottom=0]){
  },{t:top,b:bottom,l:side,r:side})
 }
 
+const topStrip=(w,h)=>w<=600&&h>=w?3*96/25.4:0
 async function check(page,[w,h,top=0,side=0,bottom=0]){
+ top+=Math.floor(topStrip(w,h))
  const controls=await page.locator('.crTop button:visible,#crWorld button:visible,#crHint,#crScene,#crMap').evaluateAll(items=>
   items.map(el=>{
    const {left,top,right,bottom,width,height}=el.getBoundingClientRect()
@@ -56,6 +58,13 @@ async function run(){
   const portrait=screens[5],landscape=screens[18]
   await resize(page,portrait)
   await page.click('[aria-controls=crypt]')
+  for(const screen of screens){
+   await resize(page,screen)
+   const [w,h,safe=0]=screen
+   const bar=await page.locator('.crTop').boundingBox()
+   assert(Math.abs(bar.y-safe-topStrip(w,h))<1,'hero menu top inset '+screen)
+  }
+  await resize(page,portrait)
   await page.getByRole('button',{name:'Создать героя'}).click()
   await page.fill('#crName','Щ'.repeat(32))
   await page.getByRole('button',{name:'Создать и войти'}).click()

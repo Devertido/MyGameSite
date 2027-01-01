@@ -15,12 +15,21 @@ body dialog[id][open]{
  max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 16px);
 }
 #crypt:not([hidden]){
+ --game-top:var(--safe-t);
  padding:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
  overscroll-behavior:none;
 }
+@media(max-width:600px) and (orientation:portrait){
+ #crypt:not([hidden]){
+  --game-top:calc(var(--safe-t) + 3mm);
+  border-top:var(--game-top) solid #f5f7f4;
+  padding-top:0;
+ }
+}
 #crypt #crSheet[open]{
+ top:var(--game-top);
  max-width:calc(100vw - var(--safe-l) - var(--safe-r) - 16px);
- max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 16px);
+ max-height:calc(100dvh - var(--game-top) - var(--safe-b) - 16px);
  padding-top:0;
 }
 #crSheet>button:first-child{
