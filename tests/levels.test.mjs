@@ -606,3 +606,293 @@ test('simultaneous hits stay legible at screen edges in reduced motion',()=>{
   assert(points.every(b=>b===point||Math.abs(b.y-point.y)>=21))
  }
 })
+
+// Two creatures of one type share initiative, never hit points or conditions.
+function pair(job,sub=0,l=12,type=0,die=n=>n===20?13:2,options={}){
+ const h=at(job,l,sub)
+ return Y.duel(h,R.sheet(h),board,type,die,false,null,0,{second:true,...options})
+}
+test('changing targets is free and preserves the condition and HP of each unit',()=>{
+ const b=pair(2)
+ b.tactic('iceRay')
+ const hp=b.enemyHP
+ assert(hp<b.enemyMax)
+ assert.match(b.status().join(),/Замедление/)
+ b.tactic('swapTarget')
+ assert(b.used&&!b.bonus&&!b.reaction)
+ assert.equal(b.unit,2)
+ assert.equal(b.enemyHP,b.enemyMax)
+ assert.doesNotMatch(b.status().join(),/Замедление/)
+ b.tactic('swapTarget')
+ assert.equal(b.enemyHP,hp)
+ assert.match(b.status().join(),/Замедление/)
+ b.pos=board.get('1,1')
+ assert.equal(b.walk(b.other.enemy),false)
+ b.end()
+ assert.notEqual(b.enemy,b.other.enemy)
+ assert.notEqual(b.enemy,b.pos)
+ assert.notEqual(b.other.enemy,b.pos)
+})
+test('fireball uses one pool of damage dice and independent saves at the two impact hexes',()=>{
+ const saves=[13,10,2,20],hits=[]
+ let dice=0
+ const b=pair(2,0,12,0,n=>{
+  if(n===20)return saves.shift()
+  if(n===6)dice++
+  return 2
+ },{onEffect:(s,e)=>hits.push([s.unit,e.amount,s.enemy.id])})
+ const slots=b.slots[2]
+ b.tactic('fireball')
+ assert.equal(b.slots[2],slots-1)
+ assert.equal(dice,8)
+ assert.deepEqual(hits,[[1,16,'3,0'],[2,8,'2,1']])
+ assert.equal(b.enemyMax-b.enemyHP,16)
+ assert.equal(b.enemyMax-b.other.enemyHP,8)
+ const far=pair(2)
+ far.other.enemy=board.get('-4,0')
+ far.tactic('fireball')
+ assert.equal(far.other.enemyHP,far.enemyMax)
+})
+test('two-target Hold Person ends for both on loss of focus and for only one on its successful save',()=>{
+ const saves=[14,10,1,1,20,1]
+ const b=pair(2,3,10,0,n=>n===20?saves.shift()??10:2)
+ b.tactic('hold')
+ assert.match(b.status().join(),/Паралич/)
+ b.end()
+ assert.equal(b.concentration,'Удержание личности')
+ assert.doesNotMatch(b.status().join(),/Паралич/)
+ b.tactic('swapTarget')
+ assert.match(b.status().join(),/Паралич/)
+ b.tactic('dropFocus')
+ assert(!b.concentration)
+ assert.doesNotMatch(b.status().join(),/Паралич/)
+ assert(!b.used&&!b.bonus)
+})
+test('targeted mark does not follow selection and is moved after a kill without a second slot',()=>{
+ const b=pair(1)
+ b.tactic('mark')
+ const slots=b.slots.join()
+ b.tactic('swapTarget')
+ b.shoot('ranged')
+ const regular=b.enemyMax-b.enemyHP
+ b.tactic('swapTarget')
+ b.shoot('ranged')
+ assert.equal(b.enemyMax-b.enemyHP,regular+2)
+ b.end()
+ b.enemyHP=1
+ b.shoot('melee')
+ assert.equal(b.unit,2)
+ assert.equal(b.other.enemyHP,0)
+ assert(!b.result)
+ assert(!b.abilities().find(a=>a.id==='remark').available)
+ b.end()
+ b.tactic('remark')
+ assert(b.bonus)
+ assert.equal(b.slots.join(),slots)
+ b.enemyHP=1
+ b.shoot('melee')
+ assert.equal(b.result,'Победа')
+ assert.equal(b.abilities().length,0)
+})
+test('a Phantom uses Wails on a second enemy, and a single target spends no charge',()=>{
+ const b=pair(9,7,9)
+ b.tactic('aim');b.shoot('ranged')
+ assert.equal(b.enemyMax-b.other.enemyHP,6)
+ assert.match(b.resources(),/Стенания · 3/)
+ const d=fight(at(9,9,7))
+ d.tactic('aim');d.shoot('ranged')
+ assert.match(d.resources(),/Стенания · 4/)
+})
+test('ranger volley spends an arrow per available target, and a beast makes two separate attacks',()=>{
+ const b=pair(1,0,11)
+ const ammo=b.ammo
+ b.tactic('p11ranged')
+ assert.equal(b.ammo,ammo-2)
+ assert(b.used&&b.enemyHP<b.enemyMax&&b.other.enemyHP<b.enemyMax)
+ const beast=pair(1,1,11)
+ beast.tactic('pet')
+ assert.equal(beast.log.filter(line=>line.includes('Зверь земли · Попадание')).length,2)
+})
+test('arcane arrows consume a charge on hit and piercing consumes ammunition before any charge',()=>{
+ const d=pair(0,4,8)
+ d.tactic('burstArrow')
+ d.shoot('ranged')
+ assert.equal(d.enemyMax-d.other.enemyHP,4)
+ assert.match(d.resources(),/выстрелы · 1/)
+ const blocked=pair(0,4,9,0,undefined,{ammoStore:{count:1,spend:()=>false}})
+ const before=blocked.resources()
+ blocked.tactic('pierce')
+ assert.equal(blocked.resources(),before)
+ assert(!blocked.used)
+})
+test('an area kill cannot award victory until the last foe and never duplicates damage',()=>{
+ const hits=[]
+ const b=pair(2,0,10,0,undefined,{onEffect:(s,e)=>hits.push([s.unit,e.amount])})
+ b.enemyHP=1;b.other.enemyHP=1
+ b.tactic('fireball')
+ b.tactic('fireball');b.end()
+ assert.equal(hits.length,2)
+ assert.equal(b.enemyHP+b.other.enemyHP,0)
+ assert.equal(b.result,'Победа')
+})
+test('quicken, twin and bladesong enforce the casting and attack budgets',()=>{
+ const b=pair(10,0,9)
+ b.tactic('quicken');b.tactic('fireball')
+ assert(b.bonus&&!b.used)
+ assert.match(b.resources(),/Чародейство · 7/)
+ assert(!b.abilities().find(a=>a.id==='missiles').available)
+ b.tactic('iceRay')
+ assert(b.used)
+ const twin=pair(10,0,9)
+ twin.tactic('twin');twin.tactic('blight')
+ assert(twin.enemyHP<twin.enemyMax&&twin.other.enemyHP<twin.enemyMax)
+ assert.match(twin.resources(),/Чародейство · 5/)
+ const blade=pair(2,8,6)
+ blade.pos=board.get('2,0')
+ blade.tactic('shock')
+ assert(blade.used&&blade.extra===1&&!blade.canShoot('ranged'))
+ blade.shoot('melee')
+ assert.equal(blade.extra,0)
+})
+test('one reaction per hero across both enemy turns, even after a bonus spell',()=>{
+ const b=pair(2,0,6,1,n=>n===20?10:1)
+ const before=b.slots[0]
+ b.tactic('mist');b.end()
+ assert.equal(b.slots[0],before-1)
+ assert.equal(b.log.filter(line=>line.includes('Реакция · Щит')).length,1)
+ assert(!b.reaction)
+})
+test('cleric healing restores a downed ally and Grave maximises the healing dice',()=>{
+ const h=at(3,8,10),sheet=R.sheet(h)
+ const b=Y.duel(h,sheet,board,0,n=>n===20?13:1,true)
+ b.ally.hp=0;b.tactic('aid')
+ assert.equal(b.ally.hp,8+sheet.mods[4])
+})
+test('the two-enemy arena runs every path through target switches and enemy turns',()=>{
+ let count=0
+ for(const [job,cl] of R.classes.entries())for(const [sub,path] of cl.paths.entries()){
+  const b=pair(job,sub,20,count%6)
+  count++
+  for(let i=0;i<3&&!b.result;i++){
+   const label=path+' r'+b.round
+   if(b.other.enemyHP)b.tactic('swapTarget')
+   const menu=b.abilities()
+   assert.equal(new Set(menu.map(a=>a.id)).size,menu.length,label)
+   const move=menu.find(a=>a.available&&a.id.startsWith('p')&&a.cost!=='free')
+   if(move)b.tactic(move.id)
+   b.shoot(b.feet()<=5?'melee':'ranged')
+   b.end()
+   assert(Number.isFinite(b.hp+b.enemyHP+b.other.enemyHP+b.ac),label)
+   assert(b.slots.every(n=>n>=0),label)
+   if(b.other.enemyHP)assert.notEqual(b.other.enemy,b.enemy,label)
+   if(b.result==='Победа')assert.equal(b.enemyHP+b.other.enemyHP,0,label)
+   assert(!/NaN|undefined/.test([b.log,b.status(),b.resources()].join()),label)
+  }
+ }
+ assert.equal(count,151)
+})
+test('an echo is placed on the board, exchanged for movement and can never share an occupied cell',()=>{
+ const d=pair(0,7,18)
+ const origin=d.pos
+ d.tactic('p3')
+ assert(d.bonus&&!d.used)
+ assert(!d.jump(origin))
+ assert(!d.jump(d.enemy))
+ const target=board.get('0,0')
+ assert(d.jump(target))
+ assert.equal(d.pos,origin)
+ assert.equal(d.echoes[0],target)
+ d.end()
+ const left=d.left
+ d.tactic('echoSwap0')
+ assert.equal(d.pos,target)
+ assert.equal(d.echoes[0],origin)
+ assert.equal(d.left,left-15)
+ assert(d.bonus&&!d.used)
+})
+test('a separate poison rider does not bypass immunity or erase the physical arrow',()=>{
+ const d=pair(0,4,10,3)
+ d.tactic('arcane')
+ d.shoot('ranged')
+ const damage=d.enemyMax-d.enemyHP
+ assert.equal(damage,2+d.equipment('ranged').damage)
+ assert.match(d.status().join(),/Колючки/)
+ d.tactic('swapTarget')
+ d.shoot('ranged')
+ assert.equal(d.enemyMax-d.enemyHP,damage)
+ assert.doesNotMatch(d.status().join(),/Колючки/)
+})
+test('a warlock may transfer an active curse instead of taking the heal',()=>{
+ const d=pair(11,5,14)
+ d.hp-=10
+ const hp=d.hp
+ d.tactic('curse')
+ d.enemyHP=1
+ d.shoot('ranged')
+ assert.equal(d.unit,2)
+ assert.equal(d.hp,hp)
+ const before=d.equipment('ranged').damage
+ d.tactic('transfer')
+ assert.equal(d.equipment('ranged').damage-before,5)
+ assert.equal(d.hp,hp)
+ assert(!d.abilities().some(a=>a.id==='collectCurse'))
+})
+test('a druid gets a real multiattack and only one active constellation',()=>{
+ const d=pair(6,1,5)
+ d.tactic('shape2')
+ d.pos=board.get('2,0')
+ d.tactic('shapeMulti')
+ assert.equal(d.log.filter(a=>a.includes('Попадание')).length,2)
+ assert(d.used)
+ const star=pair(6,5,10)
+ star.tactic('star1')
+ assert(!star.abilities().some(a=>a.id==='star2'))
+ star.hp-=30
+ const hp=star.hp
+ star.tactic('cure')
+ assert.equal(star.hp-hp,6+2*R.sheet(at(6,10,5)).mods[4])
+ star.end()
+ star.tactic('starSwap2')
+ assert.match(star.status().join(),/Дракон/)
+ assert(!star.bonus&&!star.used)
+})
+test('level and available dice gate the additional combat choices',()=>{
+ const options=(j,k,n)=>pair(j,k,n).abilities().map(a=>a.id)
+ for(const [job,sub,level,id] of [[0,4,3,'shadowArrow'],[1,0,11,'p11ranged'],[3,11,6,'p6'],[4,1,3,'p3totem1'],[4,6,3,'p3beast2'],[6,5,2,'star1'],[7,7,11,'p3mercy2'],[10,0,3,'twin'],[12,2,3,'p3repair']]){
+  assert(!options(job,sub,level-1).includes(id),id+' early')
+  assert(options(job,sub,level).includes(id),id+' missing')
+ }
+})
+test('a divine smite is spent on a hit and can be cancelled after a miss',()=>{
+ const rolls=[12,10,1,12]
+ const d=pair(8,0,5,0,n=>n===20?rolls.shift():2)
+ d.pos=board.get('2,0')
+ const slots=d.slots.join()
+ d.tactic('smite')
+ d.shoot('melee')
+ assert.equal(d.slots.join(),slots)
+ assert.match(d.resources(),/Кара · круг 1/)
+ d.tactic('cancelSmite')
+ d.shoot('melee')
+ assert.equal(d.slots.join(),slots)
+ assert.doesNotMatch(d.resources(),/Кара · круг 1/)
+})
+test('map reinforcements require an unoccupied tile and respect walls, vision and the encounter reward',()=>{
+ const h=at(2,8),area=F.maps[0],tiles=area.board
+ const origin=area.start,tile=origin.edges.find(t=>!t.wall)
+ const hidden=tiles.get('5,0')
+ const run=(reinforcement,blocked=new Set())=>Y.duel(h,R.sheet(h),tiles,1,n=>n===20?16:2,false,{origin,tile,reinforcement,blocked})
+ const base=run(null)
+ assert(!base.group)
+ assert(!run(hidden,new Set([hidden])).group)
+ const b=run(hidden)
+ assert(!b.seeOther())
+ assert(!b.abilities().some(a=>a.id==='swapTarget'))
+ b.tactic('fireball')
+ assert.equal(b.other.enemyHP,b.enemyMax)
+ const open=run(origin.edges.find(t=>t!==tile&&!t.wall))
+ assert(open.seeOther())
+ assert.equal(open.reward,base.reward)
+ open.tactic('swapTarget')
+ assert.equal(open.unit,2)
+})

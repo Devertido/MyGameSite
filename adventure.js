@@ -11,7 +11,7 @@ const adventure=(()=>{
   $('crPack').disabled=moving||!!fight?.saving
   $('crPack').classList.toggle('lit',field.inventory().lit)
   $('crScene').textContent=cue?.round?'Раунд '+cue.round+' · '+(cue.fx?(cue.fx.spell?'Магия':'Атака'):'Перемещение'):
-   fight?'Раунд '+fight.round+' · '+(fight.result||'Ход '+fight.left+'/'+fight.speed+' фт'+(fight.canSee()?' · цель '+fight.feet()+' фт':' · нет обзора')):
+   fight?'Раунд '+fight.round+' · '+(fight.result||'Ход '+fight.left+'/'+fight.speed+' фт'+(fight.canSee()?' · цель '+(fight.group?'№'+fight.unit+' · ':'')+fight.feet()+' фт':' · нет обзора')):
    area.name+(area.tint===3||area.art?' · 5 фт за клетку':' · '+Math.floor(100*known/area.board.size)+'%')
   $('crCount').hidden=area.tint===3||!!fight
   $('crCount').textContent=area.town?field.inventory().town.silver+' сер.':'◆ '+n+' / 3'
@@ -108,9 +108,20 @@ const adventure=(()=>{
     el(details,'p',b.extra?'Осталось атак оружием · '+b.extra:b.used?'Основное действие потрачено.':'Атак за действие · '+b.attacks)
    }
    const items=list.filter(a=>id==='moves'?a.spell==null:a.spell!=null)
+   let search,spellRank=-1
+   if(items.length>7){
+    search=el(details,'input')
+    search.type='search';search.placeholder=id==='magic'?'Найти заклинание':'Найти приём'
+    search.setAttribute('aria-label',search.placeholder)
+    search.oninput=()=>render(spellRank)
+   }
    const render=rank=>{
+    spellRank=rank
     options.replaceChildren()
-    const subset=items.filter(a=>rank<0||a.spell===rank)
+    const norm=t=>t.toLowerCase().replaceAll('ё','е').trim()
+    const query=norm(search?.value||'')
+    const subset=items.filter(a=>(rank<0||a.spell===rank)&&norm(a.label+' '+a.desc).includes(query))
+    if(!subset.length)el(options,'p','Совпадений нет')
     for(const a of subset.sort((a,b)=>Number(b.available)-Number(a.available))){
      const btn=button(options,a.label,()=>{dialog.close();field.cancel();field.play(a.id)})
      btn.classList.add('crChoice')
@@ -149,13 +160,17 @@ const adventure=(()=>{
     check.type='checkbox';check.checked=field.paired
     check.onchange=()=>{field.paired=check.checked}
     el(ally,'span','С союзником до смены героя')
+    const group=el(p,'label','','crAlly36'),second=el(group,'input')
+    second.type='checkbox';second.checked=field.reinforce
+    second.onchange=()=>{field.reinforce=second.checked}
+    el(group,'span','Подкрепление врага до смены героя')
    }
    for(const foe of visibleTargets){
     const b=option(foe.name+' · '+foe.feet+' фт',()=>field.choose(foe.tile))
     b.classList.add('crChoice')
     el(b,'small',foe.hp+' ОЗ · КД '+foe.ac+' · +'+foe.reward+' XP')
    }
-   el(p,'p','Противники скрыты за стенами и в тумане войны. Бой идёт с одной целью. Отступление вернёт героя на клетку перед боем.')
+   el(p,'p','С подкреплением появится второй такой же враг, если рядом есть свободная видимая клетка. Опыт за бой прежний. При отступлении вы вернётесь на исходную клетку.')
    option('Вернуться на карту',()=>field.cancel()).classList.add('crChoice')
    dialog.showModal();dialog.scrollTop=0;return
   }
@@ -165,10 +180,14 @@ const adventure=(()=>{
    const ally=el(p,'label','','crAlly36'),check=el(ally,'input')
    check.type='checkbox'
    el(ally,'span','С союзником')
+   const group=el(p,'label','','crAlly36'),second=el(group,'input')
+   second.type='checkbox'
+   el(group,'span','Два противника')
+   el(p,'p','Нажмите на врага, чтобы сменить цель. Красная рамка отмечает выбранную цель. Опыт начисляется один раз за бой.')
    const titles=[active.level>=5?'Две атаки мечом вблизи':'Сближается и бьёт мечом','Стреляет издалека, вблизи достаёт кинжал','Ледяные заклинания и страх · сумрак','Нежить · уязвим к дробящему урону · сумрак','Зверь · сбивает с ног укусом','Стихийное существо · не боится огня']
    titles.forEach((text,type)=>{
     const foe=Duel.opponent(active.level,type)
-    const b=option(foe.name+' · КД '+foe.ac+' · '+foe.hp+' ОЗ',()=>field.startFight(type,check.checked),!type)
+    const b=option(foe.name+' · КД '+foe.ac+' · '+foe.hp+' ОЗ',()=>field.startFight(type,check.checked,second.checked),!type)
     b.classList.add('crChoice')
     el(b,'small',text+' · +'+foe.reward+' XP')
    })
@@ -180,18 +199,18 @@ const adventure=(()=>{
   }else{
    const b=battle
    el(p,'p','Вы · '+b.hp+'/'+b.max+' ОЗ · КД '+b.ac+' · '+b.left+' фт')
-   el(p,'p',b.canSee()?b.foe+' · '+b.enemyHP+'/'+b.enemyMax+' ОЗ · КД '+b.enemyAC+' · '+b.feet()+' фт':b.foe+' · вне поля зрения')
+   el(p,'p',b.canSee()?b.foe+(b.group?' №'+b.unit:'')+' · '+b.enemyHP+'/'+b.enemyMax+' ОЗ · КД '+b.enemyAC+' · '+b.feet()+' фт':b.foe+' · вне поля зрения')
    if(!b.result){
     tactics(p,b,dialog,tab)
    }
    option(b.encounter&&!b.result?'Отступить':'Вернуться на карту',()=>{field.cancel();field.play('exit')}).classList.add('crChoice')
-   option('Показать обоих бойцов',()=>field.center()).classList.add('crChoice')
+   option(b.group?'Показать всех бойцов':'Показать обоих бойцов',()=>field.center()).classList.add('crChoice')
   }
   el(p,'h3','Как сражаться')
   el(p,'p','Кнопка «Тактика» открывает действия и умения. В разделе «Реакции» можно отключить автоматическое срабатывание. За ход можно дополнительно использовать одно бонусное действие. Подробности бросков — в журнале.')
   el(p,'p','За ход можно пройти расстояние в пределах скорости и совершить действие. Число атак за действие зависит от уровня. Нажмите на клетку, подтвердите путь. Цель — соперник в красной рамке. После атаки можно продолжить движение.')
   el(p,'p','↑ даёт преимущество (лучший из двух бросков), ↓ означает помеху (худший). Стрельба вплотную идёт с помехой. Уход из ближнего боя даёт сопернику ответный удар. Отход предотвращает его, рывок добавляет движение, уклонение даёт врагу помеху.')
-  el(p,'p','Это адаптация для дуэли. Доступен набор боевых заклинаний, эффекты по области применяются к одной цели. Спарринг длится до 0 ОЗ. При выходе из приключения бой сбрасывается. Здоровье, позиция и прогресс на обычной карте сохраняются.')
+  el(p,'p','В спарринге можно выбрать двух противников. Коснитесь врага, чтобы переключить цель. Заклинания по площади могут задеть обе цели. На карте второй враг включается в меню «Враги». Спарринг длится до 0 ОЗ. При выходе из приключения бой сбрасывается. Здоровье, позиция и прогресс на обычной карте сохраняются.')
   dialog.showModal();dialog.scrollTop=0
  }
  const pins=$('crTownPins')
@@ -387,7 +406,7 @@ const adventure=(()=>{
    b.disabled=!!battle&&!battle.result
   }
   el(p,'h3','Умения по уровням')
-  el(p,'p','Золотым выделены умения подкласса. В бою откройте «Тактику», чтобы увидеть условия и стоимость действий, реакции и постоянные эффекты. Часть умений для исследования, группы и нескольких целей остаётся справочной.')
+  el(p,'p','Золотым выделены умения подкласса. В бою откройте «Тактику», чтобы увидеть условия и стоимость действий, реакции и постоянные эффекты. Для умений по нескольким целям выберите двух противников. Включите союзника для групповых умений. Часть возможностей из настольной игры, включая ролевые и исследовательские, показана для справки.')
   const buttons=row(p),steps=el(p,'div','','crSteps')
   function show(filter){
    steps.replaceChildren()
