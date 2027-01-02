@@ -11,7 +11,7 @@ const Duel=(()=>{
  function start(hero,sheet,board,type=0,roll=n=>1+Math.floor(Math.random()*n),paired=false,encounter=null,meal=0,{onEnemyStep,ammoStore,onEffect}={}){
   const l=sheet.level||1,p=sheet.proficiency||2,j=hero.job,k=hero.sub??0,m=sheet.mods
   const enemy=opponent(l,type),melee=()=>feet()===5
-  const dcIndex=[0,4,3,4,0,5,4,4,5,1,5,5,3][j]
+  const dcIndex=[0,4,3,4,0,5,4,4,5,1,5,5,3,3,3][j]
   const power=m[(j===0||j===9)&&k===2?3:dcIndex],dc=8+p+power,tier=Levels.tier(l)
   const is=(job,sub,n=1)=>j===job&&k===sub&&l>=n
   const bundle=Yard.ammunition(hero)
@@ -54,6 +54,7 @@ const Duel=(()=>{
   function spend(key,n=1){
    if(!(pools[key]>=n))return false
    pools[key]-=n
+   if(key==='sorcery')fire('sorcerySpent',{n})
    return true
   }
   const rank=()=>s.slots.findIndex(n=>n>0)+1
@@ -234,7 +235,7 @@ const Duel=(()=>{
   function equipment(mode){
    const w=Yard.weapon(hero,m,feet(),mode)
    w.weapon=!w.spell
-   w.kind=w.spell?(j===11?'силовой':'огонь'):w.ranged?'колющий':[2,3,7].includes(j)?'дробящий':'рубящий'
+   w.kind=w.spell?(j===11?'силовой':j===14?'психический':'огонь'):w.ranged?'колющий':[2,3,7,14].includes(j)?'дробящий':'рубящий'
    fire('equip',w)
    return w
   }

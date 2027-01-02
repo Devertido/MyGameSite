@@ -992,7 +992,7 @@ const HexField=(()=>{
      const hp=health(target)
      effect({pos:place,hp:heroHP,max:heroHP,dummy:target,dummyHP:hp},
       {...weapon,source:'hero',target:'dummy',amount:hit.damage,miss:!hit.hit,crit:hit.crit,
-       kind:weapon.spell?(hero.job===11?'силовой':'огонь'):''},place,target)
+       kind:weapon.spell?(hero.job===11?'силовой':hero.job===14?'психический':'огонь'):''},place,target)
      dummyHP.set(target,Math.max(0,hp-hit.damage))
     }
     const result=results.length>1?'Лучи · '+results.map(a=>a.damage).join(' + ')+' = '+damage+' урона':Yard.outcome(weapon,target.ac,results[0])

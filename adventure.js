@@ -785,19 +785,111 @@ const adventure=(()=>{
    el(grid,'b',values[i]+' ('+R.signed(mods[i])+')')
   })
  }
+ function choosePath(job,sub){
+  if(draft.job!==job){
+   draft.job=job
+   if(!choices.standard&&draft.method==='standard')draft.base=[...R.classes[job].standard]
+   R.fill(draft)
+  }
+  draft.sub=sub
+  editor()
+ }
+ function catalog(){
+  const pos=scroll.scrollTop,h=draft,level=Levels.levelOf(journey?.xp??0)
+  let selected=null,added=false
+  page.replaceChildren()
+  const head=row(page)
+  el(head,'h2','Классы и подклассы')
+  function close(item){
+   if(item)choosePath(item.job,item.sub)
+   else editor()
+   scroll.scrollTop=pos
+   $('crCatalog').focus({preventScroll:true})
+  }
+  button(head,'К герою',()=>close())
+  const tools=el(page,'div','','crFinder')
+  const search=el(tools,'input')
+  search.type='search';search.id='crSearch';search.placeholder='Класс или подкласс'
+  search.setAttribute('aria-label','Найти класс или подкласс')
+  const tabs=row(tools)
+  tabs.classList.add('crFilters')
+  const all=button(tabs,'Все · '+R.catalog.length,()=>filter(false))
+  const fresh=button(tabs,'Новые · '+R.search('',true).length,()=>filter(true))
+  const results=el(page,'div','','crCatalogResults')
+  function filter(next){
+   selected=null;added=next;search.value='';render()
+  }
+  function render(){
+   results.replaceChildren()
+   all.setAttribute('aria-pressed',String(!added))
+   fresh.setAttribute('aria-pressed',String(added))
+   scroll.scrollTop=0
+   const matches=R.search(search.value,added).filter(a=>selected===null||a.job===selected)
+   if(!matches.length){
+    el(results,'p','Совпадений нет. Попробуйте другое название или откройте весь каталог.')
+    button(results,'Сбросить поиск',()=>filter(false))
+    return
+   }
+   if(selected===null&&!search.value.trim()){
+    const grid=el(results,'div','','crClassGrid')
+    for(const [i,job] of R.classes.entries()){
+     const paths=matches.filter(a=>a.job===i)
+     if(!paths.length)continue
+     const tile=button(grid,'',()=>{selected=i;render()})
+     tile.dataset.classId=i
+     if(h.job===i)tile.setAttribute('aria-current','true')
+     portrait(tile,{job:i,race:h.race})
+     const line=el(tile,'span')
+     el(line,'b',job.name)
+     el(line,'small','к'+job.hp+' · '+(added?'Новых':'Подклассов')+' '+paths.length)
+    }
+    return
+   }
+   if(selected!==null){
+    const bar=row(results)
+    const back=button(bar,'‹ К классам',()=>{selected=null;render()})
+    const job=R.classes[selected]
+    el(bar,'h3',job.name)
+    el(results,'p','Кость хитов к'+job.hp+' · Спасброски — '+job.saves.map(i=>R.stats[i]).join(', ')+'. '+job.features)
+    back.focus({preventScroll:true})
+   }else el(results,'p','Найдено · '+matches.length).setAttribute('role','status')
+   const list=el(results,'div','','crPathGrid')
+   for(const a of matches){
+    const item={job:a.job,sub:a.sub,level}
+    const card=el(list,'div','','crPathCard')
+    const pick=button(card,'',()=>close(a))
+    pick.dataset.path=a.job+'-'+a.sub
+    if(h.job===a.job&&h.sub===a.sub)pick.setAttribute('aria-current','true')
+    el(pick,'small',R.classes[a.job].name+' · '+a.source)
+    el(pick,'b',a.name)
+    const caption=Talents.extra[a.job][a.sub]?.info||R.pathInfo(item).replace(/ (Доступно с \d+-го уровня|Подкласс открыт)\.$/,'')
+    el(pick,'span',caption)
+    const info=el(card,'details')
+    el(info,'summary','Умения с '+a.level+'-го уровня')
+    for(const n of Talents.levels(a.job,a.sub)){
+     el(info,'div',n+' ур. · '+Talents.at(a.job,a.sub,n),n<=level?'crFeature':'')
+    }
+   }
+  }
+  search.oninput=()=>{selected=null;render()}
+  render()
+ }
  function editor(){
   const h=draft,pos=scroll.scrollTop
   page.replaceChildren()
   const top=row(page);portrait(top,h);el(top,'h2','Новый герой')
-  el(page,'p','D&D 5e · 2014 · Уровень '+Levels.levelOf(journey?.xp??0)+' с учётом отметок за привычки. Выберите подкласс заранее. Часть умений доступна только в описании листа.')
+  el(page,'p','Уровень '+Levels.levelOf(journey?.xp??0)+' по привычкам · D&D 5e. Подкласс можно выбрать заранее.')
+  const browse=button(page,'',catalog)
+  browse.id='crCatalog'
+  el(browse,'b','Выбрать из каталога')
+  el(browse,'small',R.classes.length+' классов · '+R.catalog.length+' вариант подкласса')
   const p=panel(page),name=el(el(p,'label','Имя героя'),'input')
   name.maxLength=32;name.value=h.name;name.placeholder='Введите имя';name.id='crName'
   name.oninput=()=>{h.name=name.value}
   const grid=el(p,'div','','crGrid')
   function choice(key,title,items){
-   select(grid,title,items,h[key],i=>{
-    if(key==='job'&&!choices.standard&&h.method==='standard')h.base=[...R.classes[i].standard]
-    if(key==='job')h.sub=0
+   return select(grid,title,items,h[key],i=>{
+    if(key==='job')return choosePath(i,0)
     h[key]=i
     if(key!=='alignment')R.fill(h)
     editor()
@@ -805,11 +897,13 @@ const adventure=(()=>{
   }
   choice('race','Раса',R.races.map(r=>r.name+(unlocked(r)?'':' · '+r.cost+' ◉')))
   const race=R.races[h.race]
-  choice('job','Класс',R.classes.map(c=>c.name))
+  choice('job','Класс',R.classes.map(c=>c.name)).id='crClass'
   const job=R.classes[h.job]
   select(grid,'Подкласс · '+job.title,job.paths,h.sub,i=>{h.sub=i;editor()}).id='crSubclass'
   choice('bg','Предыстория',R.backgrounds.map(b=>b[0]))
   choice('alignment','Мировоззрение',R.alignments)
+  const extra=Talents.extra[h.job][h.sub]
+  if(extra)el(p,'small',extra.source+' · адаптация для дуэлей','crFeature')
   el(p,'p',R.pathInfo({...h,level:Levels.levelOf(journey?.xp??0)}))
   if(!unlocked(race))offer(row(p),race)
   if(h.race===12&&R.standalone(h)){

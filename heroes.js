@@ -31,7 +31,9 @@ const Realm=(()=>{
   {name:'Плут',hp:8,standard:[8,15,13,14,10,12],saves:[1,3],skills:[0,2,3,7,8,9,10,14,15,16,17],features:'Компетентность, скрытая атака и воровской жаргон.',gear:'Кожаный доспех, рапира, короткий лук и воровские инструменты.'},
   {name:'Чародей',hp:6,standard:[8,14,13,10,12,15],saves:[2,5],skills:[7,10,11,13,14,15],features:'Врождённая магия от Харизмы.',gear:'Два кинжала, магическая фокусировка и набор путешественника.'},
   {name:'Колдун',hp:8,standard:[8,14,13,12,10,15],saves:[4,5],skills:[3,4,5,10,11,13,15],features:'Магия договора от Харизмы.',gear:'Кожаный доспех, кинжалы, лёгкий арбалет и фокусировка.'},
-  {name:'Изобретатель',hp:8,standard:[8,14,13,15,12,10],saves:[2,3],skills:[2,3,4,5,11,12,16],features:'Магические устройства и заклинания от Интеллекта.',gear:'Чешуйчатый доспех, кинжал, лёгкий арбалет и инструменты.'}
+  {name:'Изобретатель',hp:8,standard:[8,14,13,15,12,10],saves:[2,3],skills:[2,3,4,5,11,12,16],features:'Магические устройства и заклинания от Интеллекта.',gear:'Чешуйчатый доспех, кинжал, лёгкий арбалет и инструменты.'},
+  {name:'Кровавый охотник',hp:10,standard:[10,15,14,13,12,8],saves:[1,3],skills:[0,3,4,6,7,9,11,13],features:'Проклятия и обряды от Интеллекта. Обряд требует ОЗ, но усиливает оружие.',gear:'Чешуйчатый доспех, рапира, длинный лук, стрелы и набор алхимика.'},
+  {name:'Псион',hp:6,standard:[8,14,13,15,12,10],saves:[3,4],skills:[2,3,7,10,11,12,14],features:'Заклинания от Интеллекта. Кости псионической энергии усиливают удары и защищают от урона.',gear:'Посох, кристалл и набор учёного.'}
  ]
  // Existing indices stay stable in local saves and in the encrypted profile.
  const paths=[
@@ -47,11 +49,27 @@ const Realm=(()=>{
   [3,'Плутовской архетип','Вор|Убийца|Мистический ловкач|Вдохновитель|Головорез|Сыщик|Разведчик|Фантом|Клинок души'],
   [1,'Происхождение','Драконья кровь|Дикая магия|Штормовое чародейство|Божественная душа|Теневая магия|Аберрантный разум|Заводная душа|Лунное чародейство'],
   [1,'Покровитель','Архифея|Исчадие|Великий Древний|Бессмертный|Небожитель|Ведьмовской клинок|Бездонный|Гений|Нежить'],
-  [3,'Специализация','Алхимик|Артиллерист|Боевой кузнец|Бронник']
+  [3,'Специализация','Алхимик|Артиллерист|Боевой кузнец|Бронник'],
+  [3,'Орден',''],
+  [3,'Псионическая дисциплина','']
  ]
  paths.forEach(([level,title,options],i)=>{
-  Object.assign(classes[i],{level,title,paths:options.split('|')})
+  const list=options?options.split('|'):[]
+  Talents.extra[i].forEach((entry,index)=>{list[index]=entry.name})
+  Object.assign(classes[i],{level,title,paths:list})
  })
+ const aliases=['Fighter','Ranger','Wizard','Cleric','Barbarian','Bard','Druid','Monk','Paladin','Rogue Разбойник','Sorcerer','Warlock Чернокнижник','Artificer Артифисер','Blood Hunter Охотник на кровь','Psion Псионик']
+ const normalize=str=>str.toLowerCase().replaceAll('ё','е')
+ const catalog=classes.flatMap((job,i)=>job.paths.map((name,sub)=>{
+  const entry=Talents.extra[i][sub]
+  const alias=i===0&&sub===3?'Знаменосец Banneret':entry?.alias||''
+  return {job:i,sub,name,source:entry?.source||'D&D 5e',added:!!entry,
+   level:Talents.levels(i,sub)[0],terms:normalize([job.name,aliases[i],name,alias,job.title,entry?.source].join(' '))}
+ }))
+ function search(query='',added=false){
+  const words=normalize(query).trim().split(/\s+/)
+  return catalog.filter(a=>(!added||a.added)&&words.every(word=>a.terms.includes(word)))
+ }
  const domains=['Благословение, Лечение ран','Приказ, Опознание','Огненные ладони, Огонь фей','Дружба с животными, Разговор с животными','Туманное облако, Волна грома','Очарование личности, Маскировка','Божественное благоволение, Щит веры','Псевдожизнь, Луч болезни','Обнаружение магии, Волшебная стрела','Опознание, Палящая кара','Порча, Псевдожизнь','Приказ, Героизм','Героизм, Убежище','Огонь фей, Сон']
  // Players can plan their subclass before they reach its first unlock.
  const specialties={
@@ -62,12 +80,14 @@ const Realm=(()=>{
   5:['Сбивает врагов с толку меткими словами','Поддерживает союзников в бою оружием','Вдохновляет чарами фей','Выполняет росчерки клинком','Превращает страх в психический урон','Убеждает и ослабляет решимость','Воплощает образы с помощью музыки','Призывает силу историй о духах'],
   6:['Получает магию родной местности','Превращается в могучих зверей','Лечит союзников энергией Страны Фей','Призывает духов зверей для поддержки отряда','Окружает себя опасными спорами','Принимает облик созвездия','Призывает огненного духа для атаки и спасения'],
   7:['Сбивает противников с ног ударами ладони','Использует темноту и безмолвие','Управляет стихиями с помощью ци','Получает временные ОЗ при победе над врагом','Выпускает лучи света','Уклоняется от ударов обманчивыми движениями','Оттачивает мастерство избранного оружия','Исцеляет или ранит касанием','Проявляет призрачные руки для дальних ударов','Атакует дыханием дракона'],
-  8:['Освящает оружие и изгоняет нежить','Призывает силы природы','Преследует одного опасного противника','Принимает вызов и защищает соратников','Устрашает врагов','Решает конфликты мирно и карает агрессоров','Совершает атлетические подвиги','Защищает мир от пришельцев с других планов','Подчиняет нежить и наводит ужас'],
+  8:['Освящает оружие и изгоняет нежить','Призывает силы природы','Преследует одного опасного противника','Подчиняет нежить и наводит ужас','Принимает вызов и защищает соратников','Устрашает врагов','Решает конфликты мирно и карает агрессоров','Совершает атлетические подвиги','Защищает мир от пришельцев с других планов'],
   9:['Быстро применяет предметы и взбирается на стены','Особенно опасен при внезапной атаке','Применяет иллюзии и невидимую магическую руку','Маскируется и руководит союзниками','Ведёт подвижную дуэль один на один','Распознаёт ложь и изучает движения противника','Ускользает при сближении с врагом','Использует силу душ умерших','Создаёт клинки из психической энергии'],
   12:['Готовит экспериментальные эликсиры','Создаёт магическую пушку','Сражается вместе со стальным защитником','Улучшает свой магический доспех']
  }
  function pathInfo(h){
   const job=classes[h.job],i=h.sub??0
+  const extra=Talents.extra[h.job][i]
+  if(extra)return extra.info+' '+((h.level??1)>=extra.levels[0]?'Подкласс открыт.':'Доступно с '+extra.levels[0]+'-го уровня.')
   if(job.level>1)return specialties[h.job][i]+'. '+((h.level??1)>=job.level?'Подкласс открыт.':'Доступно с '+job.level+'-го уровня.')
   if(h.job===3)return 'Всегда подготовлены — '+domains[i]+'.'+(i===6?' В бою доступна дополнительная атака.':i===0?' Лечение ран восстанавливает ещё 3 ОЗ.':'')
   if(h.job===10)return ['Драконья стойкость даёт +1 ОЗ и базовый КД 13 без доспехов.','Всплески дикой магии и потоки хаоса.','Стихийный язык и порыв ветра.','Доступ к магии жреца и благосклонность богов.','Глаза тьмы и сила могилы.','Телепатическая речь и псионические заклинания.','Магия порядка и восстановление равновесия.','Смена лунных фаз и лунное пламя.'][i]
@@ -81,7 +101,7 @@ const Realm=(()=>{
   const base=h.race===6?24:[0,7,8,11].includes(h.race)?0:12
   return h.job===1&&h.sub===2&&h.level>=3?(base?base+6:12):base
  }
- const skillSlots=h=>[2,3,2,2,2,3,2,2,2,4,2,2,2][h.job]
+ const skillSlots=h=>[2,3,2,2,2,3,2,2,2,4,2,2,2,3,2][h.job]
  const bonus=(h,i)=>races[h.race].bonus[i]+Number(h.race===12&&(h.plus??[1,2]).includes(i))
  const skills=['Атлетика','Уход за животными','Внимательность','Расследование','История','Природа','Выживание','Проницательность','Скрытность','Акробатика','Запугивание','Магия','Медицина','Религия','Убеждение','Обман','Ловкость рук','Выступление']
  const skillStats=[0,4,4,3,3,3,4,4,1,1,5,3,4,4,5,5,1,5]
@@ -120,16 +140,19 @@ const Realm=(()=>{
   const heavy=h.job===0||h.job===8||h.job===3&&[0,3,4,6,9,11,13].includes(h.sub??0)
   const [,dex,con,,wis]=mods
   let ac=[19,11+dex,10+dex,heavy?18:16+Math.min(2,dex),10+dex+con,11+dex,13+dex,
-   10+dex+wis,18,11+dex,(draconic?13:10)+dex,11+dex,14+Math.min(2,dex)][h.job]
+   10+dex+wis,18,11+dex,(draconic?13:10)+dex,11+dex,14+Math.min(2,dex),14+Math.min(2,dex),10+dex][h.job]
+  if(job===5&&sub===8&&level>=3)ac=Math.max(ac,10+dex+mods[5])
   const slow=small(h)||[2,4].includes(h.race)
   let speed=(slow?25:h.race===1?35:30)-(heavy&&values[0]<13&&![2,4].includes(h.race)?10:0)
   if(job===8&&sub===7&&level>=7)speed+=10
   if(job===7&&level>=2)speed+=10+Math.floor((level-2)/4)*5
   if(job===4&&level>=5||job===9&&sub===6&&level>=9)speed+=10
+  if(job===13&&level>=10)speed+=5
   if(job===3&&sub===9)ac+=1+Number(level>=6)
   const proficiency=Levels.prof(level),attacks=Levels.attacks(job,sub,level)
   const magic=Levels.magic(job,sub,level)
   const saves=stats.map((_,i)=>mods[i]+proficiency*Number(classes[job].saves.includes(i)||job===7&&level>=14||i===4&&(job===9&&level>=15||job===1&&sub===2&&level>=7||job===0&&sub===6&&level>=7))+(job===8&&level>=6?Math.max(1,mods[5]):0))
+  if(job===13&&level>=10)for(const i of [0,1,2])saves[i]+=Math.max(1,mods[3])
   const skillsKnown=[...fixed(h),...h.picks]
   const expert=new Set()
   if(job===9||job===5&&level>=3){
@@ -170,7 +193,7 @@ const Realm=(()=>{
    unique(h.lang,extraLanguages(h),languages.map((_,i)=>i).filter(i=>!tongues(h).includes(i)))
  }
  function preset(job=0,race=0){
-  const h={name:'',method:'ritm',race,job,sub:0,bg:[0,3,1,2,0,3,2,2,0,3,1,1,1][job],alignment:1,base:[...classes[job].standard]}
+  const h={name:'',method:'ritm',race,job,sub:0,bg:[0,3,1,2,0,3,2,2,0,3,1,1,1,0,1][job],alignment:1,base:[...classes[job].standard]}
   fill(h)
   return h
  }
@@ -182,5 +205,5 @@ const Realm=(()=>{
  function roll(random=Math.random){
   return Array.from({length:6},()=>Array.from({length:4},()=>Math.floor(random()*6)+1).sort((a,b)=>b-a))
  }
- return {bonus,pathName,pathInfo,vision,small,methods,budget,cost,standalone,roll,stats,races,classes,skills,skillStats,backgrounds,alignments,languages,mod,signed,sheet,fixed,skillCount,options,tongues,extraLanguages,valid,preset,fill}
+ return {bonus,pathName,pathInfo,catalog,search,vision,small,methods,budget,cost,standalone,roll,stats,races,classes,skills,skillStats,backgrounds,alignments,languages,mod,signed,sheet,fixed,skillCount,options,tongues,extraLanguages,valid,preset,fill}
 })()

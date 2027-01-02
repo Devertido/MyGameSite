@@ -32,6 +32,298 @@ function PathCombat(c){
  const control=(n,stat,key,range,pay,cost=action)=>button(n,'Спасбросок '+Realm.stats[stat]+' · '+key,cost,()=>saveEffect(stat,key,10,true),()=>true,pay,range)
  const extraRoll=(a,n)=>{if(a.hit.d20!==1&&a.hit.total+n>=s.enemyAC){a.hit=Yard.attack({...a.w,fixed:a.hit.d20,bonus:a.w.bonus+n},s.enemyAC,roll);a.w.bonus+=n}}
  const addAdvantage=(n,cond)=>{if(ready(n))on('equip',w=>{if(cond(w))w.advantage=true})}
+ // Expansion paths use named keys. A planned specialization stays dormant
+ // until its first milestone, including paths with a later 2024 unlock.
+ const entry=Talents.extra[j][k]
+ if(entry){
+  if(l<entry.levels[0])return
+  const id=entry.id
+  const die=4+2*tier
+  const healSelf=()=>s.hp<s.max||'ОЗ полны'
+  const ward=(n,amount)=>response(n,'Уменьшить полученный урон','reduce',a=>!a.ally,a=>{a.hit.damage=Math.max(0,a.hit.damage-amount())})
+  const counter=(n,cost)=>response(n,'Ответить на промах в ближнем бою','evaded',a=>!a.ally&&melee(),()=>strike(equipment('melee')),cost)
+  const guard=(n,ac)=>on('target',a=>{if(!a.ally&&has(name(n)))a.ac+=ac})
+  const oncePerTurn=(n,desc,d,cond)=>hitOnce(n,desc,a=>a.add(1,d),cond)
+  if(id==='gunslinger'){
+   const max=int(m[4])
+   pool('grit','Выдержка',max)
+   button(3,'Преимущество на следующий выстрел в этот ход',free,()=>{turn.trick=true},()=>!turn.trick||'Уже подготовлено',['grit'])
+   on('swing',w=>{if(turn.trick&&w.ranged){w.advantage=true;turn.trick=false}})
+   on('hit',a=>{if(a.hit.crit&&a.w.ranged)pools.grit=Math.min(max,pools.grit+1)})
+   if(l>=7)on('initiative',a=>{a.bonus+=p})
+   if(l>=10)on('equip',w=>{if(w.ranged){w.bonus++;if(l>=18)w.critAt=19}})
+   if(l>=15)menu(add=>add('snap','Молниеносный выстрел','Потратить пулю на дополнительный выстрел',bonus,
+    s.ammo>0||'Нет пуль',()=>strike(equipment('ranged')),['grit'],60))
+  }
+  if(id==='winter'){
+   hitOnce(3,'Первое попадание оружием за ход добавляет кость урона и замедляет врага.',a=>{
+    a.add(1,l>=11?8:4);inflict('Замедление')
+   },a=>a.w.weapon)
+   resist(7,'холод')
+   if(l>=11)on('hit',a=>{if(a.hit.crit)inflict('Обездвижен')})
+   if(l>=15)response(15,'Помеха на атаку замедленного врага','target',a=>!a.ally&&afflicted('Замедление'),a=>{a.w.disadvantage=true})
+  }
+  if(id==='hollow'){
+   button(3,'+1 КД на 10 раундов. Враг в 10 фт совершает спасбросок МДР от страха.',bonus,()=>effect(name(3),10),()=>!has(name(3))||'Уже действует',limit(3,p))
+   guard(3,1)
+   on('enemyStart',()=>{if(has(name(3))&&feet()<=10&&!enemySave(4)){inflict('Страх');if(l>=11)inflict('Без реакции')}})
+   if(l>=7){
+    on('save',a=>{if(a.i===2)a.bonus+=int(power)})
+    hitOnce(7,'При половине ОЗ и ниже попадание в облике лечит на 1к6.',()=>heal(roll(6),name(7)),()=>has(name(3))&&s.hp<=s.max/2)
+   }
+   if(l>=15)counter(15)
+  }
+  if(id==='bloodMagic'){
+   response(2,'Потерять 1 ОЗ и прибавить 1к6 к промаху заклинанием','miss',a=>s.hp>1&&a.w.spell&&a.hit.d20!==1&&a.hit.total+6>=a.ac,
+    a=>{s.hp--;extraRoll(a,roll(6))},limit(2,p)[0])
+   if(l>=6)on('damaged',a=>{if(feet()<=60&&!turn.bond){turn.bond=true;hurt(Math.min(a.n,int(power)),name(6),'некротический')}})
+   if(l>=10)on('save',a=>{if(a.name==='Концентрация')a.adv=true})
+   if(l>=14)on('incoming',a=>{if(s.hp<=s.max/2&&a.physical)a.resist=true})
+  }
+  if(id==='bloodDomain'){
+   oncePerTurn(1,'Попадание заклинанием наносит ещё 1к4 урона.',4,a=>a.w.spell)
+   button(2,'Живая цель теряет движение и реакцию на раунд. Спасбросок ТЕЛ.',action,()=>{
+    if(!enemySave(2)){inflict('Обездвижен');inflict('Без реакции');if(l>=6)moveEnemy(3,false)}
+   },()=>!enemy.undead&&!enemy.elemental||'Только живая цель',channel,60)
+   if(l>=17)on('enemyStart',()=>{if(feet()<=10&&!enemy.undead&&!enemy.elemental)hurt(roll(10),name(17),'некротический')})
+  }
+  if(id==='moonDomain'){
+   response(1,'Свет луны даёт +2 КД против одной атаки','defend',a=>!a.hit.crit&&a.hit.total<a.ac+2,a=>{a.ac+=2},limit(1,int(power))[0])
+   button(2,'Излучение 2к8 + уровень. ЛОВ вдвое. Следующая атака с преимуществом.',action,()=>{
+    burst(name(2),1,2,8,l,true,'излучение');inflict('Лунный свет',2)
+   },()=>true,channel,60)
+   on('swing',w=>{if(afflicted('Лунный свет')){w.advantage=true;delete c.ailments['Лунный свет']}})
+   if(l>=6)on('target',a=>{if(afflicted('Лунный свет'))a.w.disadvantage=true})
+   if(l>=17)castMove(17,30,limit(17,p))
+  }
+  if(id==='tree'){
+   one(3,'В начале ярости получите временные ОЗ по уровню.',()=>on('rage',()=>temp(l)))
+   if(l>=6)response(6,'Притянуть цель и остановить её · СИЛ','enemyStart',()=>has('Ярость')&&feet()>5&&feet()<=30,()=>{
+    if(!enemySave(0,strDC)){moveEnemy(5,false);inflict('Обездвижен')}
+   })
+   if(l>=10)on('equip',w=>{if(has('Ярость')&&!w.ranged)w.reach=15})
+   button(14,'Выберите свободную клетку в 60 фт во время ярости',bonus,()=>teleport(60),inRage)
+  }
+  if(id==='wildHeart'){
+   for(const [key,label,desc] of [['bear','Медведь','Стойкость к стихиям'],['eagle','Орёл','Рывок и отход'],['wolf','Волк','Преимущество союзнику']])
+    button(3,desc+' во время ярости',free,()=>{
+     state.spirit=key;effect(label,10)
+     if(key==='eagle'){s.left+=s.speed;s.disengaged=true}
+    },()=>!has('Ярость')?'Только в ярости':!state.spirit||'Дух уже выбран',null,0,key,name(3)+' · '+label)
+   on('expire',a=>{if(a.key==='Ярость'){state.spirit=null;for(const n of ['Орёл','Волк','Медведь'])expire(n)}})
+   on('incoming',a=>{if(state.spirit==='bear'&&!['психический','силовой','излучение','некротический'].includes(a.kind))a.resist=true})
+   on('allyAttack',a=>{if(state.spirit==='wolf')a.advantage=true})
+   if(l>=6)on('initiative',a=>{a.adv=true})
+   if(l>=14)hitOnce(14,'В ярости повалить цель при провале СИЛ.',()=>saveEffect(0,'Сбит с ног',2,false,strDC),()=>has('Ярость')&&melee())
+  }
+  if(id==='juggernaut'){
+   hitOnce(3,'В ярости оттолкнуть на 5 фт при провале СИЛ.',()=>{if(!enemySave(0,strDC))moveEnemy(l>=10?2:1)},a=>!a.w.ranged&&has('Ярость'))
+   if(l>=6)on('hit',a=>{if(!a.w.ranged&&enemy.elemental)a.add(1,8)})
+   if(l>=14)on('start',()=>{if(has('Ярость')){state.afraid=false;temp(p)}})
+  }
+  if(id==='dance'){
+   one(3,'Защита без доспеха от Ловкости и Харизмы учтена в листе.')
+   button(3,'Удар в танце и отступление на 10 фт без ответного удара',bonus,()=>{
+    strike({name:'Па',die:l>=15?12:l>=10?10:l>=5?8:6,damage:m[1],bonus:p+m[1],weapon:true,kind:'дробящий'})
+    s.left+=10;s.disengaged=true
+   },()=>true,bard,5)
+   if(l>=6)on('initiative',a=>{a.bonus+=roll(6)})
+   if(l>=14)state.evasion=true
+  }
+  if(id==='moonBard'){
+   button(3,'Прыжок на 30 фт и невидимость до следующего хода',bonus,()=>{
+    teleport(30);effect('Невидимость')
+    if(l>=6)temp(roll(8)+int(power))
+    if(l>=14&&feet()<=30)burst(name(14),4,3,8,0,true,'излучение')
+   },()=>true,bard)
+  }
+  if(id==='tragedy'){
+   one(3,'При единице на атаке верните вдохновение.',()=>on('miss',a=>{if(a.hit.d20===1)pools.bard=Math.min(int(power),pools.bard+1)}))
+   response(3,'Снизить спасбросок врага на кость вдохновения','enemySave',()=>true,a=>{a.bonus-=roll(l>=15?12:l>=10?10:l>=5?8:6)},'bard')
+   buff(6,'Критические попадания на 18–20 в течение 10 раундов',bonus,10,limit(6))
+   if(l>=6)on('equip',w=>{if(has(name(6)))w.critAt=18})
+   if(l>=14)once(14,'На два раунда +2 КД и преимущество на атаки',()=>effect(name(14),2),bonus)
+   if(l>=14)guard(14,2)
+   addAdvantage(14,()=>has(name(14)))
+  }
+  if(id==='sea'){
+   const reach=l>=6?10:5
+   menu(add=>add('p3',name(3),'Волна холода в '+reach+' фт · ТЕЛ, при провале отталкивание на 15 фт. Поддержание ауры бесплатно.',bonus,true,()=>{
+    if(!has(name(3)))effect(name(3),10)
+    if(feet()<=reach&&!enemySave(2)){hurt(dice(int(power),6),name(3),'холод');if(!s.result)moveEnemy(3)}
+   },has(name(3))?null:shape))
+   if(l>=10)on('incoming',a=>{if(has(name(3))&&['холод','звук','электричество'].includes(a.kind))a.resist=true})
+   if(l>=14)on('allyAttack',w=>{if(has(name(3)))w.damage+=int(power)})
+  }
+  if(id==='blighted'){
+   button(2,'ЛОВ · опутать цель на 2 раунда, повторный спасбросок в конце хода',action,()=>saveEffect(1,'Опутан',2,true),()=>true,limit(2,p),60)
+   if(l>=6)on('allyAttack',w=>{w.damage+=p})
+   button(10,'Призвать саженец скверны',bonus,()=>companion('Саженец',5*l,8),()=>!allyAlive()||'Спутник уже здесь',shape)
+   if(l>=14)on('start',()=>{if(afflicted('Опутан'))temp(p)})
+  }
+  if(id==='elements'){
+   buff(3,'Досягаемость 15 фт и отталкивание при провале СИЛ',bonus,10,ki)
+   on('equip',w=>{if(has(name(3))&&!w.ranged)w.reach=15})
+   hitOnce(3,'Отбросить врага на 10 фт.',()=>{if(!enemySave(0))moveEnemy(2)},a=>has(name(3))&&!a.w.ranged)
+   button(6,'Взрыв огня · ЛОВ вдвое',action,()=>burst(name(6),1,3,2+2*tier,0,true,'огонь'),()=>true,['ki',2],120)
+   if(l>=11)on('start',()=>{if(has(name(3)))s.left+=15})
+   if(l>=17)on('incoming',a=>{if(has(name(3))&&a.kind==='огонь')a.resist=true})
+  }
+  if(id==='mystic'){
+   one(3,'В «Магии» доступны щит, луч, электрошок и волшебная стрела.')
+   if(l>=6)on('cast',()=>{turn.arcPunch=true})
+   button(6,'Безоружный удар после заклинания в этот ход',bonus,()=>{
+    for(let i=0;i<(l>=11?2:1)&&!s.result;i++)strike({name:'Тайный удар',die:2+2*tier,damage:m[1],bonus:p+m[1],weapon:true,kind:'силовой'})
+   },()=>turn.arcPunch||'Нужно заклинание с ячейкой',ki,5)
+   if(l>=17)on('cast',()=>{pools.ki=Math.min(l,pools.ki+1)})
+  }
+  if(id==='cobalt'){
+   counter(3)
+   if(l>=6)on('flurry',()=>inflict('Без реакции'))
+   if(l>=11)menu(add=>add('secondReaction','Ясный разум','Восстановить реакцию один раз за ход',free,
+    s.reaction&&!turn.recovered||'Нужна потраченная реакция',()=>{s.reaction=false;turn.recovered=true},ki))
+   if(l>=17)oncePerTurn(17,'+1к10 против противника без реакции.',10,()=>afflicted('Без реакции'))
+  }
+  if(id==='genies'){
+   for(const [suffix,kind] of [['fire','огонь'],['wind','звук'],['water','холод'],['earth','дробящий']]){
+    button(3,'2к6 + ХАР урона. СИЛ против отталкивания.',bonus,()=>{
+     state.genie=kind;hurt(dice(l>=15?4:2,6)+int(power),name(3),kind)
+     if(!s.result&&!enemySave(0))moveEnemy(2)
+    },()=>true,channel,30,suffix,name(3)+' · '+kind)
+   }
+   if(l>=7)on('incoming',a=>{if(a.kind===state.genie||has(name(20))&&!a.physical)a.resist=true})
+   buff(20,'Сопротивление магическому урону и +1к8 к атакам на 10 раундов',bonus,10,limit(20))
+   if(l>=20)on('hit',a=>{if(has(name(20)))a.add(1,8)})
+  }
+  if(id==='openSea'){
+   buff(3,'Дальние атаки против вас с помехой на 10 раундов',action,10,channel)
+   on('target',a=>{if(has(name(3))&&a.w.ranged)a.w.disadvantage=true})
+   button(3,'СИЛ · оттолкнуть противника на 10 фт',bonus,()=>{if(!enemySave(0))moveEnemy(2)},()=>true,channel,30,'tide','Прилив')
+   if(l>=7)on('start',()=>{state.prone=false;s.disengaged=true})
+   if(l>=15)response(15,'Ответить волной на сближение','approach',()=>true,()=>burst(name(15),0,2,8,0,true,'дробящий'))
+   buff(20,'Атаки с преимуществом на 10 раундов',bonus,10,limit(20))
+   addAdvantage(20,()=>has(name(20)))
+  }
+  if(id==='three'){
+   one(3,'Скрытая атака вызывает страх при провале МДР.',()=>on('sneak',()=>saveEffect(4,'Страх')))
+   if(l>=9)on('target',a=>{if(afflicted('Страх'))a.ac+=2})
+   if(l>=13)on('start',()=>{if(s.enemyHP*2<=s.enemyMax)s.left+=15})
+   if(l>=17)on('hit',a=>{if(a.sneak)a.add(2,6)})
+  }
+  if(id==='spellfire'){
+   button(3,'Луч излучения · '+tier+'к8 + ХАР',action,()=>spellAttack(name(3),tier,8,int(power),true,'излучение'),()=>true,['sorcery'],90)
+   if(l>=6)response(6,'Перехватить заклинание и получить единицы чародейства','enemySpell',a=>!a.cancel&&a.rank>0&&feet()<=60,
+    a=>{a.cancel=true;pools.sorcery=Math.min(l,pools.sorcery+a.rank);temp(a.rank+power)},limit(6)[0])
+   castMove(14,30,['sorcery'])
+   if(l>=18)on('damageOut',a=>{if(a.kind==='излучение')a.n+=roll(8)})
+  }
+  if(id==='runechild'){
+   pool('runes','Заряженные руны',1)
+   on('sorcerySpent',a=>{pools.runes=Math.min(l,pools.runes+a.n)})
+   response(1,'Потратить руну и уменьшить урон на 1к6','reduce',a=>!a.ally||l>=14,
+    a=>{a.hit.damage=Math.max(0,a.hit.damage-roll(l>=14?8:6))},'runes')
+   button(6,'Преимущество на спасброски до следующего хода',bonus,()=>effect(name(6)),()=>true,['runes'])
+   if(l>=6)on('save',a=>{if(has(name(6)))a.adv=true})
+   if(l>=18)on('cast',a=>heal(a.rank,name(18)))
+  }
+  if(id==='vestige'){
+   button(3,'Зажечь искру на 10 раундов. Временные ОЗ и удар светом раз за ход.',bonus,()=>{
+    effect(name(3),10);temp(l+int(power))
+   },()=>!has(name(3))||'Искра горит',limit(3,p))
+   oncePerTurn(3,'Искра добавляет кость к первому попаданию.',l>=10?8:6,()=>has(name(3)))
+   if(l>=6)response(6,'Вспышка при попадании по вам','struck',a=>!a.ally&&has(name(3)),()=>hurt(roll(6)+int(power),name(6),'излучение'))
+   if(l>=14)on('fatal',()=>{if(!s.hp&&has(name(3))&&!state.revived){state.revived=true;s.hp=1;expire(name(3))}})
+  }
+  if(id==='map'){
+   const cost=Math.ceil(s.speed/10)*5
+   button(3,'За '+cost+' фт движения прыгните на '+(l>=15?30:10)+' фт без ответной атаки',free,()=>{
+    s.left-=cost;teleport(l>=15?30:10)
+   },()=>turn.teleport?'Выберите клетку':s.left>=cost||'Недостаточно движения')
+   button(5,'Отметить цель на один раунд. Преимущество на атаки по ней.',bonus,()=>inflict('На карте',1),()=>true,limit(5,p),90)
+   addAdvantage(5,()=>afflicted('На карте'))
+   if(l>=9)ward(9,()=>roll(6)+int(power))
+  }
+  if(id==='stitch'){
+   companion('Оживлённый страж',5*l+int(power),l>=9?10:8)
+   one(3,'Приказ спутнику требует бонусного действия. Его попадание лишает врага реакции.')
+   on('allyAttack',w=>{if(l>=9)w.damage+=power})
+   on('allyHit',a=>{if(a.hit.hit)inflict('Без реакции')})
+   button(5,'Лечение спутника на 2к8 + ИНТ и 1к8 электричеством по соседнему врагу',action,()=>{
+    heal(dice(2,8)+power,name(5),s.ally)
+    if(melee())hurt(roll(8),name(5),'электричество')
+   },()=>allyAlive()&&s.ally.hp<s.ally.max||'Нужен раненый спутник',limit(5,p))
+   if(l>=15)response(15,'Перенести до половины урона на спутника','reduce',a=>!a.ally&&allyAlive(),
+    a=>{const n=Math.min(s.ally.hp,Math.floor(a.hit.damage/2));s.ally.hp-=n;a.hit.damage-=n})
+  }
+  if(id==='ghost'){
+   one(3,'Проклятие действует на нежить и стихии без платы кровью. Дополнительная кость против нежити.')
+   on('hit',a=>{if(state.rite&&a.w.weapon&&(enemy.undead||l>=11&&state.brand))a.add(1,2+2*tier)})
+   castMove(7,30,limit(7,p))
+   button(15,'МДР · изгнать нежить на 2 раунда',bonus,()=>saveEffect(4,'Изгнание',2),()=>enemy.undead||'Только нежить',['blood'],30)
+   if(l>=18)on('fatal',()=>{if(!s.hp&&state.rite){state.rite=false;expire('Обряд рассвета');s.hp=1}})
+  }
+  if(id==='lycan'){
+   buff(3,'Когти, +1 КД, сопротивление физическому урону на 10 раундов',bonus,10,limit(3,l>=11?2:1))
+   guard(3,1)
+   on('incoming',a=>{if(has(name(3))&&a.physical)a.resist=true})
+   on('equip',w=>{if(has(name(3))&&!w.ranged){w.name='Когти';w.die=l>=11?8:6;w.damage+=l>=18?3:l>=11?2:1;w.bonus+=Number(l>=7)+Number(l>=15&&!!state.brand)}})
+   if(l>=11)on('start',()=>{if(has(name(3))&&s.hp<=s.max/2)heal(1+int(m[2]),name(11))})
+  }
+  if(id==='mutant'){
+   for(const [key,desc] of [['Зоркость','Бонус к попаданию и урону'],['Каменная кожа','Повышение КД']])
+    button(3,desc+' на 10 раундов',bonus,()=>effect(key,10),()=>!has(key)||'Уже действует',['mixture'],0,key,name(3)+' · '+key)
+   pool('mixture','Мутаген',l>=18?3:l>=11?2:1)
+   on('equip',w=>{if(has('Зоркость')){w.bonus+=l>=11?2:1;w.damage+=l>=11?2:1}})
+   on('target',a=>{if(!a.ally&&has('Каменная кожа'))a.ac+=2})
+   if(l>=7)on('incoming',a=>{if(a.kind==='яд')a.immune=true})
+   if(l>=15)on('start',()=>{if(has('Каменная кожа'))temp(p)})
+  }
+  if(id==='profane'){
+   one(3,'Заклинание «Печать договора» и заговор «Мистический заряд» открыты в разделе «Магия».')
+   spells('pactBolt','Печать договора',1,r=>(r+1)+'к8 некротического урона',r=>{
+    spellAttack('Печать договора',r+1,8,l>=11&&state.brand?power:0,true,'некротический')
+   },()=>true,90)
+   menu(add=>add('pactRay','Мистический заряд',tier+'к10 силового урона',action,true,()=>{
+    turn.cantrip=true;spellAttack('Мистический заряд',tier,10)
+   },null,120,0))
+   button(7,'После заговора атаковать оружием вблизи',bonus,()=>strike(equipment('melee')),()=>turn.cantrip||'Сначала заговор',null,5)
+   if(l>=15)once(15,'Похитить 3к6 ОЗ и вернуть половину',()=>heal(Math.floor(hurt(dice(3,6),name(15),'некротический')/2)),action,5)
+   if(l>=18)on('win',()=>heal(int(power)+l,name(18)))
+  }
+  if(id==='metamorph'){
+   button(3,'Удары вблизи от Интеллекта, 1к10 урона и временные ОЗ',bonus,()=>{
+    effect(name(3),10);temp(l+roll(die))
+   },()=>!has(name(3))||'Уже действует',['psi'])
+   on('equip',w=>{if(has(name(3))&&!w.ranged)Object.assign(w,{name:'Живой молот',die:10,damage:power,bonus:p+power,reach:l>=14?15:5})})
+   if(l>=6)on('attackAction',a=>{if(has(name(3)))a.count++})
+   button(6,'Восстановить ОЗ на кость энергии + ИНТ',bonus,()=>heal(roll(die)+int(power)),healSelf,['psi'])
+   if(l>=10)guard(3,2)
+  }
+  if(id==='warp'){
+   castMove(3,l>=14?60:30,['psi'])
+   button(6,'СИЛ · вытолкнуть врага на 15 фт и нанести 2к8 силового урона',bonus,()=>{
+    if(!enemySave(0)){moveEnemy(3);hurt(dice(2,8),name(6),'силовой')}
+   },()=>true,['psi'],60)
+   if(l>=10)response(10,'Помеха на атаку издалека','target',a=>!a.ally&&a.w.ranged,a=>{a.w.disadvantage=true},'psi')
+  }
+  if(id==='kinetic'){
+   button(3,'СИЛ · при провале урон и отталкивание на 10 фт',bonus,()=>{
+    if(!enemySave(0)){hurt(roll(l>=10?die:4)+int(power),name(3),'силовой');if(!s.result)moveEnemy(2)}
+   },()=>true,null,60)
+   if(l>=6)response(6,'Помеха на выстрел','target',a=>!a.ally&&a.w.ranged&&!a.w.spell,a=>{a.w.disadvantage=true})
+   button(14,'СИЛ · 4к10 силового урона и обездвиживание',action,()=>{
+    if(!enemySave(0)){hurt(dice(4,10),name(14),'силовой');inflict('Обездвижен')}
+   },()=>true,['psi',2],60)
+  }
+  if(id==='telepath'){
+   button(3,'МДР · психический урон и помеха на следующую атаку',bonus,()=>{
+    if(!enemySave(4)){hurt(dice(l>=10?2:1,die),name(3),'психический');turn.mock=true}
+   },()=>true,['psi'],60)
+   resist(6,'психический')
+   control(14,4,'Ошеломление',60,['psi',2])
+  }
+  return
+ }
  if(j===0){
   if(k===0){
    one(3,'Критическое попадание оружием на '+(l>=15?'18–20':'19–20')+'.')

@@ -76,7 +76,7 @@ function ClassCombat(c){
   !s.form||l>=18||'Сначала верните обычный облик',()=>{
    turn.cantrip=true;cast();turn.hidden=false
   },null,range,0))
- const arcane=slot(2,10,12)||is(0,2,3)||is(9,2,3)
+ const arcane=slot(2,10,12)||is(7,11,3)||is(0,2,3)||is(9,2,3)
  if(arcane){
   cantrip('iceRay','Ледяной луч',tier+'к8 холодом, при попадании −10 фт скорости на ход.',60,()=>{
    if(spellAttack('Ледяной луч',tier,8,0,true,'холод')?.hit)inflict('Замедление')
@@ -208,6 +208,56 @@ function ClassCombat(c){
   const guardians=()=>{if(has('Духовные стражи')&&feet()<=15)burst('Духовные стражи',4,state.guardians,8,0,true,'излучение')}
   on('enemyStart',guardians);on('approach',guardians)
  }
+ if(j===13){
+  const die=2+2*tier,ghost=is(13,0,3)
+  const uses=l>=17?4:l>=13?3:l>=6?2:1
+  pool('blood','Проклятия',uses+Number(ghost))
+  passive('Охотничье чутьё','Преимущество на инициативу против нежити.')
+  on('initiative',a=>{if(enemy.undead)a.adv=true})
+  const price=()=>{
+   const loss=l===20?Math.min(roll(die),roll(die)):roll(die)
+   s.hp-=loss;log('Плата кровью · −'+loss+' ОЗ')
+  }
+  const safe=()=>s.hp>die||'Нужно больше '+die+' ОЗ для безопасного обряда'
+  menu(add=>{
+   const immune=(enemy.undead||enemy.elemental)&&!ghost
+   add('bloodBind','Проклятие оков','СИЛ · лишить движения и реакций на раунд.'+(immune?' Усиление стоит 1к'+die+' ОЗ.':''),bonus,!immune||safe(),()=>{
+    if(immune)price()
+    if(!enemySave(0)){inflict('Обездвижен');inflict('Без реакции')}
+   },['blood'],30)
+   if(l>=2)add('rite','Багровый обряд','Потеряйте 1к'+die+' ОЗ. До конца боя каждое попадание оружием наносит ещё 1к'+die+' урона.',bonus,
+    state.rite?'Обряд уже действует':safe(),()=>{price();state.rite=true;effect(ghost?'Обряд рассвета':'Багровый обряд',100)})
+   if(l>=6)add('brand','Клеймо возмездия','При получении урона враг теряет '+int(power)*(l>=13?2:1)+' ОЗ. Нужен удар с обрядом.',free,
+    state.brand?'Клеймо нанесено':state.ritualHit||'Сначала попадите оружием с обрядом',()=>{state.brand=true;inflict('Клеймо',100)},null,60)
+  })
+  on('hit',a=>{
+   if(!state.rite||!a.w.weapon)return
+   state.ritualHit=true
+   a.add(1,die)
+  })
+  on('damaged',()=>{if(state.brand)hurt(int(power)*(l>=13?2:1),'Клеймо','психический')})
+  if(l>=10)passive('Закалённое тело','Бонус к физическим спасброскам и скорости учтён в листе.')
+  if(l>=14)on('save',a=>{if(/Страх|ужаса|Очарование/.test(a.name))a.adv=true})
+  if(l===20)passive('Мастер крови','При плате кровью берётся меньшая из двух костей.')
+ }
+ if(j===14){
+  const die=4+2*tier
+  pool('psi','Псионика · к'+die,2*p)
+  menu(add=>add('focusPsi','Фокус мысли','Следующее попадание в этот ход наносит дополнительно 1к'+die+' + ИНТ урона.',bonus,
+   !turn.psi||'Уже подготовлено',()=>{turn.psi=true},['psi']))
+  on('hit',a=>{if(turn.psi){turn.psi=false;a.add(1,die,int(power))}})
+  if(l>=2)respond('mindGuard','Ментальная защита','Снизить урон за кость псионики.','reduce',a=>!a.ally&&a.hit.damage>0,
+   a=>{a.hit.damage=Math.max(0,a.hit.damage-roll(die)-(l>=13?int(power):0))},'psi')
+  if(l>=7)on('save',a=>{if(a.name==='Концентрация')a.adv=true})
+  if(l>=20)on('start',()=>{if(!pools.psi)pools.psi++})
+  spells('whisperPsi','Диссонирующий шёпот',1,r=>(r+2)+'к6 психического урона · МДР вдвое',r=>burst('Шёпот',4,r+2,6,0,true,'психический'),()=>true,60)
+  if(sheet.magic.circle>=2)spells('lancePsi','Ментальный шип',2,r=>(r+1)+'к8 психического урона · МДР вдвое',r=>burst('Шип',4,r+1,8,0,true,'психический'),()=>true,60)
+  if(sheet.magic.circle>=4)spells('mindStorm','Психическое копьё',4,r=>(r+3)+'к6 · ИНТ, при провале цель пропускает ход',r=>{
+   const passed=enemySave(3)
+   hurt(Math.floor(dice(r+3,6)/(passed?2:1)),'Копьё','психический')
+   if(!passed&&!s.result)inflict('Недееспособность')
+  },()=>true,120)
+ }
  if(j===1){
   passive('Избранный враг','Нежить. С 20 уровня МДР к атаке по ней или урону раз за ход.')
   if(l>=20&&enemy.undead){
@@ -286,14 +336,14 @@ function ClassCombat(c){
    },['signature'],150))
   }
  }
- if([2,10].includes(j)||[0,9].includes(j)&&k===2&&l>=3||is(3,8)||is(12,3,3)){
+ if([2,10].includes(j)||[0,9].includes(j)&&k===2&&l>=3||is(7,11,3)||is(3,8)||is(12,3,3)){
   spells('missiles','Волшебная стрела',1,r=>(r+2)+' снарядов · каждый 1к4 + 1',r=>{
    const n=roll(4)+1+(is(2,4,10)?m[3]:0)
    const name='Волшебная стрела',shots=r+2,kind='силовой'
    hurt(n*shots,name+' · '+shots+' × '+n,kind,{name,shots,kind,spell:true})
   },()=>true,120)
  }
- if([2,10].includes(j)||[0,9].includes(j)&&k===2&&l>=3||is(11,5)||is(12,2,3)||is(12,1,3)){
+ if([2,10].includes(j)||[0,9].includes(j)&&k===2&&l>=3||is(7,11,3)||is(11,5)||is(12,2,3)||is(12,1,3)){
   on('target',a=>{if(!a.ally&&has('Щит'))a.ac+=5})
   respond('shield','Щит','+5 КД до начала своего хода. При срабатывании расходуется ячейка.','defend',
    a=>!a.ally&&!a.hit.crit&&a.hit.total<a.ac+5&&!turn.bonusSpell&&!has('Щит')&&(state.freeShield||rank()||j===2&&l>=18),
@@ -407,7 +457,7 @@ function ClassCombat(c){
   const punch=()=>strike({...equipment('melee'),die,name:'Безоружный удар',savage:false,unarmed:true})
   c.punch=punch
   if(l>=2)pool('ki','Ци',l)
-  const unarmedReach=()=>has('Астральные руки')?10:5
+  const unarmedReach=()=>has('Стихийная настройка')?15:has('Астральные руки')?10:5
   menu(add=>{
    const after=turn.mode==='melee'&&!s.extra||'Завершите ближнюю атаку'
    add('second','Безоружный удар','Боевые искусства · 1к'+die,bonus,after,punch,null,unarmedReach())

@@ -55,18 +55,19 @@ test('boost schedules, cap, constitution retroactivity and fall below a threshol
  assert.equal(barbarian.hp,12+19*7+20*7)
  assert.equal(R.sheet(at(7,20)).speed,60)
 })
-test('118 paths with level-specific features, legal stats and actions on all 20 levels',()=>{
+test('151 paths with level-specific features, legal stats and actions on all 20 levels',()=>{
  let count=0
  for(const [job,cls] of R.classes.entries()){
   assert.equal(cls.paths.length,T.rows[job].length)
   assert.equal(cls.level,T.gates[job][0])
   for(const sub of cls.paths.keys()){
-   assert.equal(T.rows[job][sub].length,T.gates[job].length)
+   const gates=T.levels(job,sub)
+   assert.equal(T.rows[job][sub].length,gates.length)
    for(let n=1;n<=20;n++){
     const h=at(job,n,sub),stats=R.sheet(h),events=L.events(h,n)
     assert(!events.items.join().includes('undefined'))
-    if(T.gates[job].includes(n))assert(events.path?.trim().length>0)
-    if(n<cls.level)assert(!events.path)
+    if(gates.includes(n))assert(events.path?.trim().length>0)
+    if(n<gates[0])assert(!events.path)
     assert(stats.hp>0&&stats.ac>0&&stats.speed>0&&stats.saves.every(Number.isFinite))
     const d=fight(h)
     assert(d.enemyHP>0&&d.reward>0)
@@ -78,7 +79,71 @@ test('118 paths with level-specific features, legal stats and actions on all 20 
    }
   }
  }
- assert.equal(count,2360)
+ assert.equal(count,3020)
+})
+test('catalog keeps old ids and an explicit unlock schedule for all additions',()=>{
+ const oldCounts=[10,8,13,14,9,8,7,10,9,9,8,9,4]
+ const fresh=R.search('',true)
+ assert.equal(fresh.length,33)
+ assert.equal(new Set(fresh.map(a=>T.extra[a.job][a.sub].id)).size,33)
+ assert.equal(R.search('  пСИОн  ТелеПат ')[0].sub,3)
+ assert.equal(R.search('артИФИсЕР Картограф')[0].job,12)
+ assert.equal(R.search('чемпион',true).length,0)
+ assert.equal(R.search('Знаменосец')[0].sub,3)
+ assert.equal(R.search('КЛЯТВА месть')[0].sub,2)
+ for(const a of R.catalog){
+  assert.equal(a.added,a.sub>=(oldCounts[a.job]??0))
+  assert.equal(a.name,R.classes[a.job].paths[a.sub])
+  if(!a.added)continue
+  const {job,sub,level}=a
+  if(level>1)assert(!L.events(at(job,level-1,sub),level-1).path,a.name)
+  assert(L.events(at(job,level,sub),level).path,a.name)
+  const d=fight(at(job,level,sub))
+  const labels=[...d.notes,...d.reactions,...d.abilities()].map(a=>a.label)
+  assert(labels.some(label=>label.startsWith(T.at(job,sub,level))),a.name)
+ }
+})
+test('blood rites cannot kill their owner or be paid twice and claws work before branding',()=>{
+ const d=fight(at(13,20,1))
+ d.hp=10
+ d.tactic('rite')
+ assert.equal(d.hp,10)
+ assert(!d.bonus)
+ d.hp=d.max
+ d.tactic('rite')
+ assert.equal(d.hp,d.max-2)
+ assert(d.bonus)
+ d.end()
+ assert(!d.abilities().find(a=>a.id==='rite').available)
+ d.tactic('p3')
+ const w=d.equipment('melee')
+ assert.equal(w.name,'Когти')
+ assert(Number.isFinite(w.bonus))
+ assert.equal(R.sheet(at(13,5)).attacks,2)
+ assert.equal(R.sheet(at(13,3,3)).magic.circle,1)
+ assert.equal(R.sheet(at(13,19,3)).magic.circle,4)
+})
+test('delayed subclasses, psionic energy, cartographer movement and companion',()=>{
+ for(const [job,sub] of [[6,7],[10,8],[11,9]]){
+  assert(!fight(at(job,2,sub)).abilities().some(a=>a.id==='p3'))
+  assert(fight(at(job,3,sub)).abilities().some(a=>a.id==='p3'))
+ }
+ const psi=fight(at(14,3,1))
+ psi.tactic('p3')
+ assert.equal(psi.turn.teleport,30)
+ assert(psi.bonus)
+ assert.match(psi.resources(),/Псионика · к6 · 3/)
+ assert.equal(R.sheet(at(14,20)).magic.circle,9)
+ assert.equal(Y.ammunition(at(14,3)),null)
+ const map=fight(at(12,5,4))
+ assert.equal(map.attacks,1)
+ map.tactic('p3')
+ assert.equal(map.turn.teleport,10)
+ assert.equal(map.left,15)
+ map.tactic('p3')
+ assert.equal(map.left,15)
+ assert.equal(fight(at(12,3,5)).ally.name,'Оживлённый страж')
+ assert.equal(fight(at(0,3,10)).equipment('ranged').name,'Пистолет')
 })
 test('multiple attacks and action surge limited per turn',()=>{
  const d=fight(at(0,20))
@@ -118,7 +183,7 @@ test('subclass gates, critical range, cantrips, beams, slots and extra healing',
 test('combat menus are stable, unique and enforce costs across every path and tier',()=>{
  let checked=0
  for(const [job,cls] of R.classes.entries())for(const [sub,path] of cls.paths.entries()){
-  for(const n of new Set([1,...T.gates[job],20])){
+  for(const n of new Set([1,...T.levels(job,sub),20])){
    const h=at(job,n,sub),label=path+' · '+n
    const start=()=>{
     const d=Y.duel(h,R.sheet(h),board,n%4,v=>v===20?12:2,true)

@@ -20,7 +20,8 @@ function drawToken(canvas,job,race,foe=-1){
   ['#d4ff72','#559436','#163d32'],['#ffdc64','#f57624','#982c26'],
   ['#fff4a5','#eea834','#894027'],['#d5c3ff','#7152aa','#2d1c50'],
   ['#ffb39a','#df315d','#70173f'],['#c988ff','#6330ac','#2f1655'],
-  ['#9cffff','#2097be','#1e3952']
+  ['#9cffff','#2097be','#1e3952'],['#fc8e84','#a12242','#301630'],
+  ['#95fffe','#376ee5','#322569']
  ]
  const [light,base,shade]=foe>=0?[
   ['#ffb45b','#d3442e','#681d35'],['#ff9e71','#bb323b','#431f3b'],
@@ -28,7 +29,7 @@ function drawToken(canvas,job,race,foe=-1){
  ][foe]||themes[0]:themes[job]
  const skin=['#f6af75','#ffdfb3','#c8794d','#88c46b','#d58c56','#ffe1ba','#ad95d5',
   '#ffba7c','#d38b59','#ffa665','#edb684','#d87846','#efc498','#de687f'][race]
- const bone=foe===3,dwarf=race===2||race===4,hood=[1,3,6,9,11].includes(job)
+ const bone=foe===3,dwarf=race===2||race===4,hood=[1,3,6,9,11,13,14].includes(job)
  const mage=job===2||job===10,plate=[0,3,8,12].includes(job),cloak=hood||mage
  function gradient(x,y,u,v,...tones){
   const g=c.createLinearGradient(x,y,u,v)
@@ -139,7 +140,12 @@ function drawToken(canvas,job,race,foe=-1){
    path('M14 43Q16 18 42 8Q66 15 72 43L60 37 43 26 26 37Z',cloth)
    line('M17 38 30 19 42 13',light,3)
    line('M20 37 43 23 66 37',job===3?gold:shade,2)
-   jewel(43,23,3.8,job===11?'#83ffde':gold)
+   jewel(43,23,3.8,job===11?'#83ffde':job===14?ice:gold)
+   if(job===13)mirror(()=>line('M19 36 27 29 29 33 39 26','#ffc999',2))
+   if(job===14){
+    line('M30 21Q43 6 56 21M34 20Q43 12 52 20',ice,1.5)
+    jewel(43,8,3,ice)
+   }
    if(job===6)mirror(()=>{
     path('M31 26 18 21 15 8 21 16 25 8 25 19 34 21Z',trim,ink,1.8)
     path('M29 23Q18 21 11 24Q21 33 29 23Z',light,ink,1.5)
@@ -178,7 +184,22 @@ function drawToken(canvas,job,race,foe=-1){
    line('M13 59 21 58M16 71 24 69',gold,2)
    jewel(18,65,2.8,ice)
   }
-  if(job===1){
+  if(job===13){
+   path('M69 60 72 31 82 12 87 29 77 62Z',steel)
+   facet('M72 57 76 32 82 15 81 33Z','#f32c45')
+   line('M60 51Q68 65 85 58',ink,6);line('M60 51Q68 65 85 58',gold,2.5)
+   jewel(73,58,4,'#ff475e')
+   line('M72 62 68 74',ink,6);dot(68,75,3,gold)
+   path('M9 61 24 55 28 68 15 77Z',shade)
+   jewel(18,65,4,'#ff435c')
+  }else if(job===14){
+   dot(77,37,15,'#66ffff29')
+   path('M65 37Q76 23 89 37Q77 50 65 37Z','#604bbd',ice,1.5)
+   jewel(77,37,8,ice)
+   line('M68 51Q78 57 88 47M68 24Q78 17 87 26',ice,1.8)
+   sparkle(88,17,4);sparkle(64,26,3)
+   jewel(16,56,5,ice)
+  }else if(job===1){
    path('M68 22 87 48 70 77Z',null,ink,2.5)
    line('M68 22 87 48 70 77',white,1)
    path('M67 21Q103 47 69 79L75 61Q89 48 74 36Z',gold)

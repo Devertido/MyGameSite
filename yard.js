@@ -48,39 +48,43 @@ const Yard=(()=>{
   axes:{name:'Метательные топоры',empty:'Нет топоров',size:5,projectile:'axe'},
   javelins:{name:'Метательные копья',empty:'Нет копий',size:5,projectile:'javelin'},
   daggers:{name:'Метательные кинжалы',empty:'Нет кинжалов',size:5,projectile:'dagger'},
+  bullets:{name:'Пули',empty:'Нет пуль',size:10,projectile:'dart'},
   darts:{name:'Дротики',empty:'Нет дротиков',size:5,projectile:'dart'}
  }
  const archer=hero=>hero.job===0&&hero.sub===4&&hero.level>=3
  function ammunition(hero){
-  if(archer(hero))return bundles.arrows
+  if(archer(hero)||hero.job===13)return bundles.arrows
+  if(hero.job===0&&hero.sub===10&&hero.level>=3)return bundles.bullets
   if(hero.job===9&&hero.sub===8&&hero.level>=3)return null
   return bundles[({0:'axes',1:'arrows',3:'javelins',4:'javelins',5:'daggers',7:'darts',8:'javelins',9:'arrows'})[hero.job]]||null
  }
  function weapon(hero,mods,feet,mode){
   const [str,dex,,int,wis,cha]=mods
   const finesse=Math.max(str,dex),hex=hero.job===11&&hero.sub===5
-  const ranged=mode?mode==='ranged':(hero.job===1&&feet>5)||[2,6,10,11,12].includes(hero.job)
+  const ranged=mode?mode==='ranged':([1,13].includes(hero.job)&&feet>5)||[2,6,10,11,12,14].includes(hero.job)
   const melee=[
    ['Длинный меч',8,str],['Короткий меч',6,finesse],['Посох',8,str],['Булава',6,str],
    ['Секира',12,str],['Рапира',8,finesse],['Скимитар',6,finesse],['Посох',8,finesse],
-   ['Длинный меч',8,str],['Рапира',8,finesse],['Кинжал',4,finesse],['Кинжал',4,hex?cha:finesse],['Кинжал',4,finesse]
+   ['Длинный меч',8,str],['Рапира',8,finesse],['Кинжал',4,finesse],['Кинжал',4,hex?cha:finesse],['Кинжал',4,finesse],
+   ['Рапира',8,finesse],['Посох',6,str]
   ]
   const distance=[
    ['Ручной топор',6,str,20,60],['Длинный лук',8,dex,150,600],['Огненный снаряд',10,int,120],
    ['Метательное копьё',6,str,30,120],['Метательное копьё',6,str,30,120],['Кинжал',4,finesse,20,60],
    ['Сотворение пламени',8,wis,30],['Дротик',4,finesse,20,60],['Метательное копьё',6,str,30,120],
    ['Короткий лук',6,dex,80,320],['Огненный снаряд',10,cha,120],['Мистический заряд',10,cha,120],
-   ['Огненный снаряд',10,int,120]
+   ['Огненный снаряд',10,int,120],['Длинный лук',8,dex,150,600],['Импульс разума',8,int,90]
   ]
+  if(hero.job===0&&hero.sub===10&&hero.level>=3)distance[0]=['Пистолет',10,dex,60,240]
   if(archer(hero))distance[0]=distance[1]
   if(hero.job===9&&hero.sub===8&&hero.level>=3)distance[9]=['Психический клинок',6,finesse,60]
   const [name,die,mod,normal=5,reach=normal]=(ranged?distance:melee)[hero.job]
   const small=[7,8,9,10].includes(hero.race)
-  const spell=ranged&&[2,6,10,11,12].includes(hero.job)
+  const spell=ranged&&[2,6,10,11,12,14].includes(hero.job)
   const l=hero.level||1,j=hero.job,k=hero.sub??0,tier=Levels.tier(l)
   const champion=j===0&&k===0
   let bonus=Levels.prof(l)+mod,damage=spell?0:mod
-  if(j===1&&ranged&&l>=2)bonus+=2
+  if((j===1||j===13)&&ranged&&l>=2)bonus+=2
   if(j===12&&l>=2&&spell)bonus+=l>=10?2:1
   if(spell&&j===11&&l>=2)damage+=cha
   if(spell&&j===10&&k===0&&l>=6)damage+=cha
@@ -95,7 +99,7 @@ const Yard=(()=>{
    dice:spell&&j!==11?tier:1,beams:spell&&j===11?tier:1,
    brutal:j===4&&!ranged?Number(l>=9)+Number(l>=13)+Number(l>=17):0,
    savage:hero.race===3&&!ranged,lucky:[7,8].includes(hero.race),
-   disadvantage:ranged&&feet>normal||(small&&(ranged?hero.job===1||archer(hero):hero.job===4))}
+   disadvantage:ranged&&feet>normal||(small&&(ranged?hero.job===1||hero.job===13||archer(hero):hero.job===4))}
  }
  function attack(w,ac,roll=n=>1+Math.floor(Math.random()*n),disadvantage=false){
   const rolls=[w.fixed??roll(20)]

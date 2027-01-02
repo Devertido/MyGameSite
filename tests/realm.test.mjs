@@ -122,8 +122,8 @@ test('point buy enforces budget, roll permits low modifiers, tracker saves still
 })
 
 test('every subclass can be saved and has both attack options for every race',()=>{
- assert.equal(R.classes.length,13)
- assert.equal(R.classes.reduce((n,c)=>n+c.paths.length,0),118)
+ assert.equal(R.classes.length,15)
+ assert.equal(R.classes.reduce((n,c)=>n+c.paths.length,0),151)
  assert.equal(R.races.length,14)
  for(const [job,cls] of R.classes.entries())for(const sub of cls.paths.keys())for(const race of R.races.keys()){
   const h={...R.preset(job,race),method:'standard',name:'Лис',sub}
