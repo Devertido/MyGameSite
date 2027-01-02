@@ -393,3 +393,40 @@ body dialog[id][open]{
  #crypt #crInfo .crKeeper{gap:9px}
  #crypt #crInfo .crKeeper p{font-size:14px}
 }
+
+/* Character spellbook */
+#crypt .crBookPanel{background:linear-gradient(116deg,#1e314e,#192643 60%,#262947);border-color:#42577a}
+#crypt .crBookPanel .crRow{justify-content:space-between}
+#crypt .crBookPanel h3{margin:0}
+#crypt .crBookPanel small,#crypt .spellHeading small{color:#ffdb91;line-height:1.5}
+#crypt .crBookPanel .crPickMagic{width:100%;margin-top:6px}
+#crypt #crInfo .crSpells{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#crypt .spellHeading{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 8px;align-items:baseline}
+#crypt .spellHeading h2{font-size:21px;margin:0}
+#crypt .spellTabs,#crypt .spellActions{display:flex;flex-wrap:wrap;gap:5px}
+#crypt #crInfo :is(.spellTabs,.spellActions) button{min-width:0;flex:auto;font-size:14px;padding:6px 8px;min-height:42px}
+#crypt #crInfo .spellTabs button[aria-pressed=true]{background:#184b50;border-color:#7fe3d0;color:#a8ffea}
+#crypt .spellHelp{color:#c5d3ea;font-size:14px}
+#crypt .spellHelp summary{padding:6px 0;cursor:pointer;color:#ffda8e}
+#crypt .spellFilters{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+#crypt .spellFilters input{grid-column:1/-1}
+#crypt #crInfo .spellFilters :is(select,input){padding:6px;min-width:0;min-height:42px}
+#crypt .spellResults{max-height:clamp(220px,calc(100dvh - 455px - var(--safe-t) - var(--safe-b)),570px);overflow:auto;scrollbar-color:#42617c #111b2c;scrollbar-width:thin}
+#crypt .spellStatus{font-size:13px;color:#99b5d2}
+#crypt .spellError{font-size:14px;color:#ffd282}
+#crypt .spellError:empty{display:none}
+#crypt .spellEntry{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:5px;align-items:start;padding:9px;border:1px solid #334763;border-radius:12px;background:#182a42;margin-bottom:6px}
+#crypt .spellEntry.picked{background:linear-gradient(110deg,#193747,#1a3445);border-color:#427973}
+#crypt .spellEntry details{min-width:0}
+#crypt .spellEntry summary{cursor:pointer;font-size:16px;color:#f7f8ff}
+#crypt .spellEntry small{display:block;color:#abbcd6;line-height:1.45;font-size:13px}
+#crypt .spellEntry>small{align-self:center;color:#ffdb91;text-align:center}
+#crypt .spellEntry .spellLive{color:#8ae6d1}
+#crypt #crInfo :is(.spellEntry,.spellHelp) a{color:#ffda8e;text-decoration:underline;line-height:1.6;font-size:14px}
+#crypt #crInfo .spellEntry button{width:44px;height:44px;padding:0;font-size:21px;min-width:0}
+#crypt #crInfo .spellEntry button[aria-pressed=true]{background:#8de2c9;color:#122c36;border-color:#8de2c9}
+@media(max-width:380px){
+ #crypt #crInfo :is(.spellTabs,.spellActions) button{font-size:13px;padding-inline:5px}
+ #crypt .spellEntry summary{font-size:15px}
+ #crypt #crInfo .spellFilters select{padding:4px 2px;font-size:14px}
+}

@@ -988,6 +988,7 @@ const HexField=(()=>{
     target=t
     const feet=distance(place,t)*5
     weapon=Yard.weapon(hero,mods,feet,style)
+    if(weapon.unavailable)return note(weapon.name+' · Смените оружие или выберите заговор в разделе «Развитие».')
     note('Манекен · '+health(t)+'/'+dummyMax+' ОЗ · КД '+t.ac+' · '+feet+' фт · '+weapon.name+(weapon.disadvantage?' · помеха':'')+(inRange()?' · '+Realm.signed(weapon.bonus)+' к атаке':' · Подойдите на '+weapon.reach+' фт'))
    }else{
     if(t.wall)return cancel(t.water?'Реку можно пересечь по мосту.':'Проход закрыт. Выберите другую клетку.')

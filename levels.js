@@ -61,7 +61,7 @@ const Levels=(()=>{
  }
  function remove(id,profile){
   const changes={}
-  for(const key of Object.keys(profile??{}))if(key.startsWith(prefix(id,'win'))||key.startsWith(prefix(id,'asi')))changes[key]=null
+  for(const key of Object.keys(profile??{}))if(key.startsWith(prefix(id,'win'))||key.startsWith(prefix(id,'asi'))||key.startsWith(prefix(id,'book')))changes[key]=null
   return changes
  }
  function attacks(job,sub,l){

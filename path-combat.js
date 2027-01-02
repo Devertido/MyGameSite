@@ -279,11 +279,12 @@ function PathCombat(c){
    if(l>=15)on('start',()=>{if(has('Каменная кожа'))temp(p)})
   }
   if(id==='profane'){
-   one(3,'Заклинание «Печать договора» и заговор «Мистический заряд» открыты в разделе «Магия».')
+   if(c.book)one(3,'Печать договора открыта в разделе «Магия». Остальные чары можно выбрать в книге.')
+   else one(3,'Заклинание «Печать договора» и заговор «Мистический заряд» открыты в разделе «Магия».')
    spells('pactBolt','Печать договора',1,r=>(r+1)+'к8 некротического урона',r=>{
     spellAttack('Печать договора',r+1,8,l>=11&&afflicted('Клеймо')?power:0,true,'некротический')
    },()=>true,90)
-   menu(add=>add('pactRay','Мистический заряд',tier+'к10 силового урона',action,true,()=>{
+   if(!c.book)menu(add=>add('pactRay','Мистический заряд',tier+'к10 силового урона',action,true,()=>{
     turn.cantrip=true;spellAttack('Мистический заряд',tier,10)
    },null,120,0))
    button(7,'После заговора атаковать оружием вблизи',bonus,()=>strike(equipment('melee')),()=>turn.cantrip||'Сначала заговор',null,5)
@@ -1475,7 +1476,7 @@ function PathCombat(c){
    pool('light','Свет',l+1)
    for(let i=1;i<=int(m[5]);i++)button(1,'Восстановить '+i+'к6 ОЗ',bonus,()=>heal(dice(i,6)),()=>s.hp<s.max||'ОЗ полны',['light',i],0,''+i)
    button(1,'Восстановить 1к6 ОЗ союзнику',bonus,()=>heal(roll(6),name(1),s.ally),()=>allyAlive()&&s.ally.hp<s.ally.max||'Нет раненого союзника',['light'],0,'aid',name(1)+' · союзник')
-   button(1,'Заговор · '+tier+'к8 излучением, ЛОВ',action,()=>burst('Священное пламя',1,tier,8,l>=6?m[5]:0,false,'излучение'),()=>true,null,60,'cantrip','Священное пламя')
+   if(!c.book)button(1,'Заговор · '+tier+'к8 излучением, ЛОВ',action,()=>burst('Священное пламя',1,tier,8,l>=6?m[5]:0,false,'излучение'),()=>true,null,60,'cantrip','Священное пламя')
    resist(6,'излучение')
    if(l>=10){temp(l+m[5]);if(allyAlive())s.ally.temp=Math.floor(l/2)+m[5]}
    one(14,'Восстановить половину ОЗ при падении, излучение и ослепление в 30 фт',()=>on('fatal',()=>{

@@ -13,6 +13,7 @@ function validMeasurementDate(d){
  return validDate(d)&&iso(new Date(d+'T12:00:00'))===d
 }
 function validProfileEntry(f,v){
+ if(f.startsWith('book:'))return Grimoire.valid(f,v)
  if(f.startsWith('win:')||f.startsWith('asi:'))return Levels.valid(f,v)
  if(/^hero:[a-f0-9-]{36}$/.test(f))return v===null||Realm.valid(v)
  if(fields.includes(f))return validMetric(f,v)

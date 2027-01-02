@@ -99,7 +99,8 @@ const Yard=(()=>{
    dice:spell&&j!==11?tier:1,beams:spell&&j===11?tier:1,
    brutal:j===4&&!ranged?Number(l>=9)+Number(l>=13)+Number(l>=17):0,
    savage:hero.race===3&&!ranged,lucky:[7,8].includes(hero.race),
-   disadvantage:ranged&&feet>normal||(small&&(ranged?hero.job===1||hero.job===13||archer(hero):hero.job===4))}
+   disadvantage:ranged&&feet>normal||(small&&(ranged?hero.job===1||hero.job===13||archer(hero):hero.job===4)),
+   ...(spell&&hero.spellBook?SpellCombat.quick(hero,mods):{})}
  }
  function attack(w,ac,roll=n=>1+Math.floor(Math.random()*n),disadvantage=false){
   const rolls=[w.fixed??roll(20)]

@@ -38,7 +38,7 @@ const adventure=(()=>{
   for(const mode of ['melee','ranged']){
    const w=fight.equipment(mode)
    const b=$(mode==='melee'?'crMelee':'crRanged')
-   b.hidden=done
+   b.hidden=done||!!w.unavailable
    b.disabled=moving||!fight.canShoot(mode)
    b.title=w.name+' · '+w.reach+' фт · '+R.signed(w.bonus)+' к атаке'
    b.textContent=(mode==='melee'?'Ближний':'Дальний')+(fight.feet()<=w.reach&&fight.dis(w)?' ↓':w.advantage?' ↑':'')+(fight.extra&&!w.spell?' ×'+fight.extra:'')
@@ -107,6 +107,17 @@ const adventure=(()=>{
     }
     el(details,'p',b.extra?'Осталось атак оружием · '+b.extra:b.used?'Основное действие потрачено.':'Атак за действие · '+b.attacks)
    }
+   if(id==='magic'&&b.spellList?.length){
+    const library=el(details,'details','','spellHelp')
+    el(library,'summary','Мои заклинания · '+b.spellList.length)
+    for(const a of b.spellList){
+     const item=el(library,'p')
+     const text=a.time==='reaction'&&SpellCombat.supported(a)?'Реакция':SpellCombat.supported(a)?'В бою':'Справка'
+     const link=el(item,'a',a.title+' ↗')
+     link.href='https://dnd.su/spells/'+a.link+'/';link.target='_blank';link.rel='noopener noreferrer'
+     el(item,'small',' · '+(a.rank?'Круг '+a.rank:'Заговор')+' · '+text)
+    }
+   }
    const items=list.filter(a=>id==='moves'?a.spell==null:a.spell!=null)
    let search,spellRank=-1
    if(items.length>7){
@@ -121,7 +132,7 @@ const adventure=(()=>{
     const norm=t=>t.toLowerCase().replaceAll('ё','е').trim()
     const query=norm(search?.value||'')
     const subset=items.filter(a=>(rank<0||a.spell===rank)&&norm(a.label+' '+a.desc).includes(query))
-    if(!subset.length)el(options,'p','Совпадений нет')
+    if(!subset.length)el(options,'p',!items.length&&id==='magic'?'Нет активных чар. Проверьте реакции и книгу.':'Совпадений нет')
     for(const a of subset.sort((a,b)=>Number(b.available)-Number(a.available))){
      const btn=button(options,a.label,()=>{dialog.close();field.cancel();field.play(a.id)})
      btn.classList.add('crChoice')
@@ -140,7 +151,7 @@ const adventure=(()=>{
    const options=el(details,'div')
    render(-1)
   }
-  for(const [key,label,show] of [['moves','Приёмы',true],['magic','Магия',list.some(a=>a.spell!=null)],['react','Реакции',b.reactions.length],['passive','Эффекты',b.notes.length]]){
+  for(const [key,label,show] of [['moves','Приёмы',true],['magic','Магия',b.spellList?.length||list.some(a=>a.spell!=null)],['react','Реакции',b.reactions.length],['passive','Эффекты',b.notes.length]]){
    if(show)controls[key]=button(tabs,label,()=>switchTab(key))
   }
   switchTab(controls[tab]?tab:'moves')
@@ -356,7 +367,9 @@ const adventure=(()=>{
   if(missing>0)el(p,'p','Не хватает '+missing+' ◉')
  }
  function current(id,h){
-  return Levels.build(h,id==='legacy'?h.growthId:id,journey?.xp??0,records.profile)
+  const hero=Levels.build(h,id==='legacy'?h.growthId:id,journey?.xp??0,records.profile)
+  const saved=G.snapshot(hero.progress.id,hero.level,records.profile)
+  return {...hero,spellBook:saved?.book,bookLevel:saved?.level}
  }
  function levelMeter(bar,{total,base,next}){
   bar.max=next?next-base:1
@@ -380,10 +393,71 @@ const adventure=(()=>{
  function pendingBoost(h){
   return Levels.increases(h.job).filter(n=>n<=h.level&&!h.picksByLevel[n])
  }
+ const G=Grimoire
+ function casterDraft(){
+  const h={...draft,level:Levels.levelOf(journey?.xp??0)}
+  const r=G.rules(h,R.sheet(h,scores).mods)
+  if(r.circle){
+   const saved=choices.books?.[h.job+'-'+h.sub]
+   h.spellBook=saved?G.fit(r,saved):G.fill(r)
+  }
+  return h
+ }
+ function pendingMagic(h){
+  return Levels.magic(h.job,h.sub,h.level).circle>0&&(!h.spellBook||h.bookLevel!==h.level)
+ }
+ function spellPanel(p,h,creating=false){
+  const stats=R.sheet(h,scores),r=G.rules(h,stats.mods)
+  const block=panel(p);block.classList.add('crBookPanel')
+  const line=row(block)
+  el(line,'h3',r.circle?'Книга заклинаний':'Заклинания')
+  el(line,'small',r.circle?'Круг '+r.circle:'D&D 5e')
+  if(r.circle){
+   if(h.spellBook){
+    const b=G.fit(r,h.spellBook)
+    const missing=G.slotsLeft(r,b)
+    el(block,'p',G.parts.filter(key=>r.caps[key]).map(key=>(key==='known'&&r.wizard?'В книге':G.names[key])+' '+b[key].length+'/'+r.caps[key]).join(' · '))
+    if(missing)el(block,'p','Свободных мест — '+missing+'.','crFeature')
+    if(!creating&&h.bookLevel<h.level)el(block,'p','Новый уровень! Проверьте доступные заклинания.','crFeature')
+    if(!creating&&h.bookLevel>h.level)el(block,'p','Набор временно ограничен текущим уровнем. Сохранённая книга вернётся при восстановлении опыта.')
+    if(creating&&!choices.books?.[h.job+'-'+h.sub])el(block,'p','Предложен стартовый набор. Его можно изменить.')
+   }else el(block,'p','До первого сохранения действует прежний набор. Выберите свою магию или нажмите «Дополнить».')
+   if(r.auto.length)el(block,'p','От подкласса · '+r.auto.map(a=>a.title).join(', '))
+  }else el(block,'p',Levels.magic(r.j,r.k,20).circle?'Магия откроется на уровне '+G.firstLevel(r.j)+'.':'Этот класс и подкласс не используют ячейки.')
+  const btn=button(block,r.circle?'Выбрать заклинания':'Справочник · '+G.all.length,()=>openBook(h,creating),!!r.circle&&(!creating&&pendingMagic(h)))
+  btn.classList.add('crPickMagic')
+  if(battle&&!battle.result){btn.disabled=true;el(block,'small','Изменения доступны после боя.')}
+ }
+ function openBook(h,creating){
+  const dialog=$('crSheet'),p=$('crInfo'),id=h.progress?.id
+  const original=draft,initial=h.spellBook
+  p.replaceChildren()
+  const back=()=>creating?dialog.close():road(h)
+  const save=async(book,error)=>{
+   const changed=()=>error.textContent='Данные изменились. Откройте выбор заново.'
+   if(!visible()||battle&&!battle.result)return changed()
+   if(creating){
+    if(draft!==original||draft.job!==h.job||draft.sub!==h.sub||Levels.levelOf(journey?.xp??0)!==h.level)return changed()
+    choices.books??={}
+    choices.books[h.job+'-'+h.sub]=book
+    dialog.close();editor();return
+   }
+   const fresh=current(id,h)
+   if(!valueOfField(id)&&!h.growthId||fresh.level!==h.level||fresh.spellBook!==initial)return changed()
+   const key=G.bookKey(id,h.level)
+   if(await updateExtras({[key]:book},error)&&visible()){
+    refresh()
+    if(dialog.open&&error.isConnected)road(current(id,h))
+   }
+  }
+  SpellPicker(p,{h,el,button,save,back,mods:R.sheet(h,scores).mods})
+  if(!dialog.open)dialog.showModal()
+  dialog.scrollTop=0
+ }
  function develop(p,h){
   const left=pendingBoost(h)
   const buttonText=left.length?'Развитие · +'+left.length*2:'Развитие'
-  const b=button(p,buttonText,()=>road(h),left.length>0)
+  const b=button(p,buttonText+(pendingMagic(h)?' ✦':''),()=>road(h),left.length>0||pendingMagic(h))
   b.classList.add('crGrowth')
  }
  function road(h){
@@ -392,6 +466,7 @@ const adventure=(()=>{
   el(p,'h2',h.name+' · Развитие')
   el(p,'p',R.classes[h.job].name+' · '+R.pathName(h))
   progressBox(p,h,true)
+  spellPanel(p,h)
   const pending=pendingBoost(h)
   if(pending.length)el(p,'p','Доступно очков характеристик — '+pending.length*2+'. Каждое повышение даёт два очка. Предел до классовых бонусов — 20.')
   if(battle&&!battle.result)el(p,'p','Распределение очков доступно после поединка.')
@@ -483,7 +558,7 @@ const adventure=(()=>{
   if(!active)return
   active=current(activeId,active)
   levelMeter($('crTopXp'),active.progress)
-  $('crDetails').textContent=active.name+' · Ур. '+active.level+' · '+R.classes[active.job].name+(pendingBoost(active).length?' ↑':' ›')
+  $('crDetails').textContent=active.name+' · Ур. '+active.level+' · '+R.classes[active.job].name+(pendingBoost(active).length||pendingMagic(active)?' ↑':' ›')
   field.upgrade(active,R.sheet(active,scores))
  }
  async function victory(fight){
@@ -510,7 +585,7 @@ const adventure=(()=>{
   fight.awarded=true
   const gained=field.award(fight,!previous)
   updateActive()
-  const notice=(gained?'Зелье +'+gained+' · ':'')+(previous?'Опыт уже получен':'+'+fight.reward+' XP')+' · '+(active.level>fight.level?'Новый уровень '+active.level+'! Откройте «Развитие».':'Всего '+active.progress.total+' XP')
+  const notice=(gained?'Зелье +'+gained+' · ':'')+(previous?'Опыт уже получен':'+'+fight.reward+' XP')+' · '+(active.level>fight.level?'Новый уровень '+active.level+'! '+(pendingMagic(active)?'Выберите заклинания в «Развитии».':'Откройте «Развитие».'):'Всего '+active.progress.total+' XP')
   fight.awardText=notice
   fight.log.unshift(notice)
   $('crHint').textContent=notice
@@ -596,13 +671,12 @@ const adventure=(()=>{
   for(const text of Yard.effects(h,level))el(p,'p',text,'crFeature')
   for(const mode of ['melee','ranged']){
    const w=Yard.weapon(h,mods,5,mode)
-   el(p,'p',w.name+' · '+weaponLine(w))
+   el(p,'p',w.unavailable?w.name:w.name+' · '+weaponLine(w))
   }
-  if(h.job===2||h.job===3){
-   const mage=h.job===2,amount=Math.max(1,level+mods[mage?3:4])
-   const spells=mage?['Волшебная стрела','Щит','Сон','Обнаружение магии','Доспехи мага','Падение пёрышком']:['Лечение ран','Лечащее слово','Указующий перст','Щит веры','Приказ','Убежище','Обнаружение магии','Защита от добра и зла'].filter(n=>!R.pathInfo(h).includes(n))
-   el(p,'p',mage?'Заговоры — Огненный снаряд, Свет, Волшебная рука. Книга — '+spells.join(', '):'Заговоры — Указание, Свет, Священное пламя.')
-   el(p,'p','Стартовые заклинания — '+spells.slice(0,amount).join(', '))
+  if(h.spellBook){
+   const {spells,b,r}=G.resolve(h,mods,h.spellBook)
+   el(p,'p','Выбрано · '+(spells.map(a=>a.title).join(', ')||'пока ничего'))
+   if(r.wizard)el(p,'p','Книга · '+b.known.map(id=>G.byID.get(id).title).join(', '))
   }
   el(p,'p',R.backgrounds[h.bg][0]+' · '+R.backgrounds[h.bg][2])
   el(p,'p','Спасброски — '+saves.map((v,i)=>R.stats[i]+' '+R.signed(v)).join(', '))
@@ -614,6 +688,7 @@ const adventure=(()=>{
   const p=$('crInfo');p.replaceChildren()
   el(p,'h2',h.name)
   progressBox(p,h,true);develop(p,h)
+  spellPanel(p,h)
   el(p,'p',[R.races[h.race].name,R.classes[h.job].name,R.alignments[h.alignment]].join(' · '))
   const {values,mods}=R.sheet(h,scores)
   el(p,'p',R.standalone(h)?'D&D 5e · '+R.methods[h.method]+' · с бонусами расы':'Характеристики из «Ритма» · обновляются по итогам недели.')
@@ -681,6 +756,7 @@ const adventure=(()=>{
    el(p,'p',R.standalone(h)?'D&D 5e · '+R.methods[h.method]:'Характеристики из «Ритма»')
    el(p,'p',summary(h))
    progressBox(p,h)
+   if(pendingMagic(h))el(p,'small','✦ Выбор заклинаний доступен в разделе «Развитие».','crFeature')
    if(legacy)el(p,'p','Раса и класс из прежнего похода.')
    const actions=row(p)
    button(actions,'Лист',()=>sheet(h))
@@ -934,6 +1010,8 @@ const adventure=(()=>{
    }))
   }
   abilityEditor(h)
+  const caster=casterDraft()
+  spellPanel(page,caster,true)
   const training=panel(page)
   el(training,'h3','Владения')
   el(training,'p','От расы и предыстории — '+R.fixed(h).map(i=>R.skills[i]).join(', '))
@@ -960,13 +1038,15 @@ const adventure=(()=>{
    const input=el(el(story,'label',label),'input')
    input.maxLength=120;input.value=h.traits[i];input.oninput=()=>{h.traits[i]=input.value}
   })
-  describe(panel(page),{...h,level:Levels.levelOf(journey?.xp??0)})
+  describe(panel(page),caster)
   const footer=row(page)
   button(footer,'Создать и войти',async()=>{
    if(!h.name.trim()){name.focus();name.reportValidity();return}
    const id='hero:'+uid(),hero=structuredClone({...h,name:h.name.trim()})
    if(!unlocked(race)||!R.valid(hero))return
-   if(await updateExtras({[id]:hero},status)&&draft===h){
+   const changes={[id]:hero},build=casterDraft()
+   if(build.spellBook)changes[G.bookKey(id,build.level)]=build.spellBook
+   if(await updateExtras(changes,status)&&draft===h){
     refresh();enter(id,hero)
    }
   },true).disabled=!unlocked(race)

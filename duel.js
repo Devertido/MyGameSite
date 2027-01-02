@@ -11,8 +11,9 @@ const Duel=(()=>{
  function start(hero,sheet,board,type=0,roll=n=>1+Math.floor(Math.random()*n),paired=false,encounter=null,meal=0,{onEnemyStep,ammoStore,onEffect,second=false}={}){
   const l=sheet.level||1,p=sheet.proficiency||2,j=hero.job,k=hero.sub??0,m=sheet.mods
   const enemy=opponent(l,type),melee=()=>feet()===5
+  const book=hero.spellBook?SpellCombat.load(hero,m):null
   const dcIndex=[0,4,3,4,0,5,4,4,5,1,5,5,3,3,3][j]
-  const power=m[(j===0||j===9)&&k===2?3:dcIndex],dc=8+p+power,tier=Levels.tier(l)
+  const power=m[book&&book.r.circle?book.r.casting:(j===0||j===9)&&k===2?3:dcIndex],dc=8+p+power,tier=Levels.tier(l)
   const is=(job,sub,n=1)=>j===job&&k===sub&&l>=n
   const bundle=Yard.ammunition(hero)
   let reserve=(bundle?.size??0)*2
@@ -157,7 +158,7 @@ const Duel=(()=>{
    if(key==='Призыв элементаля'&&s.ally?.name==='Элементаль'||key==='Призыв животных'&&s.ally?.name==='Волк')s.ally=null
    for(const list of [ailments,s.other?.ailments||{}])for(const [name,a] of Object.entries(list))if(a.source===key)delete list[name]
   })
-  const helpless=()=>afflicted('Ошеломление')||afflicted('Паралич')||afflicted('Недееспособность')||afflicted('Изгнание')
+  const helpless=()=>afflicted('Ошеломление')||afflicted('Паралич')||afflicted('Сон')||afflicted('Недееспособность')||afflicted('Изгнание')
   const noReaction=()=>has('Удар зефира')||helpless()||afflicted('Без реакции')||afflicted('Очарование')||s.reacted
   function enemySave(i,threshold=dc,dis=false){
    const test=fire('enemySave',{i,dis:dis||i===1&&afflicted('Опутан'),bonus:enemy.saves[i]+Math.floor((l-1)/5),threshold})
@@ -228,6 +229,7 @@ const Duel=(()=>{
    turn.maxDice=false
    const apply=saved=>{
     const dealt=hurt(saved?(half?Math.floor(sum/2):0):sum,label,kind)
+    if(!saved&&s.enemyHP)area?.onFail?.()
     if(!saved&&s.enemyHP&&area?.push)moveEnemy(area.push)
     if(!saved&&s.enemyHP&&area?.flee&&!noReaction()&&!afflicted('Опутан')&&!afflicted('Обездвижен')){
      s.reacted=true
@@ -354,13 +356,14 @@ const Duel=(()=>{
   function equipment(mode){
    const w=Yard.weapon(hero,m,feet(),mode)
    w.weapon=!w.spell
-   w.kind=w.spell?(j===11?'силовой':j===14?'психический':'огонь'):w.ranged?'колющий':[2,3,7,14].includes(j)?'дробящий':'рубящий'
+   w.kind??=w.spell?(j===11?'силовой':j===14?'психический':'огонь'):w.ranged?'колющий':[2,3,7,14].includes(j)?'дробящий':'рубящий'
    fire('equip',w)
    return w
   }
   const dis=w=>!w.ignoreDis&&!!(w.disadvantage||w.ranged&&someoneNear()&&!w.projected||afflicted('Невидимость цели'))
   function readyWeapon(mode=melee()?'melee':'ranged'){
    const w=equipment(mode)
+   if(w.unavailable)return w.name
    if(w.ammo&&!s.ammo)return w.ammo.empty
    return canSee()&&feet()<=w.reach||'Цель вне досягаемости'
   }
@@ -382,10 +385,10 @@ const Duel=(()=>{
    w.extra=[...(w.extra||[])]
    w.weapon??=false
    w.ranged=!!w.ranged
-   if(turn.hidden||afflicted('Ошеломление')||afflicted('Паралич')||afflicted('Опутан')||afflicted('Ослепление')||has('Невидимость')||turn.adv)w.advantage=true
+   if(turn.hidden||afflicted('Сон')||afflicted('Ошеломление')||afflicted('Паралич')||afflicted('Опутан')||afflicted('Ослепление')||has('Невидимость')||turn.adv)w.advantage=true
    if(state.afraid||state.exhaustion>=3)w.disadvantage=true
    if(afflicted('Сбит с ног')){if(melee())w.advantage=true;else w.disadvantage=true}
-   if(afflicted('Паралич')&&melee())w.autoCrit=true
+   if((afflicted('Паралич')||afflicted('Сон'))&&melee())w.autoCrit=true
    fire('swing',w)
    const blocked=dis(w)
    w.netAdv=!!w.advantage&&!blocked
@@ -417,7 +420,7 @@ const Duel=(()=>{
   }
   function canShoot(mode){
    const w=equipment(mode)
-   return !s.result&&(!w.ammo||s.ammo>0)&&canSee()&&!afflicted('Изгнание')&&feet()<=w.reach&&(!s.used||s.extra>0&&(!w.spell||turn.canReplace))&&!(w.spell&&s.form&&l<18)
+   return !w.unavailable&&!s.result&&(!w.ammo||s.ammo>0)&&canSee()&&!afflicted('Изгнание')&&feet()<=w.reach&&(!s.used||s.extra>0&&(!w.spell||turn.canReplace))&&!(w.spell&&s.form&&l<18)
   }
   function shoot(mode){
    if(!canShoot(mode))return
@@ -446,6 +449,7 @@ const Duel=(()=>{
    if(s.result)return []
    const entries=[]
    function add(id,label,desc,cost,condition,run,pay,range,spell,ammunition){
+    if(book&&['flame','mock','hex','bolt','quick','signature'].includes(id)&&!book.allows(id))return
     let reason=''
     const [resource,n=1]=pay||[]
     if(spell===0&&cost==='action'&&is(2,8,6)&&s.used&&turn.canReplace&&s.extra)cost='attack'
@@ -458,6 +462,11 @@ const Duel=(()=>{
     else if(range&&!canSee())reason='Цель вне поля зрения'
     else if(range&&feet()>range)reason='Нужно подойти на '+range+' фт'
     else if(condition!==true)reason=condition||'Условия не выполнены'
+    if(book&&spell!=null){
+     const base=id.split('-')[0]
+     const card=base.startsWith('book')?Grimoire.byID.get(Number(base.slice(4))):Grimoire.byKey.get(SpellCombat.native[base])
+     if(card&&!label.includes(card.title))desc=card.title+' · '+desc
+    }
     entries.push({id,spell,ammunition,label,desc,cost,range,reason,available:!reason,resource,n,run,remaining:pools[resource],price:resource?names[resource]+' · '+n+' из '+(pools[resource]===Infinity?'∞':pools[resource]):''})
    }
    for(const fill of producers)fill(add)
@@ -491,6 +500,7 @@ const Duel=(()=>{
     log(a.label)
     const before=effects
     a.run()
+    if(a.spell===0)fire('castTrick')
     if(a.spell!=null&&before===effects)emit('hero',a.range?'foe':'hero',{name:a.label,spell:true},null)
     return
    }
@@ -593,7 +603,7 @@ const Duel=(()=>{
    if(enemy.surprised){enemy.surprised=false;log('Противник застигнут врасплох')}
    else if(helpless()||afflicted('Очарование'))log(enemy.name+' пропускает ход')
    else{
-    let speed=afflicted('Замедление')||afflicted('Колючки')?20:30
+    let speed=afflicted('Медлительность')?15:afflicted('Замедление')||afflicted('Колючки')?20:30
     const caster=enemy.caster&&!afflicted('Нет магии')
     if(has('Духовные стражи')&&feet()<=15||state.surge===7&&has('Ярость'))speed=Math.floor(speed/10)*5
     if(afflicted('Сбит с ног')){delete ailments['Сбит с ног'];speed-=15}
@@ -701,7 +711,7 @@ const Duel=(()=>{
    if(Object.keys(ailments).length)items.push('Цель · '+Object.keys(ailments).join(', '))
    return items
   }
-  const ctx={s,enemy,hero,secondary,inRadius:radius=>seeOther()&&inRadius(radius),otherAlive:seeOther,mark,sheet,l,j,k,p,m,power,dc,tier,is,log,roll,dice,d20,int,feet:()=>canSee()?feet():Infinity,melee,fire,on,state,turn,pools,pool,spend,rank,takeSlot,
+  const ctx={book,s,enemy,hero,secondary,inRadius:radius=>seeOther()&&inRadius(radius),otherAlive:seeOther,mark,sheet,l,j,k,p,m,power,dc,tier,is,log,roll,dice,d20,int,feet:()=>canSee()?feet():Infinity,melee,fire,on,state,turn,pools,pool,spend,rank,takeSlot,
    reaction,respond,menu,passive,effect,has,expire,focus,inflict,afflicted,ailments,helpless,enemySave,save,hurt,burst,receive,heal,temp,
    companion,assist,allyAlive,moveEnemy,teleport,equipment,readyWeapon,dis,strike,spellAttack}
   menu(groupMenu)
@@ -715,6 +725,7 @@ const Duel=(()=>{
   })
   ClassCombat(ctx)
   PathCombat(ctx)
+  if(book)SpellCombat.attach(ctx)
   if(j===7&&l>=7||j===9&&l>=7){
    state.evasion=true
    passive('Увёртливость','Против эффектов с половиной урона при спасброске ЛОВ. При успехе урона нет, при провале получаете половину.')
